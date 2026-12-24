@@ -12,7 +12,7 @@
   <link rel="icon" type="image/png" sizes="192x192" href="icons/icon-192.png" />
   <link rel="apple-touch-icon" href="icons/icon-192.png" />
   <title>GRAVITY SHIFT · 零界引力</title>
-  <link rel="stylesheet" href="styles/main.css" />
+  <link rel="stylesheet" href="styles/main.css?v=2.7.0" />
 </head>
 <body>
   <div id="app" class="app-shell">
@@ -147,7 +147,7 @@
             <p id="menu-ann-body"></p>
           </div>
 
-          <div id="menu-brand-badge" class="brand-badge">EXPERIMENTAL FACILITY // NODE-09 · v2.4.1</div>
+          <div id="menu-brand-badge" class="brand-badge">EXPERIMENTAL FACILITY // NODE-09 · v2.7.0</div>
           <h1 class="game-logo">
             <span class="logo-top">GRAVITY</span>
             <span class="logo-bottom">SHIFT</span>
@@ -156,7 +156,7 @@
 
           <button id="menu-live-strip" class="menu-live-strip" type="button" title="点击打开实时更新与新推送中心">
             <span class="live-pulse-dot" aria-hidden="true"></span>
-            <span id="menu-live-tag" class="live-strip-tag">v2.4.1 最新</span>
+            <span id="menu-live-tag" class="live-strip-tag">v2.7.0 最新</span>
             <span id="menu-live-text" class="live-strip-text">正在连接云端同步最新更新与推送…</span>
             <span class="live-strip-more">更新与推送 ▸</span>
           </button>
@@ -174,6 +174,7 @@
               <button id="btn-live-race" class="btn btn-live" type="button">⚡ 实时同屏竞速</button>
               <button id="btn-social-hub" class="btn btn-pk" type="button">⚔ 好友 PK / 账号 <span id="menu-pk-badge" class="unread-badge" style="display:none">0</span></button>
               <button id="btn-characters" class="btn btn-accent" type="button">◈ 角色与装扮机库</button>
+              <button id="btn-missions" class="btn btn-season" type="button">🎯 每日任务 / 通行证 <span id="menu-mission-badge" class="unread-badge" style="display:none">0</span></button>
               <button id="btn-daily" class="btn btn-gold" type="button">⚡ 每日挑战</button>
               <button id="btn-endless" class="btn btn-accent" type="button">∞ 无尽奔袭</button>
               <button id="btn-levels" class="btn btn-secondary" type="button">关卡选择</button>
@@ -522,6 +523,55 @@
             <h3>重力翻转特效 <small>（点击已解锁特效立即在机库实时试看）</small></h3>
           </div>
           <div id="char-fx-row" class="cosmetic-row"></div>
+        </div>
+        <div class="cosmetic-section">
+          <div class="cosmetic-head">
+            <h3>移动动态拖尾特效 <small>（通过免费赛季通行证或游玩里程碑解锁）</small></h3>
+          </div>
+          <div id="char-trail-row" class="cosmetic-row"></div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Daily Tactical Missions & Free Season Pass Modal -->
+    <div id="modal-missions" class="overlay modal-overlay" role="dialog" aria-modal="true" aria-labelledby="missions-title">
+      <div class="modal-card modal-wide">
+        <div class="modal-header">
+          <div>
+            <div class="modal-eyebrow">SEASON 01 // FREE TACTICAL PASS</div>
+            <h2 id="missions-title">每日战术任务 · 免费赛季通行证</h2>
+          </div>
+          <button class="btn-close" type="button" data-close-modal aria-label="关闭">✕</button>
+        </div>
+
+        <div class="season-banner">
+          <div class="season-banner-top">
+            <div>
+              <div id="season-title" class="season-name">第一赛季 · 零界奇点</div>
+              <div id="season-subtitle" class="season-sub">完成每日任务、通关主线/工坊或联机自动获得赛季经验</div>
+            </div>
+            <div class="season-level-pill">
+              <span id="season-level-badge">LV.1</span>
+              <small id="season-xp-text">0 / 150 XP</small>
+            </div>
+          </div>
+          <div class="season-progress-bar">
+            <div id="season-progress-fill" class="season-progress-fill" style="width:0%"></div>
+          </div>
+        </div>
+
+        <div class="cosmetic-section" style="margin-top:14px">
+          <div class="cosmetic-head">
+            <h3>今日战术任务 <small id="missions-date-label">（每日 00:00 自动刷新 · 3 项高额经验悬赏）</small></h3>
+          </div>
+          <div id="daily-missions-list" class="mission-list"></div>
+        </div>
+
+        <div class="cosmetic-section" style="margin-top:16px">
+          <div class="cosmetic-head">
+            <h3>免费通行证奖励轨道 <small>（Lv.1 → Lv.12 · 解锁 4 种动态拖尾 + 2 款隐藏角色模型）</small></h3>
+          </div>
+          <div id="season-rewards-track" class="season-track"></div>
         </div>
       </div>
     </div>
@@ -1016,23 +1066,24 @@
   </div>
 
   <!-- Modular scripts (compatible with both HTTP server and direct file:// launch) -->
-  <script defer src="js/config.js"></script>
-  <script defer src="js/social.js"></script>
-  <script defer src="js/account.js"></script>
-  <script defer src="js/storage.js"></script>
-  <script defer src="js/audio.js"></script>
-  <script defer src="js/input.js"></script>
-  <script defer src="js/particles.js"></script>
-  <script defer src="js/physics.js"></script>
-  <script defer src="js/levels.js"></script>
-  <script defer src="js/endless.js"></script>
-  <script defer src="js/editor.js"></script>
-  <script defer src="js/characters.js"></script>
-  <script defer src="js/realtime.js"></script>
-  <script defer src="js/poster.js"></script>
-  <script defer src="js/renderer.js"></script>
-  <script defer src="js/ui.js"></script>
-  <script defer src="js/game.js"></script>
-  <script defer src="js/main.js"></script>
+  <script defer src="js/config.js?v=2.7.0"></script>
+  <script defer src="js/social.js?v=2.7.0"></script>
+  <script defer src="js/missions.js?v=2.7.0"></script>
+  <script defer src="js/account.js?v=2.7.0"></script>
+  <script defer src="js/storage.js?v=2.7.0"></script>
+  <script defer src="js/audio.js?v=2.7.0"></script>
+  <script defer src="js/input.js?v=2.7.0"></script>
+  <script defer src="js/particles.js?v=2.7.0"></script>
+  <script defer src="js/physics.js?v=2.7.0"></script>
+  <script defer src="js/levels.js?v=2.7.0"></script>
+  <script defer src="js/endless.js?v=2.7.0"></script>
+  <script defer src="js/editor.js?v=2.7.0"></script>
+  <script defer src="js/characters.js?v=2.7.0"></script>
+  <script defer src="js/realtime.js?v=2.7.0"></script>
+  <script defer src="js/poster.js?v=2.7.0"></script>
+  <script defer src="js/renderer.js?v=2.7.0"></script>
+  <script defer src="js/ui.js?v=2.7.0"></script>
+  <script defer src="js/game.js?v=2.7.0"></script>
+  <script defer src="js/main.js?v=2.7.0"></script>
 </body>
 </html>

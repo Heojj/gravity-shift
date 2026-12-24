@@ -8,14 +8,19 @@
     const ui = new GS.UIManager();
     GS.instance = new GS.Game(canvas, ui);
 
-    // Register offline-capable PWA Service Worker on http(s) origins
+    // Register offline-capable PWA Service Worker on http(s) origins (bypass HTTP cache for sw.js itself!)
     if (
       typeof navigator !== 'undefined' &&
       'serviceWorker' in navigator &&
       window.location &&
       (window.location.protocol === 'https:' || window.location.protocol === 'http:')
     ) {
-      navigator.serviceWorker.register('./sw.js').catch(() => {});
+      navigator.serviceWorker
+        .register('./sw.js', { updateViaCache: 'none' })
+        .then((reg) => {
+          if (reg && reg.update) reg.update().catch(() => {});
+        })
+        .catch(() => {});
     }
   }
 

@@ -215,10 +215,10 @@
     ],
   };
 
-  GS.APP_VERSION = '2.6.1';
+  GS.APP_VERSION = '2.7.0';
   GS.APP_VERSIONS = {
-    desktop: '2.6.1',
-    mobile: '2.6.1',
+    desktop: '2.7.0',
+    mobile: '2.7.0',
   };
 
   GS.getClientPlatform = function (env) {
@@ -272,6 +272,16 @@
   };
 
   GS.RELEASE_NOTES = [
+    {
+      version: '2.7.0',
+      tag: 'SEASON 1 · MISSIONS · HIDDEN MODELS · TRAILS',
+      highlights: [
+        '全新「🎯 每日战术任务」与免费第一赛季通行证「零界奇点」（Lv.1 → Lv.12）：每日 3 项确定性悬赏，通关主线/工坊/联机自动累积经验升级',
+        '新增 2 款可解锁隐藏角色模型：「CHRONO-X · 时空旅者」（专属模组：⏳ 时空稳控，2.2x 土狼时间+高敏空控）与「AEGIS-MINI · 迷你核心机」（专属模组：🧲 量子磁吸，自动吸附周围晶体）',
+        '新增 4 种动态移动拖尾特效（🌈 棱镜虹光 / ⚡ 量子雷弧 / ✿ 量子樱流 / ✦ 黄金星尘），角色机库支持实时预览与云端存档同步',
+        '桌面独立单文件 EXE 与离线分享包同步重构升级至 v2.7.0',
+      ],
+    },
     {
       version: '2.6.1',
       tag: 'SPLIT MOBILE / DESKTOP CHANNELS',

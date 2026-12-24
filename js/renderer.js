@@ -250,7 +250,7 @@
     /**
      * Render active gameplay world with camera transform & visual FX.
      */
-    renderWorld(world, camera, particles, screenFlash, chromaticFlash, ghostPose, characterId, paintId, remoteRacers, wrGhostPose, liveFx) {
+    renderWorld(world, camera, particles, screenFlash, chromaticFlash, ghostPose, characterId, paintId, remoteRacers, wrGhostPose, liveFx, trailId) {
       const ctx = this.ctx;
       const w = this.viewW;
       const h = this.viewH;
@@ -344,7 +344,7 @@
 
       // Player motion trail & Selected Character Model
       if (!world.player.dead) {
-        this._drawPlayerTrail(ctx, world.player, characterId, paintId);
+        this._drawPlayerTrail(ctx, world.player, characterId, paintId, trailId || 'default', time);
         this._drawRobot(ctx, world.player, time, theme, characterId, paintId);
         if (liveFx && liveFx.selfEmote) {
           this._drawEmoteBubble(ctx, world.player.x + world.player.w * 0.5, world.player.y - 26, liveFx.selfEmote);
@@ -1921,8 +1921,110 @@
       ctx.restore();
     }
 
-    _drawPlayerTrail(ctx, p, characterId, paintId) {
+    _drawPlayerTrail(ctx, p, characterId, paintId, trailId, time) {
+      if (!p.trail || p.trail.length === 0) return;
+      const style = trailId || 'default';
+      const nowT = typeof time === 'number' ? time : 0;
       const charDef = GS.Characters ? GS.Characters.getById(characterId) : null;
+
+      if (style === 'prism_rainbow') {
+        const len = p.trail.length;
+        for (let i = 0; i < len; i++) {
+          const t = p.trail[i];
+          const hue = Math.round((nowT * 220 + i * 34) % 360);
+          ctx.save();
+          ctx.globalAlpha = Math.max(0, t.alpha * 0.56);
+          ctx.fillStyle = `hsl(${hue}, 95%, 64%)`;
+          const inset = 3 + (1 - t.alpha) * 4;
+          this._roundRect(ctx, t.x + inset, t.y + inset, Math.max(4, p.w - inset * 2), Math.max(6, p.h - inset * 2), 6);
+          ctx.fill();
+          ctx.restore();
+        }
+        return;
+      }
+
+      if (style === 'quantum_lightning') {
+        ctx.save();
+        // Jagged glowing arc connecting trail nodes to player center
+        ctx.lineCap = 'round';
+        ctx.lineJoin = 'round';
+        for (let i = 0; i < p.trail.length; i++) {
+          const t = p.trail[i];
+          const next = i + 1 < p.trail.length ? p.trail[i + 1] : p;
+          const x1 = t.x + p.w * 0.5;
+          const y1 = t.y + p.h * 0.5;
+          const x2 = next.x + p.w * 0.5;
+          const y2 = next.y + p.h * 0.5;
+          const midX = (x1 + x2) * 0.5 + Math.sin(nowT * 38 + i * 2.7) * 5;
+          const midY = (y1 + y2) * 0.5 + Math.cos(nowT * 42 + i * 3.1) * 5;
+          ctx.globalAlpha = Math.max(0, t.alpha * 0.85);
+          ctx.strokeStyle = i % 2 === 0 ? '#38bdf8' : '#fde047';
+          ctx.lineWidth = 1.6 + t.alpha * 2.0;
+          ctx.beginPath();
+          ctx.moveTo(x1, y1);
+          ctx.lineTo(midX, midY);
+          ctx.lineTo(x2, y2);
+          ctx.stroke();
+
+          ctx.fillStyle = '#ffffff';
+          ctx.beginPath();
+          ctx.arc(midX, midY, 1.4 + t.alpha * 1.4, 0, Math.PI * 2);
+          ctx.fill();
+        }
+        ctx.restore();
+        return;
+      }
+
+      if (style === 'sakura_stream') {
+        for (let i = 0; i < p.trail.length; i++) {
+          const t = p.trail[i];
+          const cx = t.x + p.w * 0.5 + Math.sin(nowT * 6 + i * 1.9) * 6;
+          const cy = t.y + p.h * 0.5 + Math.cos(nowT * 5 + i * 2.3) * 5;
+          const rot = nowT * 4.5 + i * 1.1;
+          ctx.save();
+          ctx.translate(cx, cy);
+          ctx.rotate(rot);
+          ctx.globalAlpha = Math.max(0, t.alpha * 0.82);
+          ctx.fillStyle = i % 2 === 0 ? '#f472b6' : '#f0abfc';
+          ctx.beginPath();
+          ctx.ellipse(0, 0, 5.2 * t.alpha + 1.5, 2.7 * t.alpha + 1, 0, 0, Math.PI * 2);
+          ctx.fill();
+          ctx.fillStyle = '#ffffff';
+          ctx.beginPath();
+          ctx.arc(1.2, 0, 1.1, 0, Math.PI * 2);
+          ctx.fill();
+          ctx.restore();
+        }
+        return;
+      }
+
+      if (style === 'golden_stardust') {
+        for (let i = 0; i < p.trail.length; i++) {
+          const t = p.trail[i];
+          const cx = t.x + p.w * 0.5 + Math.cos(nowT * 5 + i * 2.1) * 4;
+          const cy = t.y + p.h * 0.5 + Math.sin(nowT * 6 + i * 1.7) * 4;
+          const r = 3.5 + t.alpha * 4.5;
+          ctx.save();
+          ctx.translate(cx, cy);
+          ctx.globalAlpha = Math.max(0, t.alpha * 0.88);
+          ctx.fillStyle = i % 2 === 0 ? '#fbbf24' : '#fef08a';
+          // 4-point cyber star sparkle
+          ctx.beginPath();
+          ctx.moveTo(0, -r);
+          ctx.lineTo(r * 0.28, -r * 0.28);
+          ctx.lineTo(r, 0);
+          ctx.lineTo(r * 0.28, r * 0.28);
+          ctx.lineTo(0, r);
+          ctx.lineTo(-r * 0.28, r * 0.28);
+          ctx.lineTo(-r, 0);
+          ctx.lineTo(-r * 0.28, -r * 0.28);
+          ctx.closePath();
+          ctx.fill();
+          ctx.restore();
+        }
+        return;
+      }
+
       for (const t of p.trail) {
         ctx.save();
         ctx.globalAlpha = Math.max(0, t.alpha * 0.42);

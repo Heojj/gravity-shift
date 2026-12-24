@@ -292,14 +292,49 @@
       return this._latestFeedState;
     }
 
-    applyHotUpdate() {
+    async applyHotUpdate() {
+      if (this._applyingHotUpdate) return;
+      this._applyingHotUpdate = true;
       try {
         const ver = (this._latestFeedState && this._latestFeedState.remoteVersion) || Date.now();
+        if (this.ui && this.ui.showToast) {
+          this.ui.showToast(`⏳ 正在清理旧版缓存并切换至 v${ver}…`);
+        }
+
+        // 1. Purge ALL Cache Storage buckets (prevents old SW caches from serving stale JS/HTML)
+        if (typeof caches !== 'undefined' && caches.keys) {
+          try {
+            const keys = await caches.keys();
+            await Promise.all(keys.map((k) => caches.delete(k)));
+          } catch (_cErr) {
+            // ignore
+          }
+        }
+
+        // 2. Unregister active Service Workers so the next navigation hits fresh network directly
+        if (typeof navigator !== 'undefined' && 'serviceWorker' in navigator && navigator.serviceWorker.getRegistrations) {
+          try {
+            const regs = await navigator.serviceWorker.getRegistrations();
+            await Promise.all(regs.map((r) => r.unregister()));
+          } catch (_swErr) {
+            // ignore
+          }
+        }
+
         if (typeof location !== 'undefined' && location.protocol && location.protocol.startsWith('http')) {
           const url = new URL(location.href);
           url.searchParams.set('_v', String(ver));
           url.searchParams.set('_t', String(Date.now()));
-          location.replace(url.toString());
+          const nextHref = url.toString();
+          // 3. Warm-reload index.html bypassing browser HTTP max-age=600 disk cache
+          if (typeof fetch === 'function') {
+            try {
+              await fetch(nextHref, { cache: 'reload' });
+            } catch (_fErr) {
+              // proceed to navigation anyway
+            }
+          }
+          location.replace(nextHref);
         } else if (typeof location !== 'undefined') {
           location.reload();
         }
@@ -884,6 +919,45 @@
       }
     }
 
+    getSelectedTrailId() {
+      return this.storage.getSettings().trailId || 'default';
+    }
+
+    setSelectedTrail(trailId) {
+      this.storage.updateSettings({ trailId });
+      if (this.account && this.account.isCloudLoggedIn()) {
+        this.account.syncCloudSaveAsync(this.storage).catch(() => {});
+      }
+    }
+
+    _recordMissionProgress(metric, value, mode) {
+      if (!this.storage || typeof this.storage.recordMissionMetric !== 'function') return;
+      const done = this.storage.recordMissionMetric(metric, value, mode);
+      if (done && done.length > 0 && this.ui) {
+        for (const m of done) {
+          this.ui.showToast(`🎯 每日任务达成：${m.title}（可领 +${m.xp} 赛季 XP）`);
+        }
+        if (typeof this.ui._refreshMenuStats === 'function') this.ui._refreshMenuStats();
+      }
+    }
+
+    _grantSeasonXp(amount, label) {
+      if (!amount || !this.storage || typeof this.storage.addSeasonXp !== 'function') return;
+      const res = this.storage.addSeasonXp(amount);
+      if (res.leveledUp && this.ui) {
+        const reward =
+          GS.Missions && GS.Missions.SEASON_REWARDS
+            ? GS.Missions.SEASON_REWARDS.find((r) => r.level === res.newLevel)
+            : null;
+        this.ui.showToast(
+          `✦ 赛季通行证升级至 Lv.${res.newLevel}！${reward ? ' 解锁：' + reward.label : ''}`
+        );
+      } else if (label && this.ui) {
+        // Silent XP accrual in background; visible inside Season Pass modal
+      }
+      if (this.ui && typeof this.ui._refreshMenuStats === 'function') this.ui._refreshMenuStats();
+    }
+
     isTacticalPerksEnabled() {
       return this.storage.getSettings().tacticalPerks !== false;
     }
@@ -1013,6 +1087,7 @@
             this.hitStopTimer = Math.max(this.hitStopTimer, 0.026);
             this._triggerShake(4.2, 0.14);
             this.unlockAchievement('first_flip');
+            this._recordMissionProgress('flips', 1, 'sum');
             break;
           }
           case 'shield_break':
@@ -1040,6 +1115,7 @@
           case 'crystal':
             this.particles.spawnCrystal(ev.x, ev.y, ev.points);
             this.audio.playCrystal(ev.count);
+            this._recordMissionProgress('crystals', 1, 'sum');
             if (this.mode === 'LIVE_RACE' && this.liveRaceMode === 'PURGE_ROYALE') {
               this.sabotageCharge = Math.min(3, (this.sabotageCharge || 0) + 1);
               if (this.ui && this.ui.updateLiveEmoteBar) {
@@ -1351,12 +1427,17 @@
       this._applyTouchControlsVisibility();
 
       const result = GS.PhysicsEngine.evaluateClear(this.world);
+      this._recordMissionProgress('clears', 1, 'sum');
+      if (result.deaths === 0) this._recordMissionProgress('flawless', 1, 'sum');
       if (this.mode === 'LIVE_RACE' && this.realtime) {
+        this._grantSeasonXp(60, 'live_race');
         const results = this.realtime.broadcastFinish(result);
         this.ui.showLiveRaceResult(result, this.realtime.getSnapshot(), results);
         return;
       }
       if (this.mode === 'CUSTOM') {
+        this._recordMissionProgress('workshop', 1, 'sum');
+        this._grantSeasonXp(45, 'workshop');
         const playerName =
           (this.account && this.account.getCurrentUser() && this.account.getCurrentUser().username) ||
           this.storage.getSettings().playerName ||
@@ -1482,6 +1563,7 @@
       if (allDone) this.unlockAchievement('all_clear');
 
       // Sync cloud save & Global Leaderboard
+      this._grantSeasonXp(result.rank === 'S' ? 55 : 40, 'campaign');
       if (this.account.isCloudLoggedIn()) {
         this.account.syncCloudSaveAsync(this.storage).catch(() => {});
       }
@@ -1624,6 +1706,9 @@
                       this.world.endlessChunks || 0,
                       dKey
                     );
+                    this._recordMissionProgress('endless_meters', this.world.endlessMeters || 0, 'max');
+                    const endlessXp = Math.min(90, Math.floor((this.world.endlessMeters || 0) / 25) * 15);
+                    if (endlessXp > 0) this._grantSeasonXp(endlessXp, 'endless');
                     const playerName = this.storage.getSettings().playerName || '探索者';
                     this.lastChallengeEntry = {
                       name: playerName,
@@ -1710,7 +1795,8 @@
           this.replayState && this.replayState.active ? this.replayState.paintId : paintId,
           remoteRacers,
           this.wrGhostPose,
-          liveFx
+          liveFx,
+          this.getSelectedTrailId()
         );
       }
 

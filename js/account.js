@@ -397,6 +397,8 @@
           characterId: storage.getSettings().characterId || 'explorer',
           paintId: storage.getSettings().paintId || 'default',
           flipFxId: storage.getSettings().flipFxId || 'classic',
+          trailId: storage.getSettings().trailId || 'default',
+          season: storage.getSeasonState ? storage.getSeasonState() : null,
           tacticalPerks: storage.getSettings().tacticalPerks !== false,
           keybinds: storage.getSettings().keybinds || null,
           touchScale: storage.getSettings().touchScale,
@@ -444,7 +446,7 @@
           p_character_id: m.characterId || 'explorer',
           p_room_code: m.roomCode || null,
           p_app_version:
-            (GS.getLocalChannelVersion ? GS.getLocalChannelVersion() : GS.APP_VERSION || '2.6.1') +
+            (GS.getLocalChannelVersion ? GS.getLocalChannelVersion() : GS.APP_VERSION || '2.7.0') +
             '-' +
             (GS.getClientPlatform && GS.getClientPlatform() === 'mobile' ? 'm' : 'pc'),
         });

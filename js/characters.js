@@ -116,6 +116,44 @@
         desc: '空中引力反转充能上限提升至 2 次，立体地形自由穿行。',
       },
     },
+    {
+      id: 'chrono',
+      code: 'CHRONO-X',
+      name: '时空旅者',
+      tag: '赛季隐藏机型',
+      desc: '深蓝时序披风与悬空黄金沙漏量子环，擅长高精度滞空轨迹修正。',
+      accentNormal: '#38bdf8',
+      accentInvert: '#fbbf24',
+      trailNormal: '#60a5fa',
+      trailInvert: '#fbbf24',
+      unlockText: '赛季通行证 Lv.5 或 主线通关 ≥ 6 关',
+      isUnlocked: (st) => (st.seasonLevel || 1) >= 5 || (st.clearedLevels || 0) >= 6,
+      perk: {
+        id: 'chrono_control',
+        name: '时空稳控',
+        badge: '⏳ 时空稳控',
+        desc: '离地土狼时间延长至 2.2 倍，空中水平变向微调灵敏度提升 +45%。',
+      },
+    },
+    {
+      id: 'aegis_mini',
+      code: 'AEGIS-MINI',
+      name: '迷你核心机',
+      tag: 'Boss 隐藏机型',
+      desc: '由中控 AI 核心微缩重构的三瓣悬浮机甲，搭载黄金多面晶核与磁吸力场。',
+      accentNormal: '#fbbf24',
+      accentInvert: '#f43f5e',
+      trailNormal: '#fde047',
+      trailInvert: '#fb7185',
+      unlockText: '赛季通行证 Lv.10 或 击败第 10 关 Boss（通关 ≥ 10 关）',
+      isUnlocked: (st) => (st.seasonLevel || 1) >= 10 || (st.clearedLevels || 0) >= 10,
+      perk: {
+        id: 'magnet',
+        name: '量子磁吸',
+        badge: '🧲 量子磁吸',
+        desc: '自动产生量子吸引场，将周围 125px 内的能量晶体高速磁吸收入囊中。',
+      },
+    },
   ];
 
   // Unlockable Paint Schemes (work across all 6 character models!)
@@ -223,8 +261,57 @@
     },
   ];
 
+  // Unlockable Dynamic Movement Trails (v2.7 Season Pass + Mastery)
+  const TRAILS = [
+    {
+      id: 'default',
+      name: '经典残影',
+      icon: '░',
+      swatch: ['#00e5ff', '#a855f7'],
+      unlockText: '默认已解锁',
+      isUnlocked: () => true,
+    },
+    {
+      id: 'prism_rainbow',
+      name: '棱镜虹光',
+      icon: '🌈',
+      swatch: ['#22d3ee', '#f472b6'],
+      unlockText: '赛季通行证 Lv.2 或 解锁 ≥ 2 枚勋章',
+      isUnlocked: (st) => (st.seasonLevel || 1) >= 2 || (st.achievements || 0) >= 2,
+    },
+    {
+      id: 'quantum_lightning',
+      name: '量子雷弧',
+      icon: '⚡',
+      swatch: ['#38bdf8', '#fde047'],
+      unlockText: '赛季通行证 Lv.4 或 收集 ≥ 3 枚数据核心',
+      isUnlocked: (st) => (st.seasonLevel || 1) >= 4 || (st.relics || 0) >= 3,
+    },
+    {
+      id: 'sakura_stream',
+      name: '量子樱流',
+      icon: '✿',
+      swatch: ['#f472b6', '#c084fc'],
+      unlockText: '赛季通行证 Lv.7 或 主线通关 ≥ 5 关',
+      isUnlocked: (st) => (st.seasonLevel || 1) >= 7 || (st.clearedLevels || 0) >= 5,
+    },
+    {
+      id: 'golden_stardust',
+      name: '黄金星尘',
+      icon: '✦',
+      swatch: ['#fbbf24', '#fef08a'],
+      unlockText: '赛季通行证 Lv.9 或 获得 ≥ 3 个 S 评级',
+      isUnlocked: (st) => (st.seasonLevel || 1) >= 9 || (st.sRanks || 0) >= 3,
+    },
+  ];
+
   function getCharacterById(id) {
     return CHARACTERS.find((c) => c.id === id) || CHARACTERS[0];
+  }
+
+  function isCharacterUnlocked(charDef, st) {
+    if (!charDef || typeof charDef.isUnlocked !== 'function') return true;
+    return Boolean(charDef.isUnlocked(st || {}));
   }
 
   function getPaintById(id) {
@@ -233,6 +320,10 @@
 
   function getFlipFxById(id) {
     return FLIP_FX.find((f) => f.id === id) || FLIP_FX[0];
+  }
+
+  function getTrailById(id) {
+    return TRAILS.find((t) => t.id === id) || TRAILS[0];
   }
 
   function computeUnlockStats(storage, account) {
@@ -246,11 +337,14 @@
     const relics = storage ? storage.getTotalRelics() : 0;
     const achievements = storage ? Object.keys(storage.getAchievements()).length : 0;
     const endlessMeters = storage ? (storage.getEndlessStats().bestMeters || 0) : 0;
+    const seasonXp =
+      storage && typeof storage.getSeasonState === 'function' ? Number(storage.getSeasonState().xp) || 0 : 0;
+    const seasonLevel = GS.Missions ? GS.Missions.getSeasonProgress(seasonXp).level : 1;
     let pkWins = 0;
     if (account && account.getPkHistory) {
       pkWins = account.getPkHistory().filter((h) => h.outcome === 'WIN').length;
     }
-    return { clearedLevels, sRanks, relics, achievements, endlessMeters, pkWins };
+    return { clearedLevels, sRanks, relics, achievements, endlessMeters, pkWins, seasonXp, seasonLevel };
   }
 
   function getColors(charDef, gravityDir, paintId) {
@@ -798,6 +892,193 @@
     ctx.restore();
   }
 
+  function drawChrono(ctx, p, accent, coreReady, stride, time) {
+    // Flowing temporal cloak behind body
+    const flutter = Math.sin(time * 7) * 2.2;
+    ctx.fillStyle = '#1e1b4b';
+    ctx.strokeStyle = accent;
+    ctx.lineWidth = 1.2;
+    ctx.beginPath();
+    ctx.moveTo(-4, -5);
+    ctx.quadraticCurveTo(-15, 2 + flutter, -13 - Math.abs(stride) * 0.4, 15 + flutter * 0.6);
+    ctx.lineTo(-3, 12);
+    ctx.closePath();
+    ctx.fill();
+    ctx.stroke();
+
+    // Orbiting golden chronometer ring behind shoulders
+    ctx.save();
+    ctx.translate(-1, 0);
+    ctx.rotate(time * 1.8);
+    ctx.strokeStyle = '#fbbf24';
+    ctx.lineWidth = 1.5;
+    ctx.setLineDash([5, 3]);
+    ctx.beginPath();
+    ctx.arc(0, 0, 14.5, 0, Math.PI * 2);
+    ctx.stroke();
+    ctx.setLineDash([]);
+    // Hourglass tick dots
+    ctx.fillStyle = '#fef08a';
+    ctx.beginPath();
+    ctx.arc(14.5, 0, 2, 0, Math.PI * 2);
+    ctx.arc(-14.5, 0, 2, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.restore();
+
+    // Sleek cyber boots
+    ctx.strokeStyle = '#94a3b8';
+    ctx.lineWidth = 2.8;
+    ctx.lineCap = 'round';
+    ctx.beginPath();
+    ctx.moveTo(-2.5, 7);
+    ctx.lineTo(-4 - stride, 16);
+    ctx.moveTo(2.5, 7);
+    ctx.lineTo(4 + stride, 16);
+    ctx.stroke();
+
+    ctx.fillStyle = p.grounded ? '#fbbf24' : accent;
+    ctx.fillRect(-6.5 - stride, 15, 5.5, 3);
+    ctx.fillRect(1 + stride, 15, 5.5, 3);
+
+    // Armored indigo torso with hourglass core
+    ctx.fillStyle = '#0f172a';
+    roundRect(ctx, -7.5, -5, 15, 13.5, 4);
+    ctx.fill();
+    ctx.strokeStyle = accent;
+    ctx.lineWidth = 1.3;
+    ctx.stroke();
+
+    // Hourglass chest core
+    ctx.fillStyle = coreReady ? '#fbbf24' : '#475569';
+    ctx.beginPath();
+    ctx.moveTo(-3.2, -2);
+    ctx.lineTo(3.2, -2);
+    ctx.lineTo(0, 2);
+    ctx.lineTo(3.2, 6);
+    ctx.lineTo(-3.2, 6);
+    ctx.lineTo(0, 2);
+    ctx.closePath();
+    ctx.fill();
+
+    // Hooded chrono helm
+    ctx.fillStyle = '#1e293b';
+    roundRect(ctx, -8.5, -18.5, 17, 13, 5.5);
+    ctx.fill();
+    ctx.strokeStyle = '#fbbf24';
+    ctx.lineWidth = 1.3;
+    ctx.stroke();
+
+    // Visor slit & dual temporal eyes
+    ctx.fillStyle = '#020617';
+    roundRect(ctx, -4.5, -15.5, 11.5, 7, 3);
+    ctx.fill();
+    ctx.fillStyle = accent;
+    ctx.fillRect(-2, -13.5, 3, 2.8);
+    ctx.fillStyle = '#fbbf24';
+    ctx.fillRect(3, -13.5, 3.2, 2.8);
+
+    // Floating crystal crown node above hood
+    ctx.fillStyle = accent;
+    ctx.beginPath();
+    ctx.moveTo(0, -24 + Math.sin(time * 5) * 1.2);
+    ctx.lineTo(3.5, -20.5 + Math.sin(time * 5) * 1.2);
+    ctx.lineTo(0, -18.5 + Math.sin(time * 5) * 1.2);
+    ctx.lineTo(-3.5, -20.5 + Math.sin(time * 5) * 1.2);
+    ctx.closePath();
+    ctx.fill();
+  }
+
+  function drawAegisMini(ctx, p, accent, coreReady, _stride, time) {
+    const hover = Math.sin(time * 5.2) * 2.2;
+    ctx.save();
+    ctx.translate(0, hover);
+
+    // Bottom anti-gravity magnetic thruster ring
+    ctx.save();
+    ctx.translate(0, 14);
+    ctx.scale(1, 0.36);
+    ctx.strokeStyle = accent;
+    ctx.lineWidth = 2.4;
+    ctx.beginPath();
+    ctx.arc(0, 0, 9.5 + Math.sin(time * 8) * 1.1, 0, Math.PI * 2);
+    ctx.stroke();
+    ctx.restore();
+
+    // Magnetic crystal-pull pulse waves (subtle ambient indicator)
+    ctx.save();
+    const waveR = 15 + ((time * 18) % 10);
+    ctx.globalAlpha = Math.max(0, 0.38 - (waveR - 15) * 0.036);
+    ctx.strokeStyle = '#fde047';
+    ctx.lineWidth = 1.2;
+    ctx.beginPath();
+    ctx.arc(0, -1, waveR, 0, Math.PI * 2);
+    ctx.stroke();
+    ctx.restore();
+
+    // Three rotating mini AEGIS shield petals
+    for (let i = 0; i < 3; i++) {
+      const ang = time * 2.4 + (i * Math.PI * 2) / 3;
+      const sx = Math.cos(ang) * 12.5;
+      const sy = -1 + Math.sin(ang) * 10.5;
+      ctx.save();
+      ctx.translate(sx, sy);
+      ctx.rotate(ang);
+      ctx.fillStyle = '#1e293b';
+      ctx.strokeStyle = accent;
+      ctx.lineWidth = 1.3;
+      roundRect(ctx, -3, -4.5, 6, 9, 2);
+      ctx.fill();
+      ctx.stroke();
+      ctx.restore();
+    }
+
+    // Golden hexagonal mini-core chassis
+    ctx.fillStyle = '#0f172a';
+    ctx.strokeStyle = '#fbbf24';
+    ctx.lineWidth = 2;
+    ctx.beginPath();
+    for (let i = 0; i < 6; i++) {
+      const a = (i * Math.PI) / 3 - Math.PI / 6;
+      const rx = Math.cos(a) * 10.5;
+      const ry = -1 + Math.sin(a) * 10.5;
+      if (i === 0) ctx.moveTo(rx, ry);
+      else ctx.lineTo(rx, ry);
+    }
+    ctx.closePath();
+    ctx.fill();
+    ctx.stroke();
+
+    // Glowing AI cyclops iris (tracks movement!)
+    const lookX = Math.max(-2.5, Math.min(2.5, (p.vx || 0) / 140));
+    ctx.fillStyle = coreReady ? accent : '#64748b';
+    ctx.beginPath();
+    ctx.arc(1.5 + lookX, -1, 4.8, 0, Math.PI * 2);
+    ctx.fill();
+
+    ctx.fillStyle = '#ffffff';
+    ctx.beginPath();
+    ctx.arc(2.5 + lookX, -2.2, 1.8, 0, Math.PI * 2);
+    ctx.fill();
+
+    // Cute twin mini antennae horns
+    ctx.strokeStyle = '#fbbf24';
+    ctx.lineWidth = 1.8;
+    ctx.lineCap = 'round';
+    ctx.beginPath();
+    ctx.moveTo(-4, -10.5);
+    ctx.lineTo(-7, -16);
+    ctx.moveTo(4, -10.5);
+    ctx.lineTo(7, -16);
+    ctx.stroke();
+    ctx.fillStyle = accent;
+    ctx.beginPath();
+    ctx.arc(-7, -16.5, 2, 0, Math.PI * 2);
+    ctx.arc(7, -16.5, 2, 0, Math.PI * 2);
+    ctx.fill();
+
+    ctx.restore();
+  }
+
   /**
    * Main character render entry point used by Gameplay, Main Menu & Hangar Preview canvases.
    */
@@ -875,6 +1156,12 @@
       case 'specter':
         drawSpecter(ctx, p, accent, coreReady, stride, time);
         break;
+      case 'chrono':
+        drawChrono(ctx, p, accent, coreReady, stride, time);
+        break;
+      case 'aegis_mini':
+        drawAegisMini(ctx, p, accent, coreReady, stride, time);
+        break;
       default:
         drawExplorer(ctx, p, accent, coreReady, stride, time);
         break;
@@ -887,9 +1174,12 @@
     LIST: CHARACTERS,
     PAINTS,
     FLIP_FX,
+    TRAILS,
     getById: getCharacterById,
+    isCharacterUnlocked,
     getPaintById,
     getFlipFxById,
+    getTrailById,
     computeUnlockStats,
     getColors,
     draw: drawCharacter,

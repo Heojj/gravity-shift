@@ -71,6 +71,7 @@
         menuAccountTier: id('menu-account-tier'),
         menuAccountCode: id('menu-account-code'),
         menuPkBadge: id('menu-pk-badge'),
+        menuMissionBadge: id('menu-mission-badge'),
         tabPkBadge: id('tab-pk-badge'),
         menuBestScore: id('menu-best-score'),
         menuRelicCount: id('menu-relic-count'),
@@ -87,6 +88,7 @@
         modalSocialHub: id('modal-social-hub'),
         modalPkResult: id('modal-pk-result'),
         modalCharacters: id('modal-characters'),
+        modalMissions: id('modal-missions'),
         modalLiveRoom: id('modal-live-room'),
         modalLiveResult: id('modal-live-result'),
         liveRoomStatusPill: id('live-room-status-pill'),
@@ -115,6 +117,15 @@
         charTacticalToggle: id('char-tactical-toggle'),
         charPaintRow: id('char-paint-row'),
         charFxRow: id('char-fx-row'),
+        charTrailRow: id('char-trail-row'),
+        seasonTitle: id('season-title'),
+        seasonSubtitle: id('season-subtitle'),
+        seasonLevelBadge: id('season-level-badge'),
+        seasonXpText: id('season-xp-text'),
+        seasonProgressFill: id('season-progress-fill'),
+        missionsDateLabel: id('missions-date-label'),
+        dailyMissionsList: id('daily-missions-list'),
+        seasonRewardsTrack: id('season-rewards-track'),
         tabSocialAccount: id('tab-social-account'),
         tabSocialFriends: id('tab-social-friends'),
         tabSocialPk: id('tab-social-pk'),
@@ -257,6 +268,7 @@
       click('btn-live-race', () => this.openLiveRoomModal());
       click('btn-social-hub', () => this.openSocialHub('friends'));
       click('btn-characters', () => this.openCharacterSelect());
+      click('btn-missions', () => this.openMissionsModal());
       click('menu-account-pill', () => this.openSocialHub('account'));
       click('btn-editor', () => this.openEditor('plaza'));
       click('btn-ann-close', () => {
@@ -939,6 +951,7 @@
         this.els.modalSocialHub,
         this.els.modalPkResult,
         this.els.modalCharacters,
+        this.els.modalMissions,
         this.els.modalLiveRoom,
         this.els.modalLiveResult,
         this.els.modalPause,
@@ -967,6 +980,7 @@
         this.els.modalSocialHub,
         this.els.modalPkResult,
         this.els.modalCharacters,
+        this.els.modalMissions,
         this.els.modalLiveRoom,
         this.els.modalLiveResult,
       ].forEach((el) => {
@@ -1008,32 +1022,37 @@
       const selectedId = this.game.getSelectedCharacterId();
       const paintId = this.game.getSelectedPaintId();
       const fxId = this.game.getSelectedFlipFxId();
+      const trailId = this.game.getSelectedTrailId ? this.game.getSelectedTrailId() : 'default';
       const tacticalOn = this.game.isTacticalPerksEnabled();
       const currentDef = GS.Characters.getById(selectedId);
       const currentPaint = GS.Characters.getPaintById(paintId);
       const currentFx = GS.Characters.getFlipFxById(fxId);
+      const currentTrail = GS.Characters.getTrailById ? GS.Characters.getTrailById(trailId) : { name: '经典残影' };
       const unlockStats = this.game.getUnlockStats();
 
       if (this.els.charTacticalToggle) {
         this.els.charTacticalToggle.checked = tacticalOn;
       }
       if (this.els.charCurrentLabel) {
-        this.els.charCurrentLabel.textContent = `当前出战：${currentDef.code} · ${currentDef.name} ｜ ${currentPaint.name} ｜ ${currentFx.name}`;
+        this.els.charCurrentLabel.textContent = `当前出战：${currentDef.code} · ${currentDef.name} ｜ ${currentPaint.name} ｜ ${currentTrail.name}`;
       }
 
       this.els.charGrid.innerHTML = '';
       this._charPreviewCanvases = [];
 
       GS.Characters.LIST.forEach((ch) => {
+        const unlocked = GS.Characters.isCharacterUnlocked
+          ? GS.Characters.isCharacterUnlocked(ch, unlockStats)
+          : true;
         const isSelected = ch.id === selectedId;
         const colors = GS.Characters.getColors(ch, 1, paintId);
         const card = document.createElement('button');
         card.type = 'button';
-        card.className = 'char-card' + (isSelected ? ' is-selected' : '');
+        card.className = 'char-card' + (isSelected ? ' is-selected' : '') + (unlocked ? '' : ' is-locked');
         card.innerHTML = `
           <div class="char-preview-box">
             <canvas class="char-preview-canvas" width="96" height="96"></canvas>
-            <span class="char-equip-pill">${isSelected ? '✓ 出战中' : '点击装备'}</span>
+            <span class="char-equip-pill">${isSelected ? '✓ 出战中' : unlocked ? '点击装备' : '🔒 未解锁'}</span>
           </div>
           <div class="char-card-body">
             <div class="char-card-head">
@@ -1046,6 +1065,7 @@
               <span class="char-perk-badge">${ch.perk.badge}</span>
               <span class="char-perk-desc">${ch.perk.desc}</span>
             </div>
+            ${!unlocked && ch.unlockText ? `<div class="char-unlock-tip">🔓 解锁条件：${ch.unlockText}</div>` : ''}
           </div>
         `;
         const cvs = card.querySelector('canvas');
@@ -1053,6 +1073,10 @@
 
         card.addEventListener('click', () => {
           this.game.audio.playUiClick();
+          if (!unlocked) {
+            this.showToast(`未解锁「${ch.name}」：${ch.unlockText}`, 'danger');
+            return;
+          }
           this.game.setSelectedCharacter(ch.id);
           this.showToast(`已切换出战角色：${ch.name} (${ch.perk.badge})`);
           this.openCharacterSelect();
@@ -1127,8 +1151,146 @@
         });
       }
 
+      // Render Unlockable Dynamic Movement Trails (v2.7)
+      if (this.els.charTrailRow && GS.Characters.TRAILS) {
+        this.els.charTrailRow.innerHTML = '';
+        GS.Characters.TRAILS.forEach((tr) => {
+          const unlocked = tr.isUnlocked(unlockStats);
+          const active = tr.id === trailId;
+          const btn = document.createElement('button');
+          btn.type = 'button';
+          btn.className =
+            'cosmetic-chip' + (active ? ' is-selected' : '') + (unlocked ? '' : ' is-locked');
+          btn.title = unlocked ? `点击装备动态拖尾：${tr.name}` : `解锁条件：${tr.unlockText}`;
+          btn.innerHTML = `
+            <span class="paint-swatch" style="background:linear-gradient(135deg,${tr.swatch[0]},${tr.swatch[1]});display:inline-flex;align-items:center;justify-content:center;font-size:13px">${tr.icon}</span>
+            <span class="cosmetic-meta">
+              <strong>${tr.name}</strong>
+              <small>${unlocked ? (active ? '✓ 已装备' : '点击装备') : '🔒 ' + tr.unlockText}</small>
+            </span>
+          `;
+          btn.addEventListener('click', () => {
+            if (!unlocked) {
+              this.game.audio.playUiClick();
+              this.showToast(`未解锁「${tr.name}」：${tr.unlockText}`, 'danger');
+              return;
+            }
+            this.game.audio.playUiClick();
+            this.game.setSelectedTrail(tr.id);
+            this.showToast(`已装备移动拖尾：${tr.name}`);
+            this.openCharacterSelect();
+          });
+          this.els.charTrailRow.appendChild(btn);
+        });
+      }
+
       this.openModal(this.els.modalCharacters);
       this._startCharPreviewLoop();
+    }
+
+    openMissionsModal() {
+      if (!GS.Missions || !this.els.modalMissions) return;
+      const st = this.game.storage.getSeasonState();
+      const prog = GS.Missions.getSeasonProgress(st.xp);
+      const missions = GS.Missions.getDailyMissions(st.dailyDate);
+
+      if (this.els.seasonTitle) this.els.seasonTitle.textContent = GS.Missions.SEASON_META.name;
+      if (this.els.seasonSubtitle) this.els.seasonSubtitle.textContent = GS.Missions.SEASON_META.subtitle;
+      if (this.els.seasonLevelBadge) this.els.seasonLevelBadge.textContent = `LV.${prog.level}`;
+      if (this.els.seasonXpText) {
+        this.els.seasonXpText.textContent = prog.isMax
+          ? `MAX · 总经验 ${prog.xp} XP`
+          : `${prog.levelXp} / ${prog.nextLevelXp} XP（总 ${prog.xp}）`;
+      }
+      if (this.els.seasonProgressFill) this.els.seasonProgressFill.style.width = `${prog.pct}%`;
+      if (this.els.missionsDateLabel) {
+        this.els.missionsDateLabel.textContent = `（${st.dailyDate} 战术悬赏 · 每日 00:00 自动刷新）`;
+      }
+
+      if (this.els.dailyMissionsList) {
+        this.els.dailyMissionsList.innerHTML = '';
+        missions.forEach((m) => {
+          const cur = Math.min(m.target, Number(st.dailyProgress[m.metric]) || 0);
+          const pct = Math.min(100, Math.round((cur / m.target) * 100));
+          const claimed = Boolean(st.dailyClaimed[m.id]);
+          const ready = cur >= m.target && !claimed;
+          const card = document.createElement('div');
+          card.className = 'mission-card' + (ready ? ' is-ready' : '') + (claimed ? ' is-claimed' : '');
+          card.innerHTML = `
+            <div>
+              <div class="mission-head">
+                <span class="mission-title">${m.icon} ${m.title}</span>
+                <span class="mission-xp">+${m.xp} XP</span>
+              </div>
+              <div class="mission-desc">${m.desc}</div>
+            </div>
+            <div class="mission-bar-wrap">
+              <div class="mission-bar"><div class="mission-bar-fill" style="width:${pct}%"></div></div>
+              <span>${cur} / ${m.target}</span>
+            </div>
+            <button type="button" class="btn btn-sm ${ready ? 'btn-primary' : 'btn-ghost'}" ${ready ? '' : 'disabled'}>
+              ${claimed ? '✓ 今日已领取' : ready ? `领取 +${m.xp} XP` : '进行中…'}
+            </button>
+          `;
+          const btn = card.querySelector('button');
+          if (btn && ready) {
+            btn.addEventListener('click', () => {
+              this.game.audio.playRelic();
+              const res = this.game.storage.claimDailyMission(m.id);
+              if (res && res.ok) {
+                if (this.game.account && this.game.account.isCloudLoggedIn()) {
+                  this.game.account.syncCloudSaveAsync(this.game.storage).catch(() => {});
+                }
+                if (res.leveledUp) {
+                  this.showToast(`🎉 赛季通行证升级至 Lv.${res.newLevel}！`);
+                } else {
+                  this.showToast(`✓ 已领取「${m.title}」奖励：+${res.xpGain} XP`);
+                }
+                this._refreshMenuStats();
+                this.openMissionsModal();
+              }
+            });
+          }
+          this.els.dailyMissionsList.appendChild(card);
+        });
+      }
+
+      if (this.els.seasonRewardsTrack) {
+        this.els.seasonRewardsTrack.innerHTML = '';
+        GS.Missions.SEASON_REWARDS.forEach((rw) => {
+          const unlocked = prog.level >= rw.level;
+          const isFeatured = rw.kind === 'character' || rw.kind === 'trail';
+          const card = document.createElement('div');
+          card.className =
+            'season-tier-card' + (unlocked ? ' is-unlocked' : '') + (isFeatured ? ' is-featured' : '');
+          card.innerHTML = `
+            <div class="season-tier-head">
+              <span>LV.${rw.level}</span>
+              <span>${unlocked ? '✓ 已解锁' : '🔒 待解锁'}</span>
+            </div>
+            <div class="season-tier-label">${rw.icon} ${rw.label}</div>
+            <div class="season-tier-detail">${rw.detail}</div>
+            ${
+              unlocked && (rw.kind === 'character' || rw.kind === 'trail')
+                ? '<button type="button" class="btn btn-ghost btn-sm" style="margin-top:4px;padding:4px 8px;font-size:11px">前往机库装备 ▸</button>'
+                : ''
+            }
+          `;
+          const goBtn = card.querySelector('button');
+          if (goBtn) {
+            goBtn.addEventListener('click', () => {
+              this.game.audio.playUiClick();
+              if (rw.kind === 'trail') this.game.setSelectedTrail(rw.refId);
+              if (rw.kind === 'character') this.game.setSelectedCharacter(rw.refId);
+              this.showToast(`已装备：${rw.label}`);
+              this.openCharacterSelect();
+            });
+          }
+          this.els.seasonRewardsTrack.appendChild(card);
+        });
+      }
+
+      this.openModal(this.els.modalMissions);
     }
 
     _startCharPreviewLoop() {
@@ -1172,6 +1334,15 @@
 
           ctx.translate(48, 48);
           ctx.scale(1.5, 1.5);
+          const trailId = this.game.getSelectedTrailId ? this.game.getSelectedTrailId() : 'default';
+          const mockTrail = isSelected
+            ? [0, 1, 2, 3, 4].map((idx) => ({
+                x: -13 - (5 - idx) * 4.5,
+                y: -19 + Math.sin(t * 6 + idx) * 1.4,
+                alpha: (idx + 1) / 6,
+                gravityDir: gDir,
+              }))
+            : [];
           const mock = {
             x: -13,
             y: -19,
@@ -1188,7 +1359,11 @@
             runCycle: t * 5.2,
             vx: 140,
             vy: 0,
+            trail: mockTrail,
           };
+          if (isSelected && this.game.renderer && typeof this.game.renderer._drawPlayerTrail === 'function') {
+            this.game.renderer._drawPlayerTrail(ctx, mock, charDef.id, paintId, trailId, t);
+          }
           GS.Characters.draw(ctx, mock, t, charDef.id, paintId);
           ctx.restore();
 
@@ -1667,6 +1842,7 @@
         this.els.modalSocialHub,
         this.els.modalPkResult,
         this.els.modalCharacters,
+        this.els.modalMissions,
         this.els.modalLiveRoom,
         this.els.modalLiveResult,
         this.els.modalUpdates,
@@ -1726,6 +1902,12 @@
         b.textContent = String(inboxCount);
         b.style.display = inboxCount > 0 ? 'inline-flex' : 'none';
       });
+
+      if (this.els.menuMissionBadge && GS.Missions && this.game.storage && this.game.storage.getSeasonState) {
+        const claimable = GS.Missions.getClaimableCount(this.game.storage.getSeasonState());
+        this.els.menuMissionBadge.textContent = String(claimable);
+        this.els.menuMissionBadge.style.display = claimable > 0 ? 'inline-flex' : 'none';
+      }
     }
 
     refreshAccountAndBadges() {

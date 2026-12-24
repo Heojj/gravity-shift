@@ -629,18 +629,20 @@
       p.gliding = false;
 
       if (p.grounded) {
-        p.coyoteTimer = C.COYOTE_TIME;
+        p.coyoteTimer = p.perkId === 'chrono_control' ? C.COYOTE_TIME * 2.2 : C.COYOTE_TIME;
         p.airFlipsLeft = p.maxAirFlips || 1;
         p.doubleJumpLeft = p.perkId === 'double_jump' ? 1 : 0;
       } else if (p.coyoteTimer > 0) {
         p.coyoteTimer = Math.max(0, p.coyoteTimer - dt);
       }
 
-      // Horizontal movement (KAGE-07 speed perk grants +11% top speed & snappier acceleration)
+      // Horizontal movement (KAGE-07 speed perk grants +11% top speed; CHRONO-X grants +45% aerial maneuverability)
       const moveAxis = input.getMoveAxis();
       const speedMult = p.perkId === 'speed' ? 1.11 : 1.0;
-      const accelMult = p.perkId === 'speed' ? 1.35 : 1.0;
-      const fricMult = p.perkId === 'speed' ? 1.25 : 1.0;
+      const accelMult =
+        p.perkId === 'speed' ? 1.35 : !p.grounded && p.perkId === 'chrono_control' ? 1.45 : 1.0;
+      const fricMult =
+        p.perkId === 'speed' ? 1.25 : !p.grounded && p.perkId === 'chrono_control' ? 1.35 : 1.0;
       const maxSpeed = p.boostTimer > 0 ? C.MAX_BOOST_SPEED * speedMult : C.MAX_RUN_SPEED * speedMult;
       const accel = (p.grounded ? C.MOVE_ACCEL_GROUND : C.MOVE_ACCEL_AIR) * accelMult;
       const friction = (p.grounded ? C.MOVE_FRICTION_GROUND : C.MOVE_FRICTION_AIR) * fricMult;
@@ -1080,9 +1082,20 @@
 
       for (const c of world.crystals) {
         if (c.collected) continue;
-        const dx = pxCenter - c.x;
-        const dy = pyCenter - c.y;
-        if (dx * dx + dy * dy <= (c.r + 16) * (c.r + 16)) {
+        let dx = pxCenter - c.x;
+        let dy = pyCenter - c.y;
+        let distSq = dx * dx + dy * dy;
+        // AEGIS-MINI tactical perk: Quantum Magnet pulls nearby crystals toward player
+        if (p.perkId === 'magnet' && distSq > 1 && distSq <= 126 * 126) {
+          const dist = Math.sqrt(distSq);
+          const pull = Math.min(dist, (320 + (126 - dist) * 2.4) * dt);
+          c.x += (dx / dist) * pull;
+          c.y += (dy / dist) * pull;
+          dx = pxCenter - c.x;
+          dy = pyCenter - c.y;
+          distSq = dx * dx + dy * dy;
+        }
+        if (distSq <= (c.r + 16) * (c.r + 16)) {
           c.collected = true;
           world.crystalsCollected += 1;
           world.score += C.SCORE_CRYSTAL;
