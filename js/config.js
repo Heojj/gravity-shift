@@ -215,10 +215,10 @@
     ],
   };
 
-  GS.APP_VERSION = '2.7.3';
+  GS.APP_VERSION = '2.8.0';
   GS.APP_VERSIONS = {
-    desktop: '2.7.3',
-    mobile: '2.7.3',
+    desktop: '2.8.0',
+    mobile: '2.8.0',
   };
 
   GS.getClientPlatform = function (env) {
@@ -272,6 +272,23 @@
   };
 
   GS.RELEASE_NOTES = [
+    {
+      version: '2.8.0',
+      tag: 'LEVELS EXPANDED · BUMPERS & PLASMA SAWS',
+      highlights: [
+        '全部 13 个主线关卡小幅加长时长与挑战节奏（+19%～+26%），每关均新增趣味组合区段与前置检查点',
+        '全新互动机关「量子弹射球」上线：撞击即高速弹飞并刷新空中重力反转与二段跳，串联流畅空中连跳',
+        '全新节奏障碍「等离子旋刃 / 轨道锯轮」上线：定点旋转与圆轨巡航交错布局，Boss 关外环与竞技场同步升级',
+      ],
+    },
+    {
+      version: '2.7.4',
+      tag: 'MAIN MENU MICRO-INTERACTIONS POLISH',
+      highlights: [
+        '主菜单细节与微动效升级：「开始探索」主按钮新增 4.6s 周期性斜向柔光扫光动画；底部 Dock 悬停新增缓动上浮与微光提亮交互',
+        '优化右下角战绩卡片：移除累计最高分下方冗余进度条改为极细装饰底线；实时推送默认文案升级为正式版本公告',
+      ],
+    },
     {
       version: '2.7.3',
       tag: 'MINIMAL CYBER MAIN MENU REDESIGN',

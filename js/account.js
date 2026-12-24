@@ -446,7 +446,7 @@
           p_character_id: m.characterId || 'explorer',
           p_room_code: m.roomCode || null,
           p_app_version:
-            (GS.getLocalChannelVersion ? GS.getLocalChannelVersion() : GS.APP_VERSION || '2.7.3') +
+            (GS.getLocalChannelVersion ? GS.getLocalChannelVersion() : GS.APP_VERSION || '2.7.4') +
             '-' +
             (GS.getClientPlatform && GS.getClientPlatform() === 'mobile' ? 'm' : 'pc'),
         });

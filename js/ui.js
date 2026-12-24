@@ -1715,13 +1715,9 @@
           this.els.menuLiveTag.className = 'live-strip-tag';
           this.els.menuLiveText.textContent = `${feed.announcement.title} · ${feed.announcement.body || ''}`.slice(0, 46);
         } else {
-          this.els.menuLiveTag.textContent = `${platTag} v${localVer}`;
+          this.els.menuLiveTag.textContent = '实时推送';
           this.els.menuLiveTag.className = 'live-strip-tag';
-          const latestRelease = GS.RELEASE_NOTES && GS.RELEASE_NOTES[0];
-          this.els.menuLiveText.textContent =
-            (feed.summary) ||
-            (latestRelease && latestRelease.highlights && latestRelease.highlights[0]) ||
-            '已接入云端实时更新与推送频道';
+          this.els.menuLiveText.textContent = `v${localVer} 已实装 · 新增奇点核心区挑战`;
         }
       }
 
