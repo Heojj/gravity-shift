@@ -2537,17 +2537,24 @@ kbd {
   align-items: flex-end;
   justify-content: space-between;
   pointer-events: none;
+  --touch-scale: 1;
+  --touch-opacity: 0.85;
+  opacity: var(--touch-opacity);
 }
 
 .touch-controls.is-visible {
   display: flex;
 }
 
+.touch-controls.touch-swapped {
+  flex-direction: row-reverse;
+}
+
 .touch-pad-left,
 .touch-pad-right {
   display: flex;
   align-items: center;
-  gap: 12px;
+  gap: calc(12px * var(--touch-scale));
   pointer-events: auto;
 }
 
@@ -2568,25 +2575,90 @@ kbd {
 }
 
 .touch-dir {
-  width: 62px;
-  height: 62px;
-  font-size: 22px;
+  width: calc(62px * var(--touch-scale));
+  height: calc(62px * var(--touch-scale));
+  font-size: calc(22px * var(--touch-scale));
 }
 
 .touch-jump {
-  width: 66px;
-  height: 66px;
-  font-size: 18px;
+  width: calc(66px * var(--touch-scale));
+  height: calc(66px * var(--touch-scale));
+  font-size: calc(18px * var(--touch-scale));
   border-color: rgba(56, 189, 248, 0.45);
 }
 
 .touch-flip {
-  width: 78px;
-  height: 78px;
-  font-size: 22px;
+  width: calc(78px * var(--touch-scale));
+  height: calc(78px * var(--touch-scale));
+  font-size: calc(22px * var(--touch-scale));
   border-color: rgba(0, 229, 255, 0.65);
   background: linear-gradient(135deg, rgba(0, 229, 255, 0.24), rgba(168, 85, 247, 0.28));
   box-shadow: 0 0 20px rgba(0, 229, 255, 0.24);
+}
+
+/* Custom Keybinds & Scrollable Settings */
+#modal-settings .settings-list {
+  max-height: 58vh;
+  overflow-y: auto;
+  padding-right: 4px;
+}
+
+.settings-section-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  margin-top: 8px;
+  padding-top: 10px;
+  border-top: 1px solid rgba(148, 163, 184, 0.16);
+  font-size: 12px;
+  color: var(--cyan-soft);
+}
+
+.keybind-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(170px, 1fr));
+  gap: 8px;
+  margin-top: 6px;
+}
+
+.keybind-item {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 7px 10px;
+  border-radius: 9px;
+  background: rgba(8, 16, 36, 0.72);
+  border: 1px solid rgba(148, 163, 184, 0.18);
+  font-size: 12px;
+  color: var(--text-main);
+}
+
+.keybind-btn {
+  min-width: 68px;
+  padding: 4px 10px;
+  border-radius: 7px;
+  border: 1px solid rgba(0, 229, 255, 0.45);
+  background: rgba(0, 229, 255, 0.12);
+  color: #e0f2fe;
+  font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  font-size: 12px;
+  font-weight: 700;
+  cursor: pointer;
+  transition: all 0.15s ease;
+}
+
+.keybind-btn:hover {
+  background: rgba(0, 229, 255, 0.24);
+  border-color: var(--cyan);
+}
+
+.keybind-btn.is-listening {
+  border-color: #fbbf24;
+  background: rgba(245, 158, 11, 0.25);
+  color: #fef08a;
+  box-shadow: 0 0 12px rgba(251, 191, 36, 0.35);
 }
 
 .touch-btn small {

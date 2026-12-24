@@ -398,6 +398,11 @@
           paintId: storage.getSettings().paintId || 'default',
           flipFxId: storage.getSettings().flipFxId || 'classic',
           tacticalPerks: storage.getSettings().tacticalPerks !== false,
+          keybinds: storage.getSettings().keybinds || null,
+          touchScale: storage.getSettings().touchScale,
+          touchOpacity: storage.getSettings().touchOpacity,
+          touchSwap: Boolean(storage.getSettings().touchSwap),
+          graphicsQuality: storage.getSettings().graphicsQuality || 'high',
         };
         await callRpc('gs_sync_save', {
           p_token: this.cloudSession.token,
@@ -438,7 +443,7 @@
           p_level_id: typeof m.levelId === 'number' ? m.levelId : null,
           p_character_id: m.characterId || 'explorer',
           p_room_code: m.roomCode || null,
-          p_app_version: '2.1.0',
+          p_app_version: '2.2.0',
         });
         return true;
       } catch (_err) {

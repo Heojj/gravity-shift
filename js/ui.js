@@ -175,6 +175,13 @@
         setShowGhostToggle: id('set-show-ghost-toggle'),
         setTacticalPerksToggle: id('set-tactical-perks-toggle'),
         setTouchMode: id('set-touch-mode'),
+        setGraphicsQuality: id('set-graphics-quality'),
+        setTouchScale: id('set-touch-scale'),
+        setTouchScaleVal: id('set-touch-scale-val'),
+        setTouchOpacity: id('set-touch-opacity'),
+        setTouchOpacityVal: id('set-touch-opacity-val'),
+        setTouchSwap: id('set-touch-swap'),
+        btnResetKeybinds: id('btn-reset-keybinds'),
         setPlayerName: id('set-player-name'),
         pauseBgmToggle: id('pause-bgm-toggle'),
         pauseSfxToggle: id('pause-sfx-toggle'),
@@ -714,6 +721,59 @@
           this.game.audio.playUiClick();
         });
       }
+      if (this.els.setGraphicsQuality) {
+        this.els.setGraphicsQuality.addEventListener('change', () => {
+          const q = this.els.setGraphicsQuality.value === 'standard' ? 'standard' : 'high';
+          this.game.updateSettings({ graphicsQuality: q });
+          this.game.audio.playUiClick();
+          this.showToast(q === 'high' ? '已切换至高光效霓虹画质' : '已切换至标准流畅画质');
+        });
+      }
+      bindRange(this.els.setTouchScale, 'touchScale');
+      bindRange(this.els.setTouchOpacity, 'touchOpacity');
+      bindToggle(this.els.setTouchSwap, 'touchSwap');
+
+      // Custom keyboard keybind capture buttons
+      document.querySelectorAll('[data-rebind]').forEach((btn) => {
+        btn.addEventListener('click', () => {
+          const action = btn.dataset.rebind;
+          if (!action || !this.game.input) return;
+          this.game.audio.playUiClick();
+          document.querySelectorAll('[data-rebind]').forEach((b) => b.classList.remove('is-listening'));
+          btn.classList.add('is-listening');
+          btn.textContent = '请按键…';
+          this.game.input.startKeyCapture((newCode) => {
+            btn.classList.remove('is-listening');
+            if (!newCode) {
+              this._syncSettingsUI();
+              this.showToast('已取消改键');
+              return;
+            }
+            const curBinds = Object.assign({}, this.game.storage.getSettings().keybinds || GS.DEFAULT_KEYBINDS);
+            const oldCode = curBinds[action];
+            // Swap cleanly if another action already uses newCode
+            for (const k of Object.keys(curBinds)) {
+              if (k !== action && curBinds[k] === newCode) {
+                curBinds[k] = oldCode;
+              }
+            }
+            curBinds[action] = newCode;
+            this.game.updateSettings({ keybinds: curBinds });
+            this._syncSettingsUI();
+            this.game.audio.playUiClick();
+            const label = GS.InputManager ? GS.InputManager.formatKeyCode(newCode) : newCode;
+            this.showToast(`按键已绑定为 [${label}]`);
+          });
+        });
+      });
+
+      click('btn-reset-keybinds', () => {
+        if (this.game.input) this.game.input.cancelKeyCapture();
+        this.game.updateSettings({ keybinds: Object.assign({}, GS.DEFAULT_KEYBINDS) });
+        this._syncSettingsUI();
+        this.showToast('键盘键位已恢复默认（A / D / W / SPACE / R）');
+      });
+
       if (this.els.setPlayerName) {
         this.els.setPlayerName.addEventListener('change', () => {
           const clean = this.els.setPlayerName.value.trim().slice(0, 14) || '探索者';
@@ -735,7 +795,20 @@
       if (this.els.setBgmVol) this.els.setBgmVol.value = String(s.bgmVolume);
       if (this.els.setSfxVol) this.els.setSfxVol.value = String(s.sfxVolume);
       if (this.els.setTouchMode) this.els.setTouchMode.value = s.touchControls;
+      if (this.els.setGraphicsQuality) this.els.setGraphicsQuality.value = s.graphicsQuality || 'high';
+      if (this.els.setTouchScale) this.els.setTouchScale.value = String(s.touchScale ?? 1.0);
+      if (this.els.setTouchScaleVal) this.els.setTouchScaleVal.textContent = `${Math.round((s.touchScale ?? 1.0) * 100)}%`;
+      if (this.els.setTouchOpacity) this.els.setTouchOpacity.value = String(s.touchOpacity ?? 0.85);
+      if (this.els.setTouchOpacityVal) this.els.setTouchOpacityVal.textContent = `${Math.round((s.touchOpacity ?? 0.85) * 100)}%`;
+      if (this.els.setTouchSwap) this.els.setTouchSwap.checked = Boolean(s.touchSwap);
       if (this.els.setPlayerName) this.els.setPlayerName.value = s.playerName || '探索者';
+
+      const kb = s.keybinds || GS.DEFAULT_KEYBINDS || {};
+      document.querySelectorAll('[data-rebind]').forEach((btn) => {
+        btn.classList.remove('is-listening');
+        const action = btn.dataset.rebind;
+        btn.textContent = GS.InputManager ? GS.InputManager.formatKeyCode(kb[action]) : String(kb[action] || '?');
+      });
 
       if (this.els.pauseBgmToggle) this.els.pauseBgmToggle.checked = s.bgmEnabled;
       if (this.els.pauseSfxToggle) this.els.pauseSfxToggle.checked = s.sfxEnabled;
@@ -744,6 +817,7 @@
     }
 
     _hideAllOverlays() {
+      if (this.game && this.game.input) this.game.input.cancelKeyCapture();
       [
         this.els.screenMenu,
         this.els.modalLevels,

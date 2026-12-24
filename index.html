@@ -337,12 +337,58 @@
             <input id="set-tactical-perks-toggle" type="checkbox" class="toggle-switch" />
           </div>
           <div class="setting-row">
+            <label for="set-graphics-quality">视觉光效与远景视差画质</label>
+            <select id="set-graphics-quality" class="select-input">
+              <option value="high">✨ 高光效霓虹（推荐）</option>
+              <option value="standard">⚡ 标准流畅模式</option>
+            </select>
+          </div>
+          <div class="setting-row">
             <label for="set-touch-mode">虚拟触屏按键</label>
             <select id="set-touch-mode" class="select-input">
               <option value="auto">自动检测</option>
               <option value="on">始终显示</option>
               <option value="off">隐藏</option>
             </select>
+          </div>
+          <div class="setting-row">
+            <label for="set-touch-scale">触屏按键大小 <small id="set-touch-scale-val" class="text-cyan">100%</small></label>
+            <input id="set-touch-scale" type="range" min="0.75" max="1.35" step="0.05" class="range-slider" />
+          </div>
+          <div class="setting-row">
+            <label for="set-touch-opacity">触屏按键透明度 <small id="set-touch-opacity-val" class="text-cyan">85%</small></label>
+            <input id="set-touch-opacity" type="range" min="0.35" max="1" step="0.05" class="range-slider" />
+          </div>
+          <div class="setting-row">
+            <label for="set-touch-swap">触屏左右手布局互换</label>
+            <input id="set-touch-swap" type="checkbox" class="toggle-switch" />
+          </div>
+
+          <div class="settings-section-head">
+            <span>⌨ 自定义键盘键位（点击按钮后按任意键绑定 · ESC 取消）</span>
+            <button id="btn-reset-keybinds" class="btn btn-ghost btn-sm" type="button">恢复默认</button>
+          </div>
+          <div class="keybind-grid">
+            <div class="keybind-item">
+              <span>向左移动</span>
+              <button class="keybind-btn" type="button" data-rebind="left">A</button>
+            </div>
+            <div class="keybind-item">
+              <span>向右移动</span>
+              <button class="keybind-btn" type="button" data-rebind="right">D</button>
+            </div>
+            <div class="keybind-item">
+              <span>跳跃</span>
+              <button class="keybind-btn" type="button" data-rebind="jump">W</button>
+            </div>
+            <div class="keybind-item">
+              <span>反转重力</span>
+              <button class="keybind-btn" type="button" data-rebind="flip">SPACE</button>
+            </div>
+            <div class="keybind-item">
+              <span>快速重开</span>
+              <button class="keybind-btn" type="button" data-rebind="restart">R</button>
+            </div>
           </div>
         </div>
         <div class="modal-footer space-between">
