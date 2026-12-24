@@ -874,6 +874,7 @@
             <div class="modal-eyebrow">SECTOR CLEARED</div>
             <h2 id="comp-title">区域突破完成</h2>
             <span id="comp-new-best" class="new-best-badge">★ 刷新历史最高分</span>
+            <span id="comp-new-wr" class="new-best-badge wr-badge" style="display:none">👑 新全服世界纪录 · 金色幽灵已上传</span>
           </div>
           <div id="comp-rank" class="complete-rank rank-S">S</div>
         </div>
@@ -903,9 +904,48 @@
 
         <div class="result-actions">
           <button id="btn-next-level" class="btn btn-primary" type="button">进入下一关</button>
-          <button id="btn-complete-share" class="btn btn-accent" type="button">复制战绩挑战链接</button>
+          <button id="btn-complete-poster" class="btn btn-gold" type="button">📸 生成战绩海报</button>
+          <button id="btn-complete-replay" class="btn btn-secondary" type="button">🎬 高光回放</button>
+          <button id="btn-complete-share" class="btn btn-accent" type="button">复制战绩链接</button>
           <button id="btn-complete-retry" class="btn btn-secondary" type="button">重新挑战</button>
           <button id="btn-complete-menu" class="btn btn-ghost" type="button">返回主菜单</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- Floating Highlight Replay Control Bar -->
+    <div id="replay-bar" class="replay-bar" style="display:none">
+      <span class="replay-tag">🎬 HIGHLIGHT REPLAY</span>
+      <strong id="replay-track-name">高光回放</strong>
+      <span id="replay-time-label" class="replay-time">00:00.0 / 00:00.0</span>
+      <div class="replay-btns">
+        <button id="btn-replay-toggle" class="btn btn-primary btn-sm" type="button">⏸ 暂停</button>
+        <button class="btn btn-ghost btn-sm" type="button" data-replay-speed="0.5">0.5x</button>
+        <button class="btn btn-ghost btn-sm is-active" type="button" data-replay-speed="1">1x</button>
+        <button class="btn btn-ghost btn-sm" type="button" data-replay-speed="2">2x</button>
+        <button id="btn-replay-exit" class="btn btn-danger-ghost btn-sm" type="button">退出回放</button>
+      </div>
+    </div>
+
+    <!-- Cyber Victory Poster Preview Modal -->
+    <div id="modal-poster" class="overlay modal-overlay" role="dialog" aria-modal="true" aria-labelledby="poster-title">
+      <div class="modal-card modal-wide">
+        <div class="modal-header">
+          <div>
+            <div class="modal-eyebrow">CYBER VICTORY CARD // 1080P PNG</div>
+            <h2 id="poster-title">赛博战绩分享海报</h2>
+          </div>
+          <button class="btn-close" type="button" data-close-modal aria-label="关闭">✕</button>
+        </div>
+        <div class="poster-preview-wrap">
+          <canvas id="poster-canvas" class="poster-canvas" width="1080" height="640"></canvas>
+        </div>
+        <div class="modal-footer space-between">
+          <span class="help-note" style="margin:0">可直接保存 PNG 或一键复制到剪贴板，Ctrl+V 粘贴到微信 / QQ 群炫耀！</span>
+          <div style="display:flex;gap:8px">
+            <button id="btn-poster-copy" class="btn btn-accent btn-sm" type="button">📋 复制图片</button>
+            <button id="btn-poster-download" class="btn btn-gold btn-sm" type="button">⬇ 保存 PNG 海报</button>
+          </div>
         </div>
       </div>
     </div>
@@ -963,6 +1003,7 @@
   <script defer src="js/editor.js"></script>
   <script defer src="js/characters.js"></script>
   <script defer src="js/realtime.js"></script>
+  <script defer src="js/poster.js"></script>
   <script defer src="js/renderer.js"></script>
   <script defer src="js/ui.js"></script>
   <script defer src="js/game.js"></script>

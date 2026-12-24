@@ -179,8 +179,17 @@
     ],
   };
 
-  GS.APP_VERSION = '2.3.1';
+  GS.APP_VERSION = '2.4.0';
   GS.RELEASE_NOTES = [
+    {
+      version: '2.4.0',
+      tag: 'WORLD RECORD GHOST & CYBER POSTER',
+      highlights: [
+        '全服世界纪录金色幽灵（WR Ghost）上线：破主线或工坊最速自动上云，全服玩家同屏挑战金色皇冠残影',
+        '通关结算新增「📸 生成战绩海报」：纯离线合成 1080P 高清赛博战绩卡片（含角色立绘、段位与工坊地形图），一键保存或复制发群',
+        '通关结算新增「🎬 高光回放」：支持 0.5x 慢放 / 1x 原速 / 2x 快进重温刚才的丝滑走位',
+      ],
+    },
     {
       version: '2.3.1',
       tag: 'UI MODAL FIX',

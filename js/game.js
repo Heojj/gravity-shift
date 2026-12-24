@@ -484,6 +484,13 @@
       this._launchWorld(levelDef, GS.PhysicsEngine.createWorld(levelDef, this._getPhysicsOptions(false)));
     }
 
+    _getCurrentTrackKey() {
+      if (!this.world) return null;
+      if (this.mode === 'CAMPAIGN') return `campaign_${this.world.levelId}`;
+      if (this.mode === 'CUSTOM' && this.activeWorkshopLevelId) return `workshop_${this.activeWorkshopLevelId}`;
+      return null;
+    }
+
     _launchWorld(levelDef, world) {
       // Clean teardown of prior level state
       this.particles.clear();
@@ -495,10 +502,14 @@
       this.chromaticFlash = 0;
       this.hitStopTimer = 0;
       this.camera.shakeTime = 0;
+      this.replayState = null;
+      if (this.ui && this.ui.hideReplayBar) this.ui.hideReplayBar();
 
       this.world = world;
       this.ghostRecording = [];
       this.ghostSampleTimer = 0;
+      this.activeWrGhost = null;
+      this.wrGhostPose = null;
       if (this.mode === 'PK_ACCEPT' && this.activePkChallenge) {
         this.activeGhost = {
           time: this.activePkChallenge.time,
@@ -511,6 +522,28 @@
       }
       this.ghostPose = null;
       this._recordGhostSample(true);
+
+      // Load Global World Record Golden Ghost asynchronously for Campaign & Workshop tracks
+      const trackKey = this._getCurrentTrackKey();
+      this._wrFetchToken = (this._wrFetchToken || 0) + 1;
+      const myToken = this._wrFetchToken;
+      if (trackKey && this.account && this.account.fetchWorldRecordAsync) {
+        this.account
+          .fetchWorldRecordAsync(trackKey)
+          .then((rec) => {
+            if (myToken !== this._wrFetchToken || !rec || !Array.isArray(rec.ghost) || rec.ghost.length < 2) return;
+            this.activeWrGhost = {
+              holderName: rec.holder_name || 'WR',
+              time: Number(rec.best_time) || 0,
+              characterId: rec.character_id || 'explorer',
+              paintId: rec.paint_id || 'default',
+              samples: rec.ghost,
+              isWorldRecord: true,
+              label: `👑 WR ${rec.best_time}s · ${rec.holder_name}`,
+            };
+          })
+          .catch(() => {});
+      }
 
       this.state = GS.CONFIG.STATE.PLAYING;
       this.audio.unlock();
@@ -1045,21 +1078,13 @@
       }
     }
 
-    _updateGhostPose() {
-      const isRival = Boolean(this.activeGhost && this.activeGhost.isRival);
-      if (!this.world || !this.activeGhost || (!isRival && !this.storage.getSettings().showGhost)) {
-        this.ghostPose = null;
-        return;
-      }
-      const samples = this.activeGhost.samples;
-      if (!samples || samples.length < 2) {
-        this.ghostPose = null;
-        return;
-      }
-      const t100 = this.world.levelElapsed * 100;
+    _sampleGhostAt(ghostObj, tSec) {
+      if (!ghostObj || !Array.isArray(ghostObj.samples) || ghostObj.samples.length < 2) return null;
+      const samples = ghostObj.samples;
+      const t100 = tSec * 100;
       const last = samples[samples.length - 1];
       if (t100 >= last[0]) {
-        this.ghostPose = {
+        return {
           x: last[1],
           y: last[2],
           w: GS.CONFIG.PLAYER_W,
@@ -1068,13 +1093,11 @@
           flipVisual: last[4],
           gravityDir: last[5],
           finished: true,
-          isRival,
-          label: this.activeGhost.label || 'GHOST',
+          isRival: Boolean(ghostObj.isRival),
+          isWorldRecord: Boolean(ghostObj.isWorldRecord),
+          label: ghostObj.label || 'GHOST',
         };
-        return;
       }
-
-      // Binary search for current ghost sample bracket
       let lo = 0;
       let hi = samples.length - 1;
       while (lo + 1 < hi) {
@@ -1086,8 +1109,7 @@
       const b = samples[hi];
       const span = Math.max(1, b[0] - a[0]);
       const frac = Math.max(0, Math.min(1, (t100 - a[0]) / span));
-
-      this.ghostPose = {
+      return {
         x: a[1] + (b[1] - a[1]) * frac,
         y: a[2] + (b[2] - a[2]) * frac,
         w: GS.CONFIG.PLAYER_W,
@@ -1096,9 +1118,131 @@
         flipVisual: a[4] + (b[4] - a[4]) * frac,
         gravityDir: b[5],
         finished: false,
-        isRival,
-        label: this.activeGhost.label || 'GHOST',
+        isRival: Boolean(ghostObj.isRival),
+        isWorldRecord: Boolean(ghostObj.isWorldRecord),
+        label: ghostObj.label || 'GHOST',
       };
+    }
+
+    _updateGhostPose() {
+      const showGhost = this.storage.getSettings().showGhost !== false;
+      const isRival = Boolean(this.activeGhost && this.activeGhost.isRival);
+      if (!this.world) {
+        this.ghostPose = null;
+        this.wrGhostPose = null;
+        return;
+      }
+      this.ghostPose =
+        this.activeGhost && (isRival || showGhost)
+          ? this._sampleGhostAt(this.activeGhost, this.world.levelElapsed)
+          : null;
+      this.wrGhostPose =
+        this.activeWrGhost && showGhost
+          ? this._sampleGhostAt(this.activeWrGhost, this.world.levelElapsed)
+          : null;
+    }
+
+    _captureLastRunAndSubmitWr(result, trackTitle) {
+      const user = this.account ? this.account.getCurrentUser() : null;
+      const playerName = (user && user.username) || this.storage.getSettings().playerName || '探索者';
+      const trackKey = this._getCurrentTrackKey();
+      this.lastRunSummary = {
+        levelDef: this.world ? this.world.levelDef : null,
+        samples: this.ghostRecording.slice(),
+        result: Object.assign({}, result),
+        trackTitle: trackTitle || (this.world && this.world.levelDef ? this.world.levelDef.name : '实验区域'),
+        shareCode: this.mode === 'CUSTOM' ? this.customShareCode : '',
+        isNewWr: false,
+        wrHolder: this.activeWrGhost ? this.activeWrGhost.holderName : null,
+        wrTime: this.activeWrGhost ? this.activeWrGhost.time : null,
+        playerName,
+        tier: this.getMyTier ? this.getMyTier() : null,
+        characterId: this.getSelectedCharacterId(),
+        paintId: this.getSelectedPaintId(),
+        mode: this.mode,
+      };
+      if (trackKey && this.account && this.account.submitWorldRecordAsync && this.ghostRecording.length >= 2) {
+        this.account
+          .submitWorldRecordAsync(trackKey, {
+            holderName: playerName,
+            holderCode: user ? user.friendCode : null,
+            characterId: this.getSelectedCharacterId(),
+            paintId: this.getSelectedPaintId(),
+            time: result.time,
+            score: result.score,
+            deaths: result.deaths,
+            ghost: this.ghostRecording,
+          })
+          .then((wrRes) => {
+            if (wrRes && wrRes.is_new_wr) {
+              if (this.lastRunSummary) {
+                this.lastRunSummary.isNewWr = true;
+                this.lastRunSummary.wrHolder = playerName;
+                this.lastRunSummary.wrTime = Number(result.time.toFixed(2));
+              }
+              if (this.ui && this.ui.markNewWorldRecord) {
+                this.ui.markNewWorldRecord(result.time);
+              }
+              this.ui.showToast('👑 新全服世界纪录！你的金色幽灵已载入全服！');
+            }
+          })
+          .catch(() => {});
+      }
+    }
+
+    startLastRunReplay() {
+      const sum = this.lastRunSummary;
+      if (!sum || !sum.levelDef || !Array.isArray(sum.samples) || sum.samples.length < 2) {
+        this.ui.showToast('当前局没有可播放的回放轨迹', 'danger');
+        return;
+      }
+      const replayWorld = GS.PhysicsEngine.createWorld(sum.levelDef, this._getPhysicsOptions(true));
+      this.world = replayWorld;
+      this.particles.clear();
+      this.input.clearAll();
+      this.ghostPose = null;
+      this.wrGhostPose = null;
+      const maxT = Math.max(0.5, sum.samples[sum.samples.length - 1][0] / 100);
+      this.replayState = {
+        active: true,
+        playing: true,
+        speed: 1.0,
+        t: 0,
+        maxT,
+        samples: sum.samples,
+        characterId: sum.characterId || 'explorer',
+        paintId: sum.paintId || 'default',
+      };
+      this.state = GS.CONFIG.STATE.LEVEL_COMPLETE;
+      this._snapCameraToPlayer();
+      if (this.ui && this.ui.showReplayBar) {
+        this.ui.showReplayBar(sum.trackTitle, this.replayState);
+      }
+    }
+
+    toggleReplayPlay() {
+      if (!this.replayState) return;
+      if (this.replayState.t >= this.replayState.maxT) {
+        this.replayState.t = 0;
+        this.replayState.playing = true;
+      } else {
+        this.replayState.playing = !this.replayState.playing;
+      }
+      if (this.ui && this.ui.updateReplayBar) this.ui.updateReplayBar(this.replayState);
+    }
+
+    setReplaySpeed(spd) {
+      if (!this.replayState) return;
+      this.replayState.speed = Number(spd) || 1.0;
+      if (this.ui && this.ui.updateReplayBar) this.ui.updateReplayBar(this.replayState);
+    }
+
+    exitReplay() {
+      this.replayState = null;
+      if (this.ui && this.ui.hideReplayBar) this.ui.hideReplayBar();
+      if (this.ui && this.ui.els && this.ui.els.modalComplete) {
+        this.ui.els.modalComplete.classList.add('is-open');
+      }
     }
 
     _onLevelComplete(px, py) {
@@ -1134,6 +1278,7 @@
           this.verifiedEditorClearTime = result.time;
           this.ui.showToast('✓ 自验通关成功！返回工坊即可一键发布到全服广场！');
         }
+        this._captureLastRunAndSubmitWr(result, this.world.levelDef.name);
         this.ui.showLevelComplete(result, false, false, true);
         return;
       }
@@ -1209,6 +1354,7 @@
       }
       const { isNewBest } = this.storage.recordLevelClear(result, GS.LEVELS.length);
       this.storage.saveGhostIfFaster(this.world.levelId, result.time, this.ghostRecording);
+      this._captureLastRunAndSubmitWr(result, `${this.world.levelDef.code} · ${this.world.levelDef.name}`);
 
       // Prepare shareable Friend Challenge Card entry
       const playerName = this.storage.getSettings().playerName || '探索者';
@@ -1365,6 +1511,29 @@
           this.particles.update(dt);
           if (this.screenFlash > 0) this.screenFlash = Math.max(0, this.screenFlash - dt * 2.5);
           if (this.chromaticFlash > 0) this.chromaticFlash = Math.max(0, this.chromaticFlash - dt * 5.0);
+          if (this.replayState && this.replayState.active && this.world) {
+            const rs = this.replayState;
+            if (rs.playing) {
+              rs.t = Math.min(rs.maxT, rs.t + dt * rs.speed);
+              if (rs.t >= rs.maxT) rs.playing = false;
+            }
+            this.world.time += dt * rs.speed;
+            const pose = this._sampleGhostAt({ samples: rs.samples }, rs.t);
+            if (pose) {
+              const p = this.world.player;
+              const prevX = p.x;
+              p.x = pose.x;
+              p.y = pose.y;
+              p.vx = (p.x - prevX) / Math.max(0.008, dt);
+              p.facing = pose.facing;
+              p.flipVisual = pose.flipVisual;
+              p.gravityDir = pose.gravityDir;
+              p.dead = false;
+              p.runCycle += dt * rs.speed * 10;
+            }
+            this._updateCamera(dt);
+            if (this.ui && this.ui.updateReplayBar) this.ui.updateReplayBar(rs);
+          }
         }
 
         const remoteRacers =
@@ -1376,9 +1545,10 @@
           this.screenFlash,
           this.chromaticFlash,
           this.ghostPose,
-          charId,
-          paintId,
-          remoteRacers
+          this.replayState && this.replayState.active ? this.replayState.characterId : charId,
+          this.replayState && this.replayState.active ? this.replayState.paintId : paintId,
+          remoteRacers,
+          this.wrGhostPose
         );
       }
 

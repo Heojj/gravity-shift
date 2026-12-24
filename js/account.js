@@ -443,11 +443,46 @@
           p_level_id: typeof m.levelId === 'number' ? m.levelId : null,
           p_character_id: m.characterId || 'explorer',
           p_room_code: m.roomCode || null,
-          p_app_version: '2.3.0',
+          p_app_version: '2.4.0',
         });
         return true;
       } catch (_err) {
         return false;
+      }
+    }
+
+    async fetchWorldRecordAsync(trackKey) {
+      if (!trackKey) return null;
+      try {
+        const res = await callRpc('gs_get_world_record', { p_track_key: String(trackKey) });
+        return res && res.record ? res.record : null;
+      } catch (_err) {
+        return null;
+      }
+    }
+
+    async submitWorldRecordAsync(trackKey, payload) {
+      if (!trackKey || !payload || !Array.isArray(payload.ghost) || payload.ghost.length < 2) return null;
+      // Downsample ghost to <= 600 points (~10Hz) while preserving first & last frames
+      const raw = payload.ghost;
+      const step = Math.max(1, Math.ceil(raw.length / 580));
+      const compact = [];
+      for (let i = 0; i < raw.length; i += step) compact.push(raw[i]);
+      if (compact[compact.length - 1] !== raw[raw.length - 1]) compact.push(raw[raw.length - 1]);
+      try {
+        return await callRpc('gs_submit_world_record', {
+          p_track_key: String(trackKey),
+          p_holder_name: payload.holderName || '探索者',
+          p_holder_code: payload.holderCode || null,
+          p_character_id: payload.characterId || 'explorer',
+          p_paint_id: payload.paintId || 'default',
+          p_time: Number(Number(payload.time || 0).toFixed(2)),
+          p_score: Math.round(Number(payload.score) || 0),
+          p_deaths: Math.max(0, Math.round(Number(payload.deaths) || 0)),
+          p_ghost: compact,
+        });
+      } catch (_err) {
+        return null;
       }
     }
 

@@ -199,7 +199,7 @@
     /**
      * Render active gameplay world with camera transform & visual FX.
      */
-    renderWorld(world, camera, particles, screenFlash, chromaticFlash, ghostPose, characterId, paintId, remoteRacers) {
+    renderWorld(world, camera, particles, screenFlash, chromaticFlash, ghostPose, characterId, paintId, remoteRacers, wrGhostPose) {
       const ctx = this.ctx;
       const w = this.viewW;
       const h = this.viewH;
@@ -278,6 +278,11 @@
       // Historical best-time Ghost Explorer (behind active player)
       if (ghostPose) {
         this._drawGhost(ctx, ghostPose, time);
+      }
+
+      // Global World Record Golden Crown Ghost
+      if (wrGhostPose) {
+        this._drawGhost(ctx, wrGhostPose, time);
       }
 
       // Live Realtime Multiplayer Racers (2-4 players on screen simultaneously!)
@@ -1360,22 +1365,27 @@
       const cx = g.x + g.w * 0.5;
       const cy = g.y + g.h * 0.5;
       const isRival = Boolean(g.isRival);
-      const flicker = (isRival ? 0.56 : 0.32) + 0.1 * Math.sin(time * 8);
-      const strokeCol = isRival ? '#fbbf24' : '#67e8f9';
-      const fillCol = isRival ? 'rgba(255, 42, 109, 0.34)' : 'rgba(0, 229, 255, 0.26)';
-      const visorCol = isRival ? '#fef08a' : '#e0f2fe';
+      const isWR = Boolean(g.isWorldRecord);
+      const flicker = (isRival || isWR ? 0.6 : 0.32) + 0.1 * Math.sin(time * 8);
+      const strokeCol = isWR ? '#fde047' : isRival ? '#fbbf24' : '#67e8f9';
+      const fillCol = isWR
+        ? 'rgba(245, 158, 11, 0.36)'
+        : isRival
+        ? 'rgba(255, 42, 109, 0.34)'
+        : 'rgba(0, 229, 255, 0.26)';
+      const visorCol = isWR ? '#ffffff' : isRival ? '#fef08a' : '#e0f2fe';
 
       ctx.save();
       ctx.translate(cx, cy);
 
-      // Rival golden-crimson aura for instant readability in PK duels
-      if (isRival && !g.finished) {
-        const aura = ctx.createRadialGradient(0, 0, 4, 0, 0, 30);
-        aura.addColorStop(0, 'rgba(255, 42, 109, 0.35)');
+      // Golden World Record aura or Rival golden-crimson aura for instant readability
+      if ((isRival || isWR) && !g.finished) {
+        const aura = ctx.createRadialGradient(0, 0, 4, 0, 0, isWR ? 34 : 30);
+        aura.addColorStop(0, isWR ? 'rgba(251, 191, 36, 0.42)' : 'rgba(255, 42, 109, 0.35)');
         aura.addColorStop(1, 'rgba(251, 191, 36, 0)');
         ctx.fillStyle = aura;
         ctx.beginPath();
-        ctx.arc(0, 0, 30, 0, Math.PI * 2);
+        ctx.arc(0, 0, isWR ? 34 : 30, 0, Math.PI * 2);
         ctx.fill();
       }
 

@@ -193,6 +193,7 @@
         compTitle: id('comp-title'),
         compRank: id('comp-rank'),
         compNewBest: id('comp-new-best'),
+        compNewWr: id('comp-new-wr'),
         compScore: id('comp-score'),
         compTime: id('comp-time'),
         compDeaths: id('comp-deaths'),
@@ -200,6 +201,14 @@
         compRelic: id('comp-relic'),
         btnNextLevel: id('btn-next-level'),
         btnCompleteShare: id('btn-complete-share'),
+        btnCompletePoster: id('btn-complete-poster'),
+        btnCompleteReplay: id('btn-complete-replay'),
+        replayBar: id('replay-bar'),
+        replayTrackName: id('replay-track-name'),
+        replayTimeLabel: id('replay-time-label'),
+        btnReplayToggle: id('btn-replay-toggle'),
+        modalPoster: id('modal-poster'),
+        posterCanvas: id('poster-canvas'),
 
         // Failed screen fields
         failTitle: id('fail-title'),
@@ -519,6 +528,46 @@
       };
       click('btn-complete-share', shareLastRun);
       click('btn-fail-share', shareLastRun);
+      click('btn-complete-poster', () => this.openPosterModal());
+      click('btn-complete-replay', () => {
+        if (this.els.modalComplete) this.els.modalComplete.classList.remove('is-open');
+        this.game.startLastRunReplay();
+      });
+      click('btn-replay-toggle', () => this.game.toggleReplayPlay());
+      click('btn-replay-exit', () => this.game.exitReplay());
+      document.querySelectorAll('[data-replay-speed]').forEach((btn) => {
+        btn.addEventListener('click', () => {
+          document.querySelectorAll('[data-replay-speed]').forEach((b) => b.classList.remove('is-active'));
+          btn.classList.add('is-active');
+          this.game.setReplaySpeed(parseFloat(btn.dataset.replaySpeed) || 1);
+        });
+      });
+      click('btn-poster-download', () => {
+        if (!this.els.posterCanvas) return;
+        const link = document.createElement('a');
+        link.download = `gravity-shift-poster-${Date.now()}.png`;
+        link.href = this.els.posterCanvas.toDataURL('image/png');
+        link.click();
+        this.showToast('📸 高清赛博战绩海报已保存！');
+      });
+      click('btn-poster-copy', async () => {
+        if (!this.els.posterCanvas) return;
+        try {
+          if (navigator.clipboard && typeof ClipboardItem !== 'undefined') {
+            const blob = await new Promise((resolve) => this.els.posterCanvas.toBlob(resolve, 'image/png'));
+            await navigator.clipboard.write([new ClipboardItem({ 'image/png': blob })]);
+            this.showToast('📋 海报图片已复制到剪贴板，可直接 Ctrl+V 发群！');
+            return;
+          }
+        } catch (_err) {
+          // fallback below
+        }
+        const link = document.createElement('a');
+        link.download = `gravity-shift-poster-${Date.now()}.png`;
+        link.href = this.els.posterCanvas.toDataURL('image/png');
+        link.click();
+        this.showToast('当前环境不支持直贴图片，已为你直接下载 PNG 海报！');
+      });
 
       // Editor controls
       document.querySelectorAll('[data-brush]').forEach((btn) => {
@@ -845,6 +894,7 @@
       [
         this.els.screenMenu,
         this.els.modalUpdates,
+        this.els.modalPoster,
         this.els.modalLevels,
         this.els.modalHelp,
         this.els.modalSettings,
@@ -872,6 +922,7 @@
       if (this.game && this.game.input) this.game.input.cancelKeyCapture();
       [
         this.els.modalUpdates,
+        this.els.modalPoster,
         this.els.modalLevels,
         this.els.modalHelp,
         this.els.modalSettings,
@@ -2363,6 +2414,13 @@
       if (this.els.compNewBest) {
         this.els.compNewBest.style.display = isNewBest ? 'inline-flex' : 'none';
       }
+      if (this.els.compNewWr) {
+        this.els.compNewWr.style.display = 'none';
+      }
+      if (this.els.btnCompleteReplay) {
+        const hasSamples = Boolean(this.game.lastRunSummary && this.game.lastRunSummary.samples && this.game.lastRunSummary.samples.length >= 2);
+        this.els.btnCompleteReplay.style.display = hasSamples ? 'inline-flex' : 'none';
+      }
       if (this.els.compScore) this.els.compScore.textContent = String(result.score);
       if (this.els.compTime) this.els.compTime.textContent = formatTime(result.time);
       if (this.els.compDeaths) this.els.compDeaths.textContent = String(result.deaths);
@@ -2380,6 +2438,59 @@
         this.els.btnCompleteShare.style.display = isCustom ? 'none' : 'inline-flex';
       }
       if (this.els.modalComplete) this.els.modalComplete.classList.add('is-open');
+    }
+
+    markNewWorldRecord(timeSec) {
+      if (this.els.compNewWr) {
+        this.els.compNewWr.textContent = `👑 新全服世界纪录 (${Number(timeSec).toFixed(2)}s) · 金色幽灵已上传`;
+        this.els.compNewWr.style.display = 'inline-flex';
+      }
+    }
+
+    openPosterModal() {
+      const sum = this.game.lastRunSummary;
+      if (!sum || !this.els.posterCanvas || !GS.PosterGenerator) {
+        this.showToast('请先完成一局关卡以生成战绩海报', 'danger');
+        return;
+      }
+      GS.PosterGenerator.render(this.els.posterCanvas, {
+        playerName: sum.playerName,
+        tier: sum.tier,
+        characterId: sum.characterId,
+        paintId: sum.paintId,
+        trackTitle: sum.trackTitle,
+        score: sum.result.score,
+        time: sum.result.time,
+        deaths: sum.result.deaths,
+        crystals: sum.result.crystalsCollected,
+        totalCrystals: sum.result.totalCrystals,
+        rank: sum.result.rank,
+        isNewWr: sum.isNewWr,
+        wrHolder: sum.wrHolder,
+        wrTime: sum.wrTime,
+        shareCode: sum.shareCode,
+      });
+      if (this.els.modalPoster) this.els.modalPoster.classList.add('is-open');
+    }
+
+    showReplayBar(trackTitle, rs) {
+      if (this.els.replayTrackName) this.els.replayTrackName.textContent = trackTitle || '高光回放';
+      if (this.els.replayBar) this.els.replayBar.style.display = 'flex';
+      this.updateReplayBar(rs);
+    }
+
+    updateReplayBar(rs) {
+      if (!rs) return;
+      if (this.els.replayTimeLabel) {
+        this.els.replayTimeLabel.textContent = `${formatTime(rs.t)} / ${formatTime(rs.maxT)}`;
+      }
+      if (this.els.btnReplayToggle) {
+        this.els.btnReplayToggle.textContent = rs.t >= rs.maxT ? '↻ 重播' : rs.playing ? '⏸ 暂停' : '▶ 继续';
+      }
+    }
+
+    hideReplayBar() {
+      if (this.els.replayBar) this.els.replayBar.style.display = 'none';
     }
 
     showEndlessFailed(world, isNewBest, stats) {

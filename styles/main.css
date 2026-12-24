@@ -2693,6 +2693,73 @@ kbd {
   white-space: nowrap;
 }
 
+.wr-badge {
+  background: rgba(245, 158, 11, 0.22) !important;
+  border-color: rgba(251, 191, 36, 0.65) !important;
+  color: #fde68a !important;
+  margin-left: 6px;
+}
+
+.replay-bar {
+  position: fixed;
+  left: 50%;
+  bottom: 24px;
+  transform: translateX(-50%);
+  z-index: 55;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  flex-wrap: wrap;
+  padding: 10px 16px;
+  border-radius: 14px;
+  background: rgba(6, 13, 28, 0.92);
+  border: 1px solid rgba(0, 229, 255, 0.48);
+  box-shadow: 0 12px 36px rgba(0, 0, 0, 0.55);
+  backdrop-filter: blur(10px);
+}
+
+.replay-tag {
+  font-size: 10px;
+  font-weight: 800;
+  letter-spacing: 0.08em;
+  padding: 2px 8px;
+  border-radius: 999px;
+  color: #04101e;
+  background: var(--cyan);
+}
+
+.replay-time {
+  font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  font-size: 12px;
+  color: var(--cyan-soft);
+}
+
+.replay-btns {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.replay-btns .is-active {
+  border-color: var(--cyan);
+  color: var(--cyan-soft);
+  background: rgba(0, 229, 255, 0.18);
+}
+
+.poster-preview-wrap {
+  width: 100%;
+  border-radius: 14px;
+  overflow: hidden;
+  border: 1px solid rgba(0, 229, 255, 0.28);
+  background: #040814;
+}
+
+.poster-canvas {
+  width: 100%;
+  height: auto;
+  display: block;
+}
+
 .touch-btn small {
   font-size: 10px;
   font-weight: 700;
