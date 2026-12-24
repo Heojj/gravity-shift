@@ -179,8 +179,17 @@
     ],
   };
 
-  GS.APP_VERSION = '2.5.0';
+  GS.APP_VERSION = '2.5.1';
   GS.RELEASE_NOTES = [
+    {
+      version: '2.5.1',
+      tag: 'MOBILE PERFORMANCE & DISPLAY FIX',
+      highlights: [
+        '手机端深度性能提速：自动限制高屏 DPR(<=1.25)、离屏缓存霓虹辉光贴图、弹窗打开时自动停绘后台画布、粒子降载，帧率飙升且不发烫',
+        '彻底修复手机端界面显示慢、按钮/弹窗被裁切或画面消失：移除移动端磨砂模糊合成层、隐藏态脱离渲染树释放 GPU 显存，并全面恢复顺滑滚动',
+        '修复手机竖屏游玩时 HUD 右侧重开/暂停按钮溢出问题，重构 PWA 秒开缓存策略（Stale-While-Revalidate + 超时保护）',
+      ],
+    },
     {
       version: '2.5.0',
       tag: 'PURGE ROYALE & LIVE EMOTES',
