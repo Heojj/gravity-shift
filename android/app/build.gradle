@@ -1,0 +1,35 @@
+plugins {
+    id 'com.android.application'
+}
+
+android {
+    namespace 'com.gravityshift.app'
+    compileSdk 34
+
+    defaultConfig {
+        applicationId "com.gravityshift.app"
+        minSdk 23
+        targetSdk 34
+        versionCode 231
+        versionName "2.3.1"
+    }
+
+    buildTypes {
+        release {
+            minifyEnabled false
+            shrinkResources false
+        }
+        debug {
+            minifyEnabled false
+        }
+    }
+
+    compileOptions {
+        sourceCompatibility JavaVersion.VERSION_17
+        targetCompatibility JavaVersion.VERSION_17
+    }
+}
+
+dependencies {
+    // Pure Android SDK Activity + WebView: zero third-party bloat, ultra-fast build & <2MB APK!
+}

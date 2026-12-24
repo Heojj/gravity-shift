@@ -1,0 +1,70 @@
+name: Build Android APK
+
+on:
+  workflow_dispatch:
+
+jobs:
+  build-apk:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup Java 17
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+
+      - name: Setup Gradle
+        uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: '8.7'
+
+      - name: Copy web game assets & launcher icon into Android project
+        run: |
+          mkdir -p android/app/src/main/assets/web/js android/app/src/main/assets/web/styles android/app/src/main/assets/web/icons
+          mkdir -p android/app/src/main/res/mipmap-xxxhdpi android/app/src/main/res/mipmap-xhdpi
+          cp index.html version.json manifest.webmanifest sw.js android/app/src/main/assets/web/
+          cp styles/main.css android/app/src/main/assets/web/styles/
+          cp js/*.js android/app/src/main/assets/web/js/
+          cp icons/*.png android/app/src/main/assets/web/icons/
+          cp icons/icon-512.png android/app/src/main/res/mipmap-xxxhdpi/ic_launcher.png
+          cp icons/icon-192.png android/app/src/main/res/mipmap-xhdpi/ic_launcher.png
+
+      - name: Build unsigned release APK
+        working-directory: android
+        run: gradle assembleRelease --no-daemon
+
+      - name: Zipalign & sign installable release APK
+        run: |
+          BUILD_TOOLS=$(ls -d "$ANDROID_HOME/build-tools/"* | sort -V | tail -n 1)
+          echo "Using build-tools: $BUILD_TOOLS"
+          keytool -genkeypair -v \
+            -keystore release.keystore \
+            -storepass gravityshift2026 \
+            -keypass gravityshift2026 \
+            -alias gravityshift \
+            -keyalg RSA \
+            -keysize 2048 \
+            -validity 10000 \
+            -dname "CN=GRAVITY SHIFT, OU=ZeroLab, O=YG, L=CN, ST=CN, C=CN"
+          "$BUILD_TOOLS/zipalign" -v -p 4 \
+            android/app/build/outputs/apk/release/app-release-unsigned.apk \
+            aligned.apk
+          "$BUILD_TOOLS/apksigner" sign \
+            --ks release.keystore \
+            --ks-pass pass:gravityshift2026 \
+            --key-pass pass:gravityshift2026 \
+            --ks-key-alias gravityshift \
+            --out GRAVITY-SHIFT-v2.3.1-Android.apk \
+            aligned.apk
+          "$BUILD_TOOLS/apksigner" verify --verbose GRAVITY-SHIFT-v2.3.1-Android.apk
+          ls -lh GRAVITY-SHIFT-v2.3.1-Android.apk
+
+      - name: Upload signed APK artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: GRAVITY-SHIFT-v2.3.1-Android-APK
+          path: GRAVITY-SHIFT-v2.3.1-Android.apk
+          retention-days: 30
