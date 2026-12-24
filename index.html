@@ -1,0 +1,379 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>GRAVITY SHIFT · 零界引力</title>
+  <link rel="stylesheet" href="styles/main.css" />
+</head>
+<body>
+  <div id="app" class="app-shell">
+    <!-- Full-viewport High-DPI Game Canvas -->
+    <canvas id="game-canvas" aria-label="GRAVITY SHIFT 零界引力 游戏画面"></canvas>
+
+    <!-- In-Game Minimal Sci-Fi HUD (top slim bar, non-intrusive) -->
+    <header id="game-hud" class="hud" aria-live="polite">
+      <div class="hud-group hud-left">
+        <div class="hud-chip hud-level-chip">
+          <span class="hud-dot"></span>
+          <span id="hud-level">SECTOR 01 · 引力觉醒</span>
+        </div>
+        <div id="hud-gravity-pill" class="hud-chip hud-gravity-chip">
+          <span class="hud-label">重力</span>
+          <strong id="hud-gravity">正常 ▼</strong>
+          <span id="hud-air-charge" class="air-charge-dot is-ready" title="空中引力反转已就绪"></span>
+        </div>
+      </div>
+
+      <div class="hud-group hud-center">
+        <div class="hud-progress-wrap">
+          <div class="hud-progress-meta">
+            <span>区域进度</span>
+            <span id="hud-progress-text">0%</span>
+          </div>
+          <div class="hud-progress-track">
+            <div id="hud-progress-bar" class="hud-progress-fill"></div>
+          </div>
+        </div>
+      </div>
+
+      <div class="hud-group hud-right">
+        <div class="hud-chip">
+          <span class="hud-label">晶体</span>
+          <strong id="hud-crystals" class="text-cyan">0 / 8</strong>
+          <span id="hud-relic" class="hud-relic-dot" title="隐藏数据核心">◆</span>
+        </div>
+        <div class="hud-chip">
+          <span class="hud-label">得分</span>
+          <strong id="hud-score">0</strong>
+        </div>
+        <div class="hud-chip hud-time-chip">
+          <span class="hud-label">用时</span>
+          <strong id="hud-time">00:00.0</strong>
+        </div>
+        <button id="btn-hud-restart" class="hud-icon-btn" type="button" title="重新开始 (R)" aria-label="重新开始">↻</button>
+        <button id="btn-hud-pause" class="hud-icon-btn" type="button" title="暂停游戏 (ESC)" aria-label="暂停游戏">❚❚</button>
+      </div>
+    </header>
+
+    <!-- Mobile / Touch Virtual Controls -->
+    <div id="touch-controls" class="touch-controls" aria-label="触屏控制按键">
+      <div class="touch-pad-left">
+        <button class="touch-btn touch-dir" type="button" data-action="left" aria-label="向左移动">◀</button>
+        <button class="touch-btn touch-dir" type="button" data-action="right" aria-label="向右移动">▶</button>
+      </div>
+      <div class="touch-pad-right">
+        <button class="touch-btn touch-jump" type="button" data-action="jump" aria-label="跳跃">
+          <span>▲</span>
+          <small>跳跃</small>
+        </button>
+        <button class="touch-btn touch-flip" type="button" data-action="flip" aria-label="反转重力">
+          <span>⇅</span>
+          <small>引力反转</small>
+        </button>
+      </div>
+    </div>
+
+    <!-- Main Menu Overlay -->
+    <section id="screen-menu" class="overlay menu-overlay is-open" aria-label="游戏主菜单">
+      <div class="menu-layout">
+        <div class="menu-brand">
+          <div class="brand-badge">EXPERIMENTAL FACILITY // NODE-09</div>
+          <h1 class="game-logo">
+            <span class="logo-top">GRAVITY</span>
+            <span class="logo-bottom">SHIFT</span>
+          </h1>
+          <div class="game-subtitle">零 界 引 力</div>
+          <p class="game-tagline">
+            在失控的未来引力实验设施中反转天地，穿梭激光防线，回收遗落的数据核心，突破奇点核心区。
+          </p>
+
+          <div class="menu-actions">
+            <button id="btn-start" class="btn btn-primary btn-lg" type="button">
+              <span class="btn-icon">▶</span>
+              <span>开始探索</span>
+            </button>
+            <div class="menu-actions-grid">
+              <button id="btn-levels" class="btn btn-secondary" type="button">关卡选择</button>
+              <button id="btn-help" class="btn btn-secondary" type="button">游戏说明</button>
+              <button id="btn-settings" class="btn btn-secondary" type="button">系统设置</button>
+              <button id="btn-records" class="btn btn-secondary" type="button">最高纪录</button>
+            </div>
+          </div>
+
+          <div class="menu-telemetry">
+            <div class="telemetry-item">
+              <span class="telemetry-label">累计最高分</span>
+              <strong id="menu-best-score">0</strong>
+            </div>
+            <div class="telemetry-item">
+              <span class="telemetry-label">隐藏数据核心</span>
+              <strong id="menu-relic-count">0 / 5</strong>
+            </div>
+            <div class="telemetry-item">
+              <span class="telemetry-label">已解锁区域</span>
+              <strong id="menu-progress">1 / 5</strong>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- Level Select Modal -->
+    <div id="modal-levels" class="overlay modal-overlay" role="dialog" aria-modal="true" aria-labelledby="levels-title">
+      <div class="modal-card modal-wide">
+        <div class="modal-header">
+          <div>
+            <div class="modal-eyebrow">SECTOR SELECTION</div>
+            <h2 id="levels-title">选择实验区域</h2>
+          </div>
+          <button class="btn-close" type="button" data-close-modal aria-label="关闭">✕</button>
+        </div>
+        <div id="level-grid" class="level-grid"></div>
+      </div>
+    </div>
+
+    <!-- Instructions Modal -->
+    <div id="modal-help" class="overlay modal-overlay" role="dialog" aria-modal="true" aria-labelledby="help-title">
+      <div class="modal-card modal-wide">
+        <div class="modal-header">
+          <div>
+            <div class="modal-eyebrow">OPERATOR MANUAL</div>
+            <h2 id="help-title">操作与机制说明</h2>
+          </div>
+          <button class="btn-close" type="button" data-close-modal aria-label="关闭">✕</button>
+        </div>
+        <div class="help-grid">
+          <div class="help-section">
+            <h3>基础操作</h3>
+            <ul class="key-list">
+              <li><kbd>A</kbd> / <kbd>D</kbd> 或 <kbd>◀</kbd> <kbd>▶</kbd><span>左右移动探索者</span></li>
+              <li><kbd>SPACE</kbd><span>反转重力方向（地面 ↔ 天花板）</span></li>
+              <li><kbd>W</kbd> 或 <kbd>▲</kbd><span>沿反重力方向跳跃</span></li>
+              <li><kbd>ESC</kbd><span>暂停 / 继续游戏</span></li>
+              <li><kbd>R</kbd><span>快速重新开始当前关卡</span></li>
+            </ul>
+            <p class="help-note">移动设备将自动显示虚拟方向键、跳跃键与引力反转键，也可在「系统设置」中手动开关。</p>
+          </div>
+          <div class="help-section">
+            <h3>设施机关与要素</h3>
+            <ul class="element-list">
+              <li><span class="tag tag-cyan">引力反转</span> 落地或触顶自动充满空中反转能量；空中可额外反转 1 次。</li>
+              <li><span class="tag tag-purple">充能环</span> 穿过后立即刷新空中反转充能并提供前向推进。</li>
+              <li><span class="tag tag-teal">推进垫</span> 踩踏后高速弹射，跨越隔离裂谷与高台。</li>
+              <li><span class="tag tag-red">安全终端</span> 触碰终端后沿线路关闭对应红光能量屏障。</li>
+              <li><span class="tag tag-green">检查点</span> 激活后若遇陷阱，可直接从检查点原地恢复探索。</li>
+              <li><span class="tag tag-gold">数据核心</span> 每关隐藏 1 枚金色数据核心，收集可获 +500 奖励与更高评级。</li>
+            </ul>
+          </div>
+        </div>
+        <div class="modal-footer">
+          <button class="btn btn-primary" type="button" data-close-modal>明白了</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- Settings Modal -->
+    <div id="modal-settings" class="overlay modal-overlay" role="dialog" aria-modal="true" aria-labelledby="settings-title">
+      <div class="modal-card">
+        <div class="modal-header">
+          <div>
+            <div class="modal-eyebrow">SYSTEM CONFIG</div>
+            <h2 id="settings-title">系统与音效设置</h2>
+          </div>
+          <button class="btn-close" type="button" data-close-modal aria-label="关闭">✕</button>
+        </div>
+        <div class="settings-list">
+          <div class="setting-row">
+            <label for="set-bgm-toggle">背景音乐 (BGM)</label>
+            <input id="set-bgm-toggle" type="checkbox" class="toggle-switch" />
+          </div>
+          <div class="setting-row">
+            <label for="set-bgm-vol">背景音乐音量</label>
+            <input id="set-bgm-vol" type="range" min="0" max="1" step="0.05" class="range-slider" />
+          </div>
+          <div class="setting-row">
+            <label for="set-sfx-toggle">交互与游戏音效 (SFX)</label>
+            <input id="set-sfx-toggle" type="checkbox" class="toggle-switch" />
+          </div>
+          <div class="setting-row">
+            <label for="set-sfx-vol">音效音量</label>
+            <input id="set-sfx-vol" type="range" min="0" max="1" step="0.05" class="range-slider" />
+          </div>
+          <div class="setting-row">
+            <label for="set-shake-toggle">屏幕反馈震动</label>
+            <input id="set-shake-toggle" type="checkbox" class="toggle-switch" />
+          </div>
+          <div class="setting-row">
+            <label for="set-touch-mode">虚拟触屏按键</label>
+            <select id="set-touch-mode" class="select-input">
+              <option value="auto">自动检测</option>
+              <option value="on">始终显示</option>
+              <option value="off">隐藏</option>
+            </select>
+          </div>
+        </div>
+        <div class="modal-footer space-between">
+          <button id="btn-reset-save" class="btn btn-danger-ghost" type="button">重置存档</button>
+          <button class="btn btn-primary" type="button" data-close-modal>保存并返回</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- High Scores Modal -->
+    <div id="modal-records" class="overlay modal-overlay" role="dialog" aria-modal="true" aria-labelledby="records-title">
+      <div class="modal-card modal-wide">
+        <div class="modal-header">
+          <div>
+            <div class="modal-eyebrow">TELEMETRY ARCHIVE</div>
+            <h2 id="records-title">最高纪录榜</h2>
+          </div>
+          <button class="btn-close" type="button" data-close-modal aria-label="关闭">✕</button>
+        </div>
+        <div id="records-summary" class="records-summary"></div>
+        <div class="table-wrap">
+          <table class="records-table">
+            <thead>
+              <tr>
+                <th>排名</th>
+                <th>实验区域</th>
+                <th>最终得分</th>
+                <th>通关用时</th>
+                <th>死亡</th>
+                <th>评级</th>
+              </tr>
+            </thead>
+            <tbody id="records-body"></tbody>
+          </table>
+        </div>
+      </div>
+    </div>
+
+    <!-- Pause Overlay -->
+    <div id="modal-pause" class="overlay modal-overlay" role="dialog" aria-modal="true" aria-labelledby="pause-title">
+      <div class="modal-card modal-compact">
+        <div class="modal-header">
+          <div>
+            <div class="modal-eyebrow">SIMULATION PAUSED</div>
+            <h2 id="pause-title">系统已暂停</h2>
+          </div>
+        </div>
+        <div class="settings-list compact-settings">
+          <div class="setting-row">
+            <label for="pause-bgm-toggle">背景音乐</label>
+            <div class="inline-audio">
+              <input id="pause-bgm-toggle" type="checkbox" class="toggle-switch" />
+              <input id="pause-bgm-vol" type="range" min="0" max="1" step="0.05" class="range-slider short-range" />
+            </div>
+          </div>
+          <div class="setting-row">
+            <label for="pause-sfx-toggle">游戏音效</label>
+            <div class="inline-audio">
+              <input id="pause-sfx-toggle" type="checkbox" class="toggle-switch" />
+              <input id="pause-sfx-vol" type="range" min="0" max="1" step="0.05" class="range-slider short-range" />
+            </div>
+          </div>
+        </div>
+        <div class="stack-actions">
+          <button id="btn-resume" class="btn btn-primary" type="button">继续游戏 (ESC)</button>
+          <button id="btn-pause-restart" class="btn btn-secondary" type="button">重新开始本关</button>
+          <button id="btn-pause-menu" class="btn btn-ghost" type="button">返回主菜单</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- Level Complete Overlay -->
+    <div id="modal-complete" class="overlay modal-overlay" role="dialog" aria-modal="true" aria-labelledby="comp-title">
+      <div class="modal-card modal-result">
+        <div class="result-top">
+          <div>
+            <div class="modal-eyebrow">SECTOR CLEARED</div>
+            <h2 id="comp-title">区域突破完成</h2>
+            <span id="comp-new-best" class="new-best-badge">★ 刷新历史最高分</span>
+          </div>
+          <div id="comp-rank" class="complete-rank rank-S">S</div>
+        </div>
+
+        <div class="result-grid">
+          <div class="result-stat">
+            <span>最终得分</span>
+            <strong id="comp-score" class="text-cyan">0</strong>
+          </div>
+          <div class="result-stat">
+            <span>通关用时</span>
+            <strong id="comp-time">00:00.0</strong>
+          </div>
+          <div class="result-stat">
+            <span>死亡次数</span>
+            <strong id="comp-deaths">0</strong>
+          </div>
+          <div class="result-stat">
+            <span>能量晶体</span>
+            <strong id="comp-crystals">0 / 0</strong>
+          </div>
+          <div class="result-stat full-span">
+            <span>隐藏数据核心</span>
+            <strong id="comp-relic">未发现</strong>
+          </div>
+        </div>
+
+        <div class="result-actions">
+          <button id="btn-next-level" class="btn btn-primary" type="button">进入下一关</button>
+          <button id="btn-complete-retry" class="btn btn-secondary" type="button">重新挑战</button>
+          <button id="btn-complete-menu" class="btn btn-ghost" type="button">返回主菜单</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- Failure Overlay -->
+    <div id="modal-failed" class="overlay modal-overlay" role="dialog" aria-modal="true" aria-labelledby="fail-title">
+      <div class="modal-card modal-result modal-danger">
+        <div class="modal-header">
+          <div>
+            <div class="modal-eyebrow danger-text">SIGNAL TERMINATED</div>
+            <h2 id="fail-title">信号中断 · 探索者离线</h2>
+          </div>
+        </div>
+
+        <div class="result-grid">
+          <div class="result-stat">
+            <span>当前得分</span>
+            <strong id="fail-score">0</strong>
+          </div>
+          <div class="result-stat">
+            <span>收集晶体</span>
+            <strong id="fail-crystals">0 / 0</strong>
+          </div>
+          <div class="result-stat">
+            <span>已用时间</span>
+            <strong id="fail-time">00:00.0</strong>
+          </div>
+          <div class="result-stat">
+            <span>本关死亡</span>
+            <strong id="fail-deaths" class="danger-text">1</strong>
+          </div>
+        </div>
+
+        <div class="stack-actions">
+          <button id="btn-respawn-cp" class="btn btn-primary" type="button">从检查点恢复</button>
+          <button id="btn-fail-restart" class="btn btn-secondary" type="button">重新开始本关 (R)</button>
+          <button id="btn-fail-menu" class="btn btn-ghost" type="button">返回主菜单</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Modular scripts (compatible with both HTTP server and direct file:// launch) -->
+  <script defer src="js/config.js"></script>
+  <script defer src="js/storage.js"></script>
+  <script defer src="js/audio.js"></script>
+  <script defer src="js/input.js"></script>
+  <script defer src="js/particles.js"></script>
+  <script defer src="js/physics.js"></script>
+  <script defer src="js/levels.js"></script>
+  <script defer src="js/renderer.js"></script>
+  <script defer src="js/ui.js"></script>
+  <script defer src="js/game.js"></script>
+  <script defer src="js/main.js"></script>
+</body>
+</html>

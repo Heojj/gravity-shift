@@ -1,0 +1,258 @@
+(function (root) {
+  'use strict';
+  const GS = (root.GS = root.GS || {});
+
+  class AudioManager {
+    constructor(settings) {
+      this.settings = Object.assign(
+        { bgmEnabled: true, sfxEnabled: true, bgmVolume: 0.45, sfxVolume: 0.7 },
+        settings || {}
+      );
+      this.ctx = null;
+      this.bgmGain = null;
+      this.sfxGain = null;
+      this.bgmFilter = null;
+      this.bgmTimer = null;
+      this.bgmStep = 0;
+      this.bgmRunning = false;
+      this.bgmPaused = false;
+      this.gravityInverted = false;
+    }
+
+    ensureContext() {
+      if (typeof window === 'undefined') return false;
+      const AudioCtx = window.AudioContext || window.webkitAudioContext;
+      if (!AudioCtx) return false;
+      if (!this.ctx) {
+        this.ctx = new AudioCtx();
+        this.bgmFilter = this.ctx.createBiquadFilter();
+        this.bgmFilter.type = 'lowpass';
+        this.bgmFilter.frequency.value = 1150;
+
+        this.bgmGain = this.ctx.createGain();
+        this.bgmGain.gain.value = this.settings.bgmEnabled ? this.settings.bgmVolume * 0.32 : 0;
+
+        this.sfxGain = this.ctx.createGain();
+        this.sfxGain.gain.value = this.settings.sfxEnabled ? this.settings.sfxVolume : 0;
+
+        this.bgmFilter.connect(this.bgmGain);
+        this.bgmGain.connect(this.ctx.destination);
+        this.sfxGain.connect(this.ctx.destination);
+      }
+      if (this.ctx.state === 'suspended') {
+        this.ctx.resume().catch(() => {});
+      }
+      return true;
+    }
+
+    unlock() {
+      if (this.ensureContext() && this.settings.bgmEnabled && !this.bgmRunning) {
+        this.startBGM();
+      }
+    }
+
+    applySettings(settings) {
+      this.settings = Object.assign(this.settings, settings || {});
+      if (this.ctx && this.bgmGain && this.sfxGain) {
+        const now = this.ctx.currentTime;
+        const targetBgm = this.settings.bgmEnabled && !this.bgmPaused ? this.settings.bgmVolume * 0.32 : 0;
+        const targetSfx = this.settings.sfxEnabled ? this.settings.sfxVolume : 0;
+        this.bgmGain.gain.setTargetAtTime(targetBgm, now, 0.04);
+        this.sfxGain.gain.setTargetAtTime(targetSfx, now, 0.02);
+      }
+      if (this.settings.bgmEnabled && this.ctx && !this.bgmRunning) {
+        this.startBGM();
+      } else if (!this.settings.bgmEnabled && this.bgmRunning) {
+        this.stopBGM();
+      }
+    }
+
+    setGravityMood(isInverted) {
+      this.gravityInverted = Boolean(isInverted);
+      if (this.ctx && this.bgmFilter) {
+        this.bgmFilter.frequency.setTargetAtTime(isInverted ? 1750 : 1050, this.ctx.currentTime, 0.08);
+      }
+    }
+
+    setPaused(paused) {
+      this.bgmPaused = Boolean(paused);
+      if (this.ctx && this.bgmGain) {
+        const target = this.settings.bgmEnabled && !this.bgmPaused ? this.settings.bgmVolume * 0.32 : 0;
+        this.bgmGain.gain.setTargetAtTime(target, this.ctx.currentTime, 0.06);
+      }
+    }
+
+    startBGM() {
+      if (!this.ensureContext() || !this.settings.bgmEnabled || this.bgmRunning) return;
+      this.bgmRunning = true;
+
+      // Ambient sci-fi minor arpeggio + sub pulse (C minor / cyberpunk feel)
+      const bassNotes = [65.41, 65.41, 77.78, 58.27]; // C2, C2, Eb2, Bb1
+      const arpNotes = [
+        261.63, 311.13, 392.0, 466.16,
+        392.0, 311.13, 293.66, 392.0,
+        261.63, 311.13, 523.25, 466.16,
+        392.0, 349.23, 311.13, 293.66,
+      ];
+
+      const scheduleTick = () => {
+        if (!this.bgmRunning || !this.ctx || !this.settings.bgmEnabled) return;
+        if (this.bgmPaused || this.ctx.state !== 'running') return;
+
+        const now = this.ctx.currentTime;
+        const step = this.bgmStep++;
+
+        // Pulsing sub bass every 4 steps
+        if (step % 4 === 0) {
+          const bassFreq = bassNotes[Math.floor(step / 4) % bassNotes.length];
+          const osc = this.ctx.createOscillator();
+          const gain = this.ctx.createGain();
+          osc.type = 'sawtooth';
+          osc.frequency.setValueAtTime(bassFreq, now);
+          gain.gain.setValueAtTime(0.001, now);
+          gain.gain.linearRampToValueAtTime(0.28, now + 0.04);
+          gain.gain.exponentialRampToValueAtTime(0.001, now + 0.72);
+          osc.connect(gain);
+          gain.connect(this.bgmFilter);
+          osc.start(now);
+          osc.stop(now + 0.75);
+        }
+
+        // Ethereal synth arp note
+        const arpFreq = arpNotes[step % arpNotes.length] * (this.gravityInverted ? 1.122 : 1.0);
+        const osc2 = this.ctx.createOscillator();
+        const gain2 = this.ctx.createGain();
+        osc2.type = 'triangle';
+        osc2.frequency.setValueAtTime(arpFreq, now);
+        gain2.gain.setValueAtTime(0.001, now);
+        gain2.gain.linearRampToValueAtTime(0.14, now + 0.02);
+        gain2.gain.exponentialRampToValueAtTime(0.001, now + 0.24);
+        osc2.connect(gain2);
+        gain2.connect(this.bgmFilter);
+        osc2.start(now);
+        osc2.stop(now + 0.26);
+      };
+
+      scheduleTick();
+      this.bgmTimer = window.setInterval(scheduleTick, 230);
+    }
+
+    stopBGM() {
+      this.bgmRunning = false;
+      if (this.bgmTimer !== null) {
+        clearInterval(this.bgmTimer);
+        this.bgmTimer = null;
+      }
+    }
+
+    _playTone(opts) {
+      if (!this.settings.sfxEnabled || !this.ensureContext()) return;
+      const now = this.ctx.currentTime + (opts.delay || 0);
+      const dur = opts.duration || 0.14;
+      const osc = this.ctx.createOscillator();
+      const gain = this.ctx.createGain();
+
+      osc.type = opts.type || 'sine';
+      osc.frequency.setValueAtTime(opts.freqStart, now);
+      if (opts.freqEnd !== undefined) {
+        osc.frequency.exponentialRampToValueAtTime(Math.max(25, opts.freqEnd), now + dur);
+      }
+
+      const vol = opts.volume !== undefined ? opts.volume : 0.25;
+      gain.gain.setValueAtTime(0.0001, now);
+      gain.gain.linearRampToValueAtTime(vol, now + (opts.attack || 0.01));
+      gain.gain.exponentialRampToValueAtTime(0.0001, now + dur);
+
+      osc.connect(gain);
+      gain.connect(this.sfxGain);
+      osc.start(now);
+      osc.stop(now + dur + 0.02);
+    }
+
+    playStep() {
+      this._playTone({ type: 'triangle', freqStart: 165, freqEnd: 90, duration: 0.045, volume: 0.09 });
+    }
+
+    playJump() {
+      this._playTone({ type: 'sine', freqStart: 240, freqEnd: 520, duration: 0.13, volume: 0.22 });
+      this._playTone({ type: 'triangle', freqStart: 140, freqEnd: 320, duration: 0.1, volume: 0.12 });
+    }
+
+    playLand() {
+      this._playTone({ type: 'sine', freqStart: 130, freqEnd: 52, duration: 0.09, volume: 0.18 });
+    }
+
+    playGravityFlip(gravityDir) {
+      if (gravityDir === -1) {
+        // Flipping UP -> shimmering ascending magnetic sweep
+        this._playTone({ type: 'sine', freqStart: 220, freqEnd: 740, duration: 0.19, volume: 0.28 });
+        this._playTone({ type: 'triangle', freqStart: 330, freqEnd: 980, duration: 0.16, volume: 0.15, delay: 0.02 });
+      } else {
+        // Flipping DOWN -> crisp descending polarity snap
+        this._playTone({ type: 'sine', freqStart: 680, freqEnd: 210, duration: 0.19, volume: 0.28 });
+        this._playTone({ type: 'triangle', freqStart: 880, freqEnd: 290, duration: 0.16, volume: 0.15, delay: 0.02 });
+      }
+    }
+
+    playCrystal(count) {
+      const pitchBoost = Math.min(1.5, 1 + ((count || 1) % 8) * 0.055);
+      this._playTone({ type: 'sine', freqStart: 660 * pitchBoost, freqEnd: 990 * pitchBoost, duration: 0.12, volume: 0.24 });
+      this._playTone({ type: 'triangle', freqStart: 990 * pitchBoost, freqEnd: 1320 * pitchBoost, duration: 0.16, volume: 0.16, delay: 0.05 });
+    }
+
+    playRelic() {
+      const chord = [523.25, 659.25, 783.99, 1046.5];
+      chord.forEach((f, idx) => {
+        this._playTone({ type: 'triangle', freqStart: f, freqEnd: f * 1.02, duration: 0.28, volume: 0.18, delay: idx * 0.055 });
+      });
+    }
+
+    playCheckpoint() {
+      this._playTone({ type: 'sine', freqStart: 440, freqEnd: 660, duration: 0.15, volume: 0.22 });
+      this._playTone({ type: 'sine', freqStart: 660, freqEnd: 880, duration: 0.2, volume: 0.2, delay: 0.08 });
+    }
+
+    playSwitch() {
+      this._playTone({ type: 'square', freqStart: 320, freqEnd: 640, duration: 0.12, volume: 0.14 });
+      this._playTone({ type: 'sine', freqStart: 640, freqEnd: 960, duration: 0.22, volume: 0.2, delay: 0.07 });
+    }
+
+    playFlux() {
+      this._playTone({ type: 'sine', freqStart: 420, freqEnd: 1120, duration: 0.22, volume: 0.24 });
+    }
+
+    playBoost() {
+      this._playTone({ type: 'sawtooth', freqStart: 180, freqEnd: 680, duration: 0.2, volume: 0.16 });
+      this._playTone({ type: 'sine', freqStart: 360, freqEnd: 880, duration: 0.18, volume: 0.2 });
+    }
+
+    playDeath() {
+      this._playTone({ type: 'sawtooth', freqStart: 320, freqEnd: 58, duration: 0.34, volume: 0.26 });
+      this._playTone({ type: 'square', freqStart: 190, freqEnd: 42, duration: 0.28, volume: 0.18, delay: 0.04 });
+    }
+
+    playLevelComplete() {
+      const notes = [523.25, 659.25, 783.99, 1046.5, 1318.5];
+      notes.forEach((f, i) => {
+        this._playTone({
+          type: i === notes.length - 1 ? 'sine' : 'triangle',
+          freqStart: f,
+          freqEnd: f,
+          duration: i === notes.length - 1 ? 0.55 : 0.18,
+          volume: 0.22,
+          delay: i * 0.085,
+        });
+      });
+    }
+
+    playUiClick() {
+      this._playTone({ type: 'sine', freqStart: 620, freqEnd: 840, duration: 0.06, volume: 0.16 });
+    }
+
+    playUiHover() {
+      this._playTone({ type: 'sine', freqStart: 480, freqEnd: 540, duration: 0.035, volume: 0.06 });
+    }
+  }
+
+  GS.AudioManager = AudioManager;
+})(typeof window !== 'undefined' ? window : globalThis);

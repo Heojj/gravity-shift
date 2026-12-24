@@ -1,0 +1,231 @@
+(function (root) {
+  'use strict';
+  const GS = (root.GS = root.GS || {});
+
+  class InputManager {
+    constructor() {
+      this.held = {
+        left: false,
+        right: false,
+        jump: false,
+        flip: false,
+      };
+      this.touchHeld = {
+        left: false,
+        right: false,
+      };
+      this.jumpBufferTimer = 0;
+      this.flipBufferTimer = 0;
+      this.callbacks = {
+        pause: null,
+        restart: null,
+        anyInput: null,
+      };
+      this._bound = false;
+      this._touchPointers = new Map();
+
+      this._onKeyDown = this._onKeyDown.bind(this);
+      this._onKeyUp = this._onKeyUp.bind(this);
+      this._onBlur = this._onBlur.bind(this);
+      this._onVisibilityChange = this._onVisibilityChange.bind(this);
+    }
+
+    bind(callbacks) {
+      this.callbacks = Object.assign(this.callbacks, callbacks || {});
+      if (this._bound || typeof window === 'undefined') return;
+      this._bound = true;
+
+      window.addEventListener('keydown', this._onKeyDown, { passive: false });
+      window.addEventListener('keyup', this._onKeyUp);
+      window.addEventListener('blur', this._onBlur);
+      document.addEventListener('visibilitychange', this._onVisibilityChange);
+    }
+
+    unbind() {
+      if (!this._bound || typeof window === 'undefined') return;
+      this._bound = false;
+
+      window.removeEventListener('keydown', this._onKeyDown);
+      window.removeEventListener('keyup', this._onKeyUp);
+      window.removeEventListener('blur', this._onBlur);
+      document.removeEventListener('visibilitychange', this._onVisibilityChange);
+    }
+
+    bindTouchButtons(container) {
+      if (!container || container.dataset.bound === '1') return;
+      container.dataset.bound = '1';
+
+      const buttons = container.querySelectorAll('[data-action]');
+      buttons.forEach((btn) => {
+        const action = btn.dataset.action;
+
+        const press = (e) => {
+          e.preventDefault();
+          if (this.callbacks.anyInput) this.callbacks.anyInput();
+          if (e.pointerId !== undefined && btn.setPointerCapture) {
+            try {
+              btn.setPointerCapture(e.pointerId);
+            } catch (_err) {
+              // ignore
+            }
+          }
+          this._touchPointers.set(e.pointerId, { action, btn });
+          btn.classList.add('is-active');
+
+          if (action === 'left') this.touchHeld.left = true;
+          else if (action === 'right') this.touchHeld.right = true;
+          else if (action === 'jump') this.triggerJump();
+          else if (action === 'flip') this.triggerFlip();
+          else if (action === 'pause' && this.callbacks.pause) this.callbacks.pause();
+          else if (action === 'restart' && this.callbacks.restart) this.callbacks.restart();
+        };
+
+        const release = (e) => {
+          e.preventDefault();
+          const entry = this._touchPointers.get(e.pointerId);
+          if (entry) {
+            entry.btn.classList.remove('is-active');
+            this._touchPointers.delete(e.pointerId);
+          } else {
+            btn.classList.remove('is-active');
+          }
+          this._recomputeTouchMove();
+        };
+
+        btn.addEventListener('pointerdown', press, { passive: false });
+        btn.addEventListener('pointerup', release, { passive: false });
+        btn.addEventListener('pointercancel', release, { passive: false });
+        btn.addEventListener('lostpointercapture', release, { passive: false });
+      });
+    }
+
+    _recomputeTouchMove() {
+      let left = false;
+      let right = false;
+      for (const entry of this._touchPointers.values()) {
+        if (entry.action === 'left') left = true;
+        if (entry.action === 'right') right = true;
+      }
+      this.touchHeld.left = left;
+      this.touchHeld.right = right;
+    }
+
+    _onKeyDown(e) {
+      const code = e.code;
+      const handledCodes = [
+        'KeyA',
+        'KeyD',
+        'KeyW',
+        'KeyR',
+        'ArrowLeft',
+        'ArrowRight',
+        'ArrowUp',
+        'Space',
+        'Escape',
+      ];
+      if (handledCodes.includes(code)) {
+        // Don't hijack space/escape when user is typing in an input (none currently, safe guard)
+        const tag = e.target && e.target.tagName;
+        if (tag !== 'INPUT' && tag !== 'TEXTAREA') {
+          e.preventDefault();
+        }
+      }
+
+      if (this.callbacks.anyInput) this.callbacks.anyInput();
+
+      if (code === 'KeyA' || code === 'ArrowLeft') {
+        this.held.left = true;
+      } else if (code === 'KeyD' || code === 'ArrowRight') {
+        this.held.right = true;
+      } else if (code === 'KeyW' || code === 'ArrowUp') {
+        if (!e.repeat && !this.held.jump) {
+          this.triggerJump();
+        }
+        this.held.jump = true;
+      } else if (code === 'Space') {
+        if (!e.repeat && !this.held.flip) {
+          this.triggerFlip();
+        }
+        this.held.flip = true;
+      } else if (code === 'Escape') {
+        if (!e.repeat && this.callbacks.pause) {
+          this.callbacks.pause();
+        }
+      } else if (code === 'KeyR') {
+        if (!e.repeat && this.callbacks.restart) {
+          this.callbacks.restart();
+        }
+      }
+    }
+
+    _onKeyUp(e) {
+      const code = e.code;
+      if (code === 'KeyA' || code === 'ArrowLeft') this.held.left = false;
+      else if (code === 'KeyD' || code === 'ArrowRight') this.held.right = false;
+      else if (code === 'KeyW' || code === 'ArrowUp') this.held.jump = false;
+      else if (code === 'Space') this.held.flip = false;
+    }
+
+    _onBlur() {
+      this.clearAll();
+    }
+
+    _onVisibilityChange() {
+      if (typeof document !== 'undefined' && document.hidden) {
+        this.clearAll();
+      }
+    }
+
+    clearAll() {
+      this.held.left = false;
+      this.held.right = false;
+      this.held.jump = false;
+      this.held.flip = false;
+      this.touchHeld.left = false;
+      this.touchHeld.right = false;
+      this.jumpBufferTimer = 0;
+      this.flipBufferTimer = 0;
+      for (const entry of this._touchPointers.values()) {
+        if (entry.btn) entry.btn.classList.remove('is-active');
+      }
+      this._touchPointers.clear();
+    }
+
+    triggerJump() {
+      this.jumpBufferTimer = GS.CONFIG.JUMP_BUFFER;
+    }
+
+    triggerFlip() {
+      this.flipBufferTimer = GS.CONFIG.FLIP_BUFFER;
+    }
+
+    getMoveAxis() {
+      const left = this.held.left || this.touchHeld.left;
+      const right = this.held.right || this.touchHeld.right;
+      return (right ? 1 : 0) - (left ? 1 : 0);
+    }
+
+    consumeJump() {
+      if (this.jumpBufferTimer > 0) {
+        this.jumpBufferTimer = 0;
+        return true;
+      }
+      return false;
+    }
+
+    consumeFlip() {
+      if (this.flipBufferTimer > 0) {
+        this.flipBufferTimer = 0;
+        return true;
+      }
+      return false;
+    }
+
+    tickTimers(dt) {
+      if (this.jumpBufferTimer > 0) this.jumpBufferTimer = Math.max(0, this.jumpBufferTimer - dt);
+      if (this.flipBufferTimer > 0) this.flipBufferTimer = Math.max(0, this.flipBufferTimer - dt);
+    }
+  }
+
+  GS.InputManager = InputManager;
+})(typeof window !== 'undefined' ? window : globalThis);

@@ -1,0 +1,1065 @@
+(function (root) {
+  'use strict';
+  const GS = (root.GS = root.GS || {});
+
+  class Renderer {
+    constructor(canvas) {
+      this.canvas = canvas;
+      this.ctx = canvas.getContext('2d');
+      this.viewW = GS.CONFIG.VIEW_WIDTH;
+      this.viewH = GS.CONFIG.VIEW_HEIGHT;
+      this.dpr = 1;
+
+      // Pre-generate deterministic starfield & architectural background pillars
+      this.stars = [];
+      for (let i = 0; i < 95; i++) {
+        this.stars.push({
+          x: ((i * 197.3) % 1) * 1600,
+          y: ((i * 353.7) % 1) * 900,
+          r: 0.7 + ((i * 13) % 10) * 0.14,
+          parallax: 0.08 + ((i * 7) % 5) * 0.04,
+          phase: i * 0.8,
+        });
+      }
+
+      this.motes = [];
+      for (let i = 0; i < 42; i++) {
+        this.motes.push({
+          x: (i * 97) % 1400,
+          y: (i * 59) % 800,
+          speed: 18 + (i % 5) * 11,
+          size: 1.5 + (i % 3) * 0.9,
+          alpha: 0.16 + (i % 4) * 0.08,
+        });
+      }
+
+      this.resize();
+    }
+
+    resize() {
+      if (!this.canvas) return;
+      const parent = this.canvas.parentElement;
+      const rect = parent ? parent.getBoundingClientRect() : { width: window.innerWidth, height: window.innerHeight };
+      const cssW = Math.max(320, Math.floor(rect.width));
+      const cssH = Math.max(240, Math.floor(rect.height));
+      this.dpr = Math.min(window.devicePixelRatio || 1, 2);
+
+      this.canvas.width = Math.floor(cssW * this.dpr);
+      this.canvas.height = Math.floor(cssH * this.dpr);
+      this.canvas.style.width = cssW + 'px';
+      this.canvas.style.height = cssH + 'px';
+      this.viewW = cssW;
+      this.viewH = cssH;
+    }
+
+    /**
+     * Render animated futuristic background for Main Menu.
+     */
+    renderMenuScene(time) {
+      const ctx = this.ctx;
+      const w = this.viewW;
+      const h = this.viewH;
+      const theme = GS.CONFIG.THEMES[0];
+
+      ctx.save();
+      ctx.scale(this.dpr, this.dpr);
+
+      // Deep gradient backdrop
+      const grad = ctx.createLinearGradient(0, 0, 0, h);
+      grad.addColorStop(0, '#030611');
+      grad.addColorStop(0.55, '#081226');
+      grad.addColorStop(1, '#0c0820');
+      ctx.fillStyle = grad;
+      ctx.fillRect(0, 0, w, h);
+
+      // Drifting nebula bloom
+      const rad1 = ctx.createRadialGradient(w * 0.25, h * 0.35, 10, w * 0.25, h * 0.35, Math.max(w, h) * 0.45);
+      rad1.addColorStop(0, 'rgba(0, 229, 255, 0.13)');
+      rad1.addColorStop(1, 'rgba(0, 229, 255, 0)');
+      ctx.fillStyle = rad1;
+      ctx.fillRect(0, 0, w, h);
+
+      const rad2 = ctx.createRadialGradient(w * 0.78, h * 0.65, 10, w * 0.78, h * 0.65, Math.max(w, h) * 0.48);
+      rad2.addColorStop(0, 'rgba(168, 85, 247, 0.15)');
+      rad2.addColorStop(1, 'rgba(168, 85, 247, 0)');
+      ctx.fillStyle = rad2;
+      ctx.fillRect(0, 0, w, h);
+
+      // Stars
+      for (const s of this.stars) {
+        const sx = (s.x - time * 14 * s.parallax + 3200) % w;
+        const sy = s.y % h;
+        const twinkle = 0.4 + 0.5 * Math.sin(time * 1.8 + s.phase);
+        ctx.fillStyle = `rgba(186, 230, 253, ${twinkle.toFixed(2)})`;
+        ctx.beginPath();
+        ctx.arc(sx, sy, s.r, 0, Math.PI * 2);
+        ctx.fill();
+      }
+
+      // Perspective tech grid (floor & ceiling symmetry)
+      const gridScroll = (time * 32) % 60;
+      ctx.strokeStyle = 'rgba(0, 229, 255, 0.08)';
+      ctx.lineWidth = 1;
+      for (let x = -gridScroll; x < w + 60; x += 60) {
+        ctx.beginPath();
+        ctx.moveTo(x, 0);
+        ctx.lineTo(x, h);
+        ctx.stroke();
+      }
+      for (let y = 0; y < h; y += 60) {
+        ctx.beginPath();
+        ctx.moveTo(0, y);
+        ctx.lineTo(w, y);
+        ctx.stroke();
+      }
+
+      // Silhouetted sci-fi facility columns
+      const colSpacing = 220;
+      const offset = (time * 24) % colSpacing;
+      ctx.fillStyle = 'rgba(10, 22, 44, 0.55)';
+      for (let x = -offset; x < w + colSpacing; x += colSpacing) {
+        ctx.fillRect(x, 0, 44, h);
+        ctx.fillStyle = 'rgba(0, 229, 255, 0.12)';
+        ctx.fillRect(x + 42, 0, 2, h);
+        ctx.fillStyle = 'rgba(10, 22, 44, 0.55)';
+      }
+
+      // Central anti-gravity singularity rings (right side visual centerpiece)
+      const cx = w * 0.72;
+      const cy = h * 0.5;
+      const baseR = Math.min(w, h) * 0.22;
+
+      ctx.save();
+      ctx.translate(cx, cy);
+      for (let i = 0; i < 3; i++) {
+        ctx.save();
+        ctx.rotate(time * (0.35 + i * 0.18) * (i % 2 === 0 ? 1 : -1));
+        ctx.strokeStyle = i === 1 ? 'rgba(168, 85, 247, 0.45)' : 'rgba(0, 229, 255, 0.35)';
+        ctx.lineWidth = 2;
+        ctx.setLineDash(i === 0 ? [36, 18] : [20, 14]);
+        ctx.beginPath();
+        ctx.arc(0, 0, baseR * (0.65 + i * 0.24), 0, Math.PI * 2);
+        ctx.stroke();
+        ctx.restore();
+      }
+
+      // Floating holographic explorer silhouette inside the gravity field
+      const hoverY = Math.sin(time * 2.1) * 14;
+      const flipPhase = Math.sin(time * 0.7);
+      const fakePlayer = {
+        x: -13,
+        y: -19 + hoverY,
+        w: 26,
+        h: 38,
+        facing: 1,
+        gravityDir: flipPhase >= 0 ? 1 : -1,
+        flipVisual: flipPhase >= 0 ? 1 : -1,
+        flipFlash: 0,
+        airFlipsLeft: 1,
+        grounded: false,
+        runCycle: time * 3,
+        vx: 0,
+        vy: 0,
+        trail: [],
+      };
+      this._drawRobot(ctx, fakePlayer, time, theme);
+      ctx.restore();
+
+      // Rising / falling ambient motes
+      for (const m of this.motes) {
+        const my = (m.y - time * m.speed + 8000) % h;
+        const mx = (m.x + Math.sin(time + m.y) * 12 + w) % w;
+        ctx.fillStyle = m.speed > 35 ? `rgba(168, 85, 247, ${m.alpha})` : `rgba(0, 229, 255, ${m.alpha})`;
+        ctx.fillRect(mx, my, m.size, m.size * 4);
+      }
+
+      ctx.restore();
+    }
+
+    /**
+     * Render active gameplay world with camera transform & visual FX.
+     */
+    renderWorld(world, camera, particles, screenFlash) {
+      const ctx = this.ctx;
+      const w = this.viewW;
+      const h = this.viewH;
+      const theme = GS.CONFIG.THEMES[world.levelDef.themeIndex % GS.CONFIG.THEMES.length];
+      const time = world.time;
+
+      // Compute responsive world scale so vertical height fits cleanly on both desktop & mobile
+      const targetViewH = Math.min(world.height, 680);
+      const scale = Math.max(0.55, Math.min(1.25, h / targetViewH));
+
+      ctx.save();
+      ctx.scale(this.dpr, this.dpr);
+
+      // 1. Background sky + parallax layers (screen space)
+      this._drawBackground(ctx, w, h, camera, world, theme, time);
+
+      // 2. World space camera transform
+      ctx.save();
+      const shakeX = camera.shakeX || 0;
+      const shakeY = camera.shakeY || 0;
+      ctx.scale(scale, scale);
+      ctx.translate(-camera.x + shakeX, -camera.y + shakeY);
+
+      const visLeft = camera.x - 100;
+      const visRight = camera.x + w / scale + 100;
+
+      // Switch -> Gate glowing circuit conduits (underneath tiles/entities)
+      this._drawConduits(ctx, world, time);
+
+      // World tutorial/diegetic hologram hints
+      this._drawHints(ctx, world, time);
+
+      // Tiles
+      this._drawTiles(ctx, world, theme, visLeft, visRight);
+
+      // Moving platforms + track rails
+      this._drawPlatforms(ctx, world, theme, time);
+
+      // Checkpoints
+      this._drawCheckpoints(ctx, world, time);
+
+      // Special Energy Devices (Boost Pads, Flux Rings, Security Switches)
+      this._drawBoostPads(ctx, world, time);
+      this._drawFluxRings(ctx, world, time);
+      this._drawSwitches(ctx, world, time);
+
+      // Gates & Lasers & Drones
+      this._drawGates(ctx, world, time);
+      this._drawLasers(ctx, world, time);
+      this._drawDrones(ctx, world, time);
+
+      // Collectibles (Crystals & Hidden Data Cores)
+      this._drawCrystals(ctx, world, time);
+      this._drawRelics(ctx, world, time);
+
+      // Energy Portal
+      this._drawPortal(ctx, world, theme, time);
+
+      // Player motion trail & Robot Explorer
+      if (!world.player.dead) {
+        this._drawPlayerTrail(ctx, world.player);
+        this._drawRobot(ctx, world.player, time, theme);
+      }
+
+      // Particles, shockwaves & score popups
+      particles.render(ctx);
+
+      ctx.restore();
+
+      // 3. Subtle gravity polarity screen vignette & flip feedback pulse
+      const isInverted = world.player.gravityDir === -1;
+      const edgeColor = isInverted ? '168, 85, 247' : '0, 229, 255';
+      const pulseAlpha = 0.08 + (screenFlash > 0 ? screenFlash * 0.24 : 0);
+
+      const topBar = ctx.createLinearGradient(0, 0, 0, 56);
+      topBar.addColorStop(0, `rgba(${edgeColor}, ${(isInverted ? pulseAlpha * 1.45 : pulseAlpha * 0.45).toFixed(3)})`);
+      topBar.addColorStop(1, `rgba(${edgeColor}, 0)`);
+      ctx.fillStyle = topBar;
+      ctx.fillRect(0, 0, w, 56);
+
+      const botBar = ctx.createLinearGradient(0, h - 56, 0, h);
+      botBar.addColorStop(0, `rgba(${edgeColor}, 0)`);
+      botBar.addColorStop(1, `rgba(${edgeColor}, ${(isInverted ? pulseAlpha * 0.45 : pulseAlpha * 1.45).toFixed(3)})`);
+      ctx.fillStyle = botBar;
+      ctx.fillRect(0, h - 56, w, 56);
+
+      ctx.restore();
+      return scale;
+    }
+
+    _drawBackground(ctx, w, h, camera, world, theme, time) {
+      const grad = ctx.createLinearGradient(0, 0, 0, h);
+      grad.addColorStop(0, theme.bgTop);
+      grad.addColorStop(1, theme.bgBottom);
+      ctx.fillStyle = grad;
+      ctx.fillRect(0, 0, w, h);
+
+      // Distant parallax stars
+      for (const s of this.stars) {
+        const sx = (((s.x - camera.x * s.parallax) % w) + w) % w;
+        const sy = (((s.y - camera.y * (s.parallax * 0.5)) % h) + h) % h;
+        const alpha = 0.25 + 0.45 * Math.abs(Math.sin(time * 1.4 + s.phase));
+        ctx.fillStyle = `rgba(203, 238, 255, ${alpha.toFixed(2)})`;
+        ctx.beginPath();
+        ctx.arc(sx, sy, s.r, 0, Math.PI * 2);
+        ctx.fill();
+      }
+
+      // Mid-ground architectural facility struts (parallax 0.25)
+      const pillarSpacing = 260;
+      const pOff = (((camera.x * 0.22) % pillarSpacing) + pillarSpacing) % pillarSpacing;
+      ctx.fillStyle = theme.pillar;
+      for (let x = -pOff; x < w + pillarSpacing; x += pillarSpacing) {
+        ctx.fillRect(x, 0, 52, h);
+        ctx.fillStyle = theme.grid;
+        ctx.fillRect(x + 24, 0, 4, h);
+        ctx.fillStyle = theme.pillar;
+      }
+
+      // Perspective tech grid (parallax 0.45)
+      const gridStep = 64;
+      const gxOff = (((camera.x * 0.45) % gridStep) + gridStep) % gridStep;
+      const gyOff = (((camera.y * 0.45) % gridStep) + gridStep) % gridStep;
+      ctx.strokeStyle = theme.grid;
+      ctx.lineWidth = 1;
+      ctx.beginPath();
+      for (let x = -gxOff; x < w; x += gridStep) {
+        ctx.moveTo(x, 0);
+        ctx.lineTo(x, h);
+      }
+      for (let y = -gyOff; y < h; y += gridStep) {
+        ctx.moveTo(0, y);
+        ctx.lineTo(w, y);
+      }
+      ctx.stroke();
+
+      // Gravity-aligned ambient energy motes (move downward in normal gravity, upward in inverted!)
+      const gDir = world.player.gravityDir;
+      const moteColor = gDir === 1 ? '0, 229, 255' : '168, 85, 247';
+      for (const m of this.motes) {
+        const mx = (((m.x - camera.x * 0.35) % w) + w) % w;
+        const my = (((m.y + time * m.speed * gDir) % h) + h) % h;
+        ctx.fillStyle = `rgba(${moteColor}, ${m.alpha.toFixed(2)})`;
+        ctx.fillRect(mx, my, m.size, m.size * 5);
+      }
+    }
+
+    _drawTiles(ctx, world, theme, visLeft, visRight) {
+      const T = GS.CONFIG.TILE;
+      const grid = world.grid;
+      const rows = grid.length;
+      const cols = grid[0].length;
+      const startCol = Math.max(0, Math.floor(visLeft / T) - 1);
+      const endCol = Math.min(cols - 1, Math.ceil(visRight / T) + 1);
+
+      for (let r = 0; r < rows; r++) {
+        const rowStr = grid[r];
+        for (let c = startCol; c <= endCol; c++) {
+          if (rowStr[c] !== '#') continue;
+          const x = c * T;
+          const y = r * T;
+
+          // Base dark metallic plate
+          ctx.fillStyle = theme.tileFill;
+          ctx.fillRect(x, y, T, T);
+
+          // Inner recessed panel detail
+          ctx.fillStyle = theme.tileInner;
+          ctx.fillRect(x + 3, y + 3, T - 6, T - 6);
+
+          // Subtle corner tech seam
+          ctx.strokeStyle = 'rgba(255, 255, 255, 0.045)';
+          ctx.lineWidth = 1;
+          ctx.strokeRect(x + 3.5, y + 3.5, T - 7, T - 7);
+
+          // Exposed walkable edges get crisp glowing neon trim!
+          const openTop = r > 0 && grid[r - 1][c] !== '#';
+          const openBot = r < rows - 1 && grid[r + 1][c] !== '#';
+          const openLeft = c > 0 && rowStr[c - 1] !== '#';
+          const openRight = c < cols - 1 && rowStr[c + 1] !== '#';
+
+          if (openTop) {
+            ctx.fillStyle = theme.tileEdge;
+            ctx.fillRect(x, y, T, 3);
+            ctx.fillStyle = 'rgba(255,255,255,0.45)';
+            ctx.fillRect(x, y, T, 1);
+          }
+          if (openBot) {
+            ctx.fillStyle = theme.accentAlt;
+            ctx.fillRect(x, y + T - 3, T, 3);
+            ctx.fillStyle = 'rgba(255,255,255,0.35)';
+            ctx.fillRect(x, y + T - 1, T, 1);
+          }
+          if (openLeft) {
+            ctx.fillStyle = 'rgba(148, 163, 184, 0.35)';
+            ctx.fillRect(x, y, 2, T);
+          }
+          if (openRight) {
+            ctx.fillStyle = 'rgba(148, 163, 184, 0.35)';
+            ctx.fillRect(x + T - 2, y, 2, T);
+          }
+        }
+      }
+    }
+
+    _drawHints(ctx, world, time) {
+      const hints = world.levelDef.hints || [];
+      const T = GS.CONFIG.TILE;
+      const touchEl = typeof document !== 'undefined' ? document.getElementById('touch-controls') : null;
+      const isTouchVisible = Boolean(touchEl && touchEl.classList.contains('is-visible'));
+      const pulse = 0.68 + 0.22 * Math.sin(time * 2.5);
+      ctx.save();
+      ctx.font = '600 13px "Segoe UI", "PingFang SC", "Microsoft YaHei", sans-serif';
+      ctx.textAlign = 'center';
+      for (const h of hints) {
+        const label = isTouchVisible && h.touchText ? h.touchText : h.text;
+        const hx = h.x * T;
+        const hy = h.y * T;
+        const padX = 12;
+        const textW = ctx.measureText(label).width;
+        ctx.fillStyle = 'rgba(6, 14, 30, 0.72)';
+        ctx.strokeStyle = `rgba(0, 229, 255, ${(pulse * 0.5).toFixed(2)})`;
+        ctx.lineWidth = 1;
+        this._roundRect(ctx, hx - textW * 0.5 - padX, hy - 14, textW + padX * 2, 24, 6);
+        ctx.fill();
+        ctx.stroke();
+
+        ctx.fillStyle = `rgba(186, 230, 253, ${pulse.toFixed(2)})`;
+        ctx.fillText(label, hx, hy + 2);
+      }
+      ctx.restore();
+    }
+
+    _drawConduits(ctx, world, time) {
+      for (const sw of world.switches) {
+        const gate = world.gates.find((g) => g.id === sw.targetGateId);
+        if (!gate) continue;
+        const sx = sw.x + sw.w * 0.5;
+        const sy = sw.y + sw.h * 0.5;
+        const gx = gate.x + gate.w * 0.5;
+        const gy = gate.y + gate.h * 0.5;
+
+        ctx.save();
+        ctx.strokeStyle = sw.activated ? 'rgba(0, 229, 255, 0.6)' : 'rgba(244, 63, 94, 0.42)';
+        ctx.lineWidth = 2;
+        ctx.setLineDash([8, 6]);
+        ctx.lineDashOffset = -time * 28;
+        ctx.beginPath();
+        ctx.moveTo(sx, sy);
+        ctx.lineTo(gx, sy);
+        ctx.lineTo(gx, gy);
+        ctx.stroke();
+        ctx.restore();
+      }
+    }
+
+    _drawPlatforms(ctx, world, theme, time) {
+      for (const p of world.platforms) {
+        // Guide track rail
+        ctx.save();
+        ctx.strokeStyle = 'rgba(148, 163, 184, 0.25)';
+        ctx.lineWidth = 2;
+        ctx.setLineDash([6, 6]);
+        ctx.beginPath();
+        ctx.moveTo(p.startX + p.w * 0.5, p.startY + p.h * 0.5);
+        ctx.lineTo(p.endX + p.w * 0.5, p.endY + p.h * 0.5);
+        ctx.stroke();
+        ctx.setLineDash([]);
+
+        // Endpoints nodes
+        ctx.fillStyle = 'rgba(0, 229, 255, 0.4)';
+        ctx.beginPath();
+        ctx.arc(p.startX + p.w * 0.5, p.startY + p.h * 0.5, 3.5, 0, Math.PI * 2);
+        ctx.arc(p.endX + p.w * 0.5, p.endY + p.h * 0.5, 3.5, 0, Math.PI * 2);
+        ctx.fill();
+
+        // Hover deck body
+        ctx.fillStyle = '#14243e';
+        this._roundRect(ctx, p.x, p.y, p.w, p.h, 4);
+        ctx.fill();
+
+        // Top & bottom magnetic rails
+        ctx.fillStyle = '#00e5ff';
+        ctx.fillRect(p.x + 3, p.y, p.w - 6, 3);
+        ctx.fillStyle = '#a855f7';
+        ctx.fillRect(p.x + 3, p.y + p.h - 3, p.w - 6, 3);
+
+        // Pulsing center core bar
+        const glow = 0.55 + 0.35 * Math.sin(time * 5);
+        ctx.fillStyle = `rgba(0, 229, 255, ${glow.toFixed(2)})`;
+        ctx.fillRect(p.x + p.w * 0.25, p.y + p.h * 0.5 - 1.5, p.w * 0.5, 3);
+        ctx.restore();
+      }
+    }
+
+    _drawCheckpoints(ctx, world, time) {
+      for (const cp of world.checkpoints) {
+        const cx = cp.x + cp.w * 0.5;
+        const baseY = cp.gravityDir === 1 ? cp.y + cp.h : cp.y;
+        const dir = cp.gravityDir === 1 ? -1 : 1;
+        const active = cp.activated;
+        const col = active ? '#34d399' : '#64748b';
+
+        ctx.save();
+        // Base pad
+        ctx.fillStyle = '#1e293b';
+        ctx.fillRect(cp.x + 4, baseY + (dir === -1 ? -6 : 0), cp.w - 8, 6);
+        ctx.fillStyle = col;
+        ctx.fillRect(cp.x + 6, baseY + (dir === -1 ? -8 : 6), cp.w - 12, 2);
+
+        // Twin holo pylon posts
+        ctx.fillStyle = '#0f172a';
+        ctx.fillRect(cx - 2, baseY + dir * 48, 4, 48 * -dir);
+        ctx.strokeStyle = col;
+        ctx.lineWidth = 2;
+        ctx.beginPath();
+        ctx.moveTo(cx, baseY);
+        ctx.lineTo(cx, baseY + dir * 48);
+        ctx.stroke();
+
+        // Holographic beacon diamond
+        const bob = Math.sin(time * 3.5) * 3;
+        const by = baseY + dir * 48 + bob;
+        ctx.fillStyle = active ? '#6ee7b7' : '#475569';
+        ctx.beginPath();
+        ctx.moveTo(cx, by - 9);
+        ctx.lineTo(cx + 8, by);
+        ctx.lineTo(cx, by + 9);
+        ctx.lineTo(cx - 8, by);
+        ctx.closePath();
+        ctx.fill();
+
+        if (active) {
+          ctx.fillStyle = 'rgba(52, 211, 153, 0.16)';
+          ctx.fillRect(cp.x + 5, cp.y + 4, cp.w - 10, cp.h - 8);
+        }
+        ctx.restore();
+      }
+    }
+
+    _drawBoostPads(ctx, world, time) {
+      for (const b of world.boostPads) {
+        ctx.save();
+        ctx.fillStyle = '#0f2438';
+        this._roundRect(ctx, b.x, b.y, b.w, b.h, 4);
+        ctx.fill();
+        ctx.strokeStyle = '#2dd4bf';
+        ctx.lineWidth = 1.5;
+        ctx.stroke();
+
+        // Animated rising chevrons
+        const cx = b.x + b.w * 0.5;
+        const cy = b.y;
+        const shift = (time * 28) % 18;
+        ctx.strokeStyle = '#5eead4';
+        ctx.lineWidth = 2.2;
+        for (let i = 0; i < 2; i++) {
+          const yOff = ((shift + i * 9) % 18) + 4;
+          const alpha = 1 - yOff / 22;
+          ctx.globalAlpha = Math.max(0, alpha);
+          ctx.beginPath();
+          ctx.moveTo(cx - 10, cy - yOff + 5);
+          ctx.lineTo(cx, cy - yOff);
+          ctx.lineTo(cx + 10, cy - yOff + 5);
+          ctx.stroke();
+        }
+        ctx.restore();
+      }
+    }
+
+    _drawFluxRings(ctx, world, time) {
+      for (const f of world.fluxRings) {
+        const ready = f.cooldown <= 0;
+        ctx.save();
+        ctx.translate(f.x, f.y);
+        ctx.globalAlpha = ready ? 1 : 0.35;
+
+        // Outer rotating arc
+        ctx.save();
+        ctx.rotate(time * 2.4);
+        ctx.strokeStyle = '#00e5ff';
+        ctx.lineWidth = 2.6;
+        ctx.setLineDash([14, 8]);
+        ctx.beginPath();
+        ctx.arc(0, 0, f.r, 0, Math.PI * 2);
+        ctx.stroke();
+        ctx.restore();
+
+        // Inner counter-rotating arc
+        ctx.save();
+        ctx.rotate(-time * 3.2);
+        ctx.strokeStyle = '#c084fc';
+        ctx.lineWidth = 2.2;
+        ctx.setLineDash([10, 8]);
+        ctx.beginPath();
+        ctx.arc(0, 0, f.r * 0.64, 0, Math.PI * 2);
+        ctx.stroke();
+        ctx.restore();
+
+        // Center double-arrow glyph
+        ctx.fillStyle = ready ? '#e0f2fe' : '#64748b';
+        ctx.beginPath();
+        ctx.moveTo(0, -6);
+        ctx.lineTo(5, 0);
+        ctx.lineTo(0, 6);
+        ctx.lineTo(-5, 0);
+        ctx.closePath();
+        ctx.fill();
+        ctx.restore();
+      }
+    }
+
+    _drawSwitches(ctx, world, time) {
+      for (const sw of world.switches) {
+        const cx = sw.x + sw.w * 0.5;
+        const cy = sw.y + sw.h * 0.5;
+        const col = sw.activated ? '#00e5ff' : '#fb7185';
+
+        ctx.save();
+        // Console housing
+        ctx.fillStyle = '#0f172a';
+        this._roundRect(ctx, sw.x + 2, sw.y + 4, sw.w - 4, sw.h - 4, 5);
+        ctx.fill();
+        ctx.strokeStyle = col;
+        ctx.lineWidth = 2;
+        ctx.stroke();
+
+        // Glowing core indicator
+        const pulse = 0.65 + 0.35 * Math.sin(time * 5);
+        ctx.fillStyle = col;
+        ctx.globalAlpha = sw.activated ? 1 : pulse;
+        ctx.beginPath();
+        ctx.arc(cx, cy + 2, 6, 0, Math.PI * 2);
+        ctx.fill();
+
+        // Screen scanline bar
+        ctx.globalAlpha = 0.9;
+        ctx.fillStyle = '#ffffff';
+        ctx.fillRect(cx - 8, sw.y + 8, 16, 2);
+        ctx.restore();
+      }
+    }
+
+    _drawGates(ctx, world, time) {
+      for (const g of world.gates) {
+        if (g.open && g.openAnim >= 1) continue;
+        const remainH = g.h * (1 - g.openAnim);
+        ctx.save();
+        if (g.hazard) {
+          // Energy laser barrier
+          const flicker = 0.78 + 0.22 * Math.sin(time * 26);
+          ctx.fillStyle = `rgba(255, 42, 109, ${(0.28 * flicker).toFixed(2)})`;
+          ctx.fillRect(g.x - 4, g.y, g.w + 8, remainH);
+          ctx.fillStyle = '#ff2a6d';
+          ctx.fillRect(g.x + 3, g.y, g.w - 6, remainH);
+          ctx.fillStyle = '#ffe4e6';
+          ctx.fillRect(g.x + g.w * 0.5 - 1.5, g.y, 3, remainH);
+        } else {
+          ctx.fillStyle = '#1e293b';
+          ctx.fillRect(g.x, g.y, g.w, remainH);
+          ctx.strokeStyle = '#38bdf8';
+          ctx.lineWidth = 1.5;
+          ctx.strokeRect(g.x, g.y, g.w, remainH);
+        }
+        // Emitter caps
+        ctx.fillStyle = '#334155';
+        ctx.fillRect(g.x - 2, g.y - 3, g.w + 4, 6);
+        ctx.fillRect(g.x - 2, g.y + g.h - 3, g.w + 4, 6);
+        ctx.restore();
+      }
+    }
+
+    _drawLasers(ctx, world, time) {
+      for (const l of world.lasers) {
+        if (l.disabled) continue;
+        const isVert = l.h > l.w;
+        ctx.save();
+
+        // Emitter caps
+        ctx.fillStyle = '#334155';
+        if (isVert) {
+          ctx.fillRect(l.x - 4, l.y - 3, l.w + 8, 6);
+          ctx.fillRect(l.x - 4, l.y + l.h - 3, l.w + 8, 6);
+        } else {
+          ctx.fillRect(l.x - 3, l.y - 4, 6, l.h + 8);
+          ctx.fillRect(l.x + l.w - 3, l.y - 4, 6, l.h + 8);
+        }
+
+        if (l.active) {
+          const pulse = 0.8 + 0.2 * Math.sin(time * 32);
+          ctx.fillStyle = `rgba(255, 42, 109, ${(0.28 * pulse).toFixed(2)})`;
+          ctx.fillRect(l.x - 4, l.y - 4, l.w + 8, l.h + 8);
+
+          ctx.fillStyle = '#ff2a6d';
+          ctx.fillRect(l.x, l.y, l.w, l.h);
+
+          ctx.fillStyle = '#fff1f2';
+          if (isVert) {
+            ctx.fillRect(l.x + l.w * 0.35, l.y, Math.max(2, l.w * 0.3), l.h);
+          } else {
+            ctx.fillRect(l.x, l.y + l.h * 0.35, l.w, Math.max(2, l.h * 0.3));
+          }
+        } else if (l.warning) {
+          // Crisp telegraph beam before ignition
+          const blink = 0.4 + 0.5 * Math.abs(Math.sin(time * 24));
+          ctx.strokeStyle = `rgba(251, 146, 60, ${blink.toFixed(2)})`;
+          ctx.lineWidth = 2;
+          ctx.setLineDash([6, 6]);
+          ctx.beginPath();
+          if (isVert) {
+            ctx.moveTo(l.x + l.w * 0.5, l.y);
+            ctx.lineTo(l.x + l.w * 0.5, l.y + l.h);
+          } else {
+            ctx.moveTo(l.x, l.y + l.h * 0.5);
+            ctx.lineTo(l.x + l.w, l.y + l.h * 0.5);
+          }
+          ctx.stroke();
+        }
+        ctx.restore();
+      }
+    }
+
+    _drawDrones(ctx, world, time) {
+      for (const d of world.drones) {
+        const cx = d.x + d.w * 0.5;
+        const cy = d.y + d.h * 0.5;
+        const r = Math.min(d.w, d.h) * 0.5;
+
+        ctx.save();
+        // Faint patrol guide line
+        ctx.strokeStyle = 'rgba(255, 42, 109, 0.16)';
+        ctx.lineWidth = 1.5;
+        ctx.setLineDash([4, 6]);
+        ctx.beginPath();
+        ctx.moveTo(d.startX + d.w * 0.5, d.startY + d.h * 0.5);
+        ctx.lineTo(d.endX + d.w * 0.5, d.endY + d.h * 0.5);
+        ctx.stroke();
+        ctx.setLineDash([]);
+
+        // Rotating hazard chassis
+        ctx.translate(cx, cy);
+        ctx.rotate(d.angle);
+
+        ctx.fillStyle = 'rgba(255, 42, 109, 0.2)';
+        ctx.beginPath();
+        ctx.arc(0, 0, r + 5, 0, Math.PI * 2);
+        ctx.fill();
+
+        ctx.fillStyle = '#1e1328';
+        ctx.strokeStyle = '#ff2a6d';
+        ctx.lineWidth = 2;
+        ctx.beginPath();
+        for (let i = 0; i < 4; i++) {
+          const a = (i * Math.PI) / 2;
+          const ox = Math.cos(a) * (r + 2);
+          const oy = Math.sin(a) * (r + 2);
+          const ix = Math.cos(a + Math.PI / 4) * (r * 0.65);
+          const iy = Math.sin(a + Math.PI / 4) * (r * 0.65);
+          if (i === 0) ctx.moveTo(ox, oy);
+          else ctx.lineTo(ox, oy);
+          ctx.lineTo(ix, iy);
+        }
+        ctx.closePath();
+        ctx.fill();
+        ctx.stroke();
+
+        // Pulsing crimson eye
+        const eyeGlow = 0.7 + 0.3 * Math.sin(time * 9);
+        ctx.fillStyle = `rgba(255, 90, 130, ${eyeGlow.toFixed(2)})`;
+        ctx.beginPath();
+        ctx.arc(0, 0, r * 0.34, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.restore();
+      }
+    }
+
+    _drawCrystals(ctx, world, time) {
+      for (const c of world.crystals) {
+        if (c.collected) continue;
+        const bob = Math.sin(time * 3.4 + c.bobPhase) * 4;
+        const cy = c.y + bob;
+        const r = c.r;
+
+        ctx.save();
+        ctx.translate(c.x, cy);
+
+        // Soft cyan aura
+        const aura = ctx.createRadialGradient(0, 0, 2, 0, 0, r * 2.1);
+        aura.addColorStop(0, 'rgba(0, 229, 255, 0.36)');
+        aura.addColorStop(1, 'rgba(0, 229, 255, 0)');
+        ctx.fillStyle = aura;
+        ctx.beginPath();
+        ctx.arc(0, 0, r * 2.1, 0, Math.PI * 2);
+        ctx.fill();
+
+        // Faceted crystal polygon
+        const spinW = r * (0.62 + 0.32 * Math.abs(Math.cos(time * 2.2 + c.bobPhase)));
+        ctx.fillStyle = '#06b6d4';
+        ctx.beginPath();
+        ctx.moveTo(0, -r);
+        ctx.lineTo(spinW, 0);
+        ctx.lineTo(0, r);
+        ctx.lineTo(-spinW, 0);
+        ctx.closePath();
+        ctx.fill();
+
+        // Specular highlight facet
+        ctx.fillStyle = '#a5f3fc';
+        ctx.beginPath();
+        ctx.moveTo(0, -r);
+        ctx.lineTo(spinW * 0.45, -r * 0.1);
+        ctx.lineTo(0, r * 0.25);
+        ctx.lineTo(-spinW * 0.45, -r * 0.1);
+        ctx.closePath();
+        ctx.fill();
+
+        ctx.strokeStyle = '#67e8f9';
+        ctx.lineWidth = 1.2;
+        ctx.beginPath();
+        ctx.moveTo(0, -r);
+        ctx.lineTo(spinW, 0);
+        ctx.lineTo(0, r);
+        ctx.lineTo(-spinW, 0);
+        ctx.closePath();
+        ctx.stroke();
+
+        ctx.restore();
+      }
+    }
+
+    _drawRelics(ctx, world, time) {
+      for (const r of world.relics) {
+        if (r.collected) continue;
+        const bob = Math.sin(time * 2.6 + r.bobPhase) * 4.5;
+        ctx.save();
+        ctx.translate(r.x, r.y + bob);
+
+        // Golden glow
+        const aura = ctx.createRadialGradient(0, 0, 2, 0, 0, 32);
+        aura.addColorStop(0, 'rgba(251, 191, 36, 0.45)');
+        aura.addColorStop(1, 'rgba(251, 191, 36, 0)');
+        ctx.fillStyle = aura;
+        ctx.beginPath();
+        ctx.arc(0, 0, 32, 0, Math.PI * 2);
+        ctx.fill();
+
+        // Orbiting ring
+        ctx.save();
+        ctx.rotate(time * 2.2);
+        ctx.strokeStyle = 'rgba(253, 224, 71, 0.75)';
+        ctx.lineWidth = 1.6;
+        ctx.setLineDash([8, 6]);
+        ctx.beginPath();
+        ctx.arc(0, 0, 17, 0, Math.PI * 2);
+        ctx.stroke();
+        ctx.restore();
+
+        // Hexagonal data core
+        ctx.fillStyle = '#f59e0b';
+        ctx.strokeStyle = '#fef08a';
+        ctx.lineWidth = 1.8;
+        ctx.beginPath();
+        for (let i = 0; i < 6; i++) {
+          const a = (Math.PI / 3) * i - Math.PI / 6;
+          const x = Math.cos(a) * 11;
+          const y = Math.sin(a) * 11;
+          if (i === 0) ctx.moveTo(x, y);
+          else ctx.lineTo(x, y);
+        }
+        ctx.closePath();
+        ctx.fill();
+        ctx.stroke();
+
+        // Inner bright core
+        ctx.fillStyle = '#ffffff';
+        ctx.beginPath();
+        ctx.arc(0, 0, 3.6, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.restore();
+      }
+    }
+
+    _drawPortal(ctx, world, theme, time) {
+      const p = world.portal;
+      const cx = p.x + p.w * 0.5;
+      const cy = p.y + p.h * 0.5;
+
+      ctx.save();
+      // Portal glow backdrop
+      const grad = ctx.createRadialGradient(cx, cy, 4, cx, cy, p.h * 0.78);
+      grad.addColorStop(0, 'rgba(0, 229, 255, 0.55)');
+      grad.addColorStop(0.55, 'rgba(168, 85, 247, 0.28)');
+      grad.addColorStop(1, 'rgba(0, 229, 255, 0)');
+      ctx.fillStyle = grad;
+      ctx.beginPath();
+      ctx.arc(cx, cy, p.h * 0.78, 0, Math.PI * 2);
+      ctx.fill();
+
+      // Metallic portal arch frame
+      ctx.strokeStyle = '#00e5ff';
+      ctx.lineWidth = 3;
+      this._roundRect(ctx, p.x, p.y, p.w, p.h, 18);
+      ctx.stroke();
+
+      // Inner spinning energy vortex rings
+      ctx.save();
+      ctx.translate(cx, cy);
+      ctx.scale(0.65, 1);
+      ctx.rotate(time * 2.5);
+      ctx.strokeStyle = '#67e8f9';
+      ctx.lineWidth = 2.4;
+      ctx.setLineDash([18, 10]);
+      ctx.beginPath();
+      ctx.arc(0, 0, p.h * 0.36, 0, Math.PI * 2);
+      ctx.stroke();
+
+      ctx.rotate(-time * 4.8);
+      ctx.strokeStyle = '#c084fc';
+      ctx.lineWidth = 2;
+      ctx.setLineDash([12, 8]);
+      ctx.beginPath();
+      ctx.arc(0, 0, p.h * 0.24, 0, Math.PI * 2);
+      ctx.stroke();
+      ctx.restore();
+
+      // Bright core beam
+      ctx.fillStyle = 'rgba(224, 242, 254, 0.85)';
+      ctx.beginPath();
+      ctx.ellipse(cx, cy, 6 + Math.sin(time * 6) * 2, p.h * 0.28, 0, 0, Math.PI * 2);
+      ctx.fill();
+
+      // Clean floating label
+      ctx.font = '700 10px "Segoe UI", sans-serif';
+      ctx.textAlign = 'center';
+      ctx.fillStyle = '#67e8f9';
+      ctx.fillText('PORTAL', cx, p.y - 8);
+      ctx.restore();
+    }
+
+    _drawPlayerTrail(ctx, p) {
+      for (const t of p.trail) {
+        ctx.save();
+        ctx.globalAlpha = Math.max(0, t.alpha * 0.42);
+        const col = t.gravityDir === 1 ? '#00e5ff' : '#a855f7';
+        ctx.fillStyle = col;
+        this._roundRect(ctx, t.x + 3, t.y + 3, p.w - 6, p.h - 6, 6);
+        ctx.fill();
+        ctx.restore();
+      }
+    }
+
+    _drawRobot(ctx, p, time, theme) {
+      const cx = p.x + p.w * 0.5;
+      const cy = p.y + p.h * 0.5;
+      const isInverted = p.gravityDir === -1;
+      const accent = isInverted ? '#c084fc' : '#00e5ff';
+      const glowCol = isInverted ? 'rgba(168, 85, 247, 0.36)' : 'rgba(0, 229, 255, 0.34)';
+
+      ctx.save();
+      ctx.translate(cx, cy);
+
+      // Flip energy flash ring
+      if (p.flipFlash > 0.05) {
+        ctx.strokeStyle = accent;
+        ctx.globalAlpha = p.flipFlash * 0.7;
+        ctx.lineWidth = 2.5;
+        ctx.beginPath();
+        ctx.arc(0, 0, 22 + (1 - p.flipFlash) * 16, 0, Math.PI * 2);
+        ctx.stroke();
+        ctx.globalAlpha = 1;
+      }
+
+      // Soft ambient robot aura
+      const aura = ctx.createRadialGradient(0, 0, 4, 0, 0, 26);
+      aura.addColorStop(0, glowCol);
+      aura.addColorStop(1, 'rgba(0,0,0,0)');
+      ctx.fillStyle = aura;
+      ctx.beginPath();
+      ctx.arc(0, 0, 26, 0, Math.PI * 2);
+      ctx.fill();
+
+      // Smooth vertical flip transform (keeps symmetric hitbox aligned)
+      const visualScaleY = Math.abs(p.flipVisual) < 0.14 ? (p.flipVisual >= 0 ? 0.14 : -0.14) : p.flipVisual;
+      ctx.scale(p.facing, visualScaleY);
+
+      // Subtle lean into velocity
+      const lean = Math.max(-0.14, Math.min(0.14, (p.vx * p.facing) / 2200));
+      ctx.rotate(lean);
+
+      // Animated legs / magnetic boots
+      const stride = p.grounded && Math.abs(p.vx) > 20 ? Math.sin(p.runCycle) * 5 : 0;
+      ctx.strokeStyle = '#94a3b8';
+      ctx.lineWidth = 3.2;
+      ctx.lineCap = 'round';
+      // Back leg
+      ctx.beginPath();
+      ctx.moveTo(-3, 7);
+      ctx.lineTo(-4 - stride, 16);
+      ctx.stroke();
+      // Front leg
+      ctx.beginPath();
+      ctx.moveTo(3, 7);
+      ctx.lineTo(4 + stride, 16);
+      ctx.stroke();
+
+      // Magnetic boot pads (glow bright when grounded)
+      ctx.fillStyle = p.grounded ? accent : '#64748b';
+      ctx.fillRect(-7 - stride, 15, 6, 3);
+      ctx.fillRect(1 + stride, 15, 6, 3);
+
+      // Jetpack / anti-grav dorsal fin
+      ctx.fillStyle = '#1e293b';
+      ctx.strokeStyle = accent;
+      ctx.lineWidth = 1.2;
+      this._roundRect(ctx, -12, -5, 5, 12, 2);
+      ctx.fill();
+      ctx.stroke();
+
+      // Main armored torso
+      ctx.fillStyle = '#e2e8f0';
+      this._roundRect(ctx, -8, -5, 16, 14, 4);
+      ctx.fill();
+      ctx.strokeStyle = '#334155';
+      ctx.lineWidth = 1.3;
+      ctx.stroke();
+
+      // Chest Anti-Gravity Core (bright when air flip ready, dim when spent)
+      const coreReady = p.grounded || p.airFlipsLeft > 0;
+      ctx.fillStyle = coreReady ? accent : '#334155';
+      ctx.beginPath();
+      ctx.arc(1, 2, 3.6, 0, Math.PI * 2);
+      ctx.fill();
+      if (coreReady) {
+        ctx.fillStyle = '#ffffff';
+        ctx.beginPath();
+        ctx.arc(1, 2, 1.5, 0, Math.PI * 2);
+        ctx.fill();
+      }
+
+      // Sleek sci-fi helmet head
+      ctx.fillStyle = '#f1f5f9';
+      this._roundRect(ctx, -9, -18, 18, 13, 5);
+      ctx.fill();
+      ctx.strokeStyle = '#334155';
+      ctx.lineWidth = 1.3;
+      ctx.stroke();
+
+      // Visor screen
+      ctx.fillStyle = '#090f1d';
+      this._roundRect(ctx, -3, -15, 11, 7, 2.5);
+      ctx.fill();
+
+      // Glowing cyber optic strip
+      ctx.fillStyle = accent;
+      ctx.fillRect(0, -13, 6.5, 3);
+      ctx.fillStyle = '#ffffff';
+      ctx.fillRect(3, -12.5, 2.5, 1.8);
+
+      // Tiny dorsal antenna
+      ctx.strokeStyle = accent;
+      ctx.lineWidth = 1.5;
+      ctx.beginPath();
+      ctx.moveTo(-4, -18);
+      ctx.lineTo(-6, -22);
+      ctx.stroke();
+
+      ctx.restore();
+    }
+
+    _roundRect(ctx, x, y, w, h, r) {
+      const rr = Math.min(r, w * 0.5, h * 0.5);
+      ctx.beginPath();
+      ctx.moveTo(x + rr, y);
+      ctx.arcTo(x + w, y, x + w, y + h, rr);
+      ctx.arcTo(x + w, y + h, x, y + h, rr);
+      ctx.arcTo(x, y + h, x, y, rr);
+      ctx.arcTo(x, y, x + w, y, rr);
+      ctx.closePath();
+    }
+  }
+
+  GS.Renderer = Renderer;
+})(typeof window !== 'undefined' ? window : globalThis);

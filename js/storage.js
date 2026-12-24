@@ -1,0 +1,149 @@
+(function (root) {
+  'use strict';
+  const GS = (root.GS = root.GS || {});
+
+  const DEFAULT_SETTINGS = {
+    bgmEnabled: true,
+    sfxEnabled: true,
+    bgmVolume: 0.45,
+    sfxVolume: 0.7,
+    screenShake: true,
+    touchControls: 'auto', // 'auto' | 'on' | 'off'
+  };
+
+  function createEmptySave() {
+    return {
+      unlockedLevel: 1,
+      settings: Object.assign({}, DEFAULT_SETTINGS),
+      levels: {}, // { [levelId]: { bestScore, bestTime, minDeaths, bestRank, relicCollected, clears } }
+      records: [], // [{ levelId, levelName, score, time, deaths, rank, date }]
+    };
+  }
+
+  class StorageManager {
+    constructor() {
+      this.key = GS.CONFIG.STORAGE_KEY;
+      this.data = this.load();
+    }
+
+    load() {
+      try {
+        if (typeof localStorage === 'undefined') return createEmptySave();
+        const raw = localStorage.getItem(this.key);
+        if (!raw) return createEmptySave();
+        const parsed = JSON.parse(raw);
+        const base = createEmptySave();
+        return {
+          unlockedLevel: Math.max(1, Number(parsed.unlockedLevel) || 1),
+          settings: Object.assign({}, DEFAULT_SETTINGS, parsed.settings || {}),
+          levels: parsed.levels && typeof parsed.levels === 'object' ? parsed.levels : {},
+          records: Array.isArray(parsed.records) ? parsed.records.slice(0, 25) : [],
+        };
+      } catch (_err) {
+        return createEmptySave();
+      }
+    }
+
+    save() {
+      try {
+        if (typeof localStorage === 'undefined') return;
+        localStorage.setItem(this.key, JSON.stringify(this.data));
+      } catch (_err) {
+        // Ignore quota / privacy mode failures gracefully
+      }
+    }
+
+    getSettings() {
+      return this.data.settings;
+    }
+
+    updateSettings(partial) {
+      Object.assign(this.data.settings, partial);
+      this.save();
+      return this.data.settings;
+    }
+
+    getUnlockedLevel() {
+      return this.data.unlockedLevel;
+    }
+
+    getLevelStats(levelId) {
+      return this.data.levels[String(levelId)] || null;
+    }
+
+    getTotalBestScore() {
+      let sum = 0;
+      for (const id of Object.keys(this.data.levels)) {
+        sum += Number(this.data.levels[id].bestScore) || 0;
+      }
+      return sum;
+    }
+
+    getTotalRelics() {
+      let count = 0;
+      for (const id of Object.keys(this.data.levels)) {
+        if (this.data.levels[id].relicCollected) count += 1;
+      }
+      return count;
+    }
+
+    recordLevelClear(result, totalLevels) {
+      const idKey = String(result.levelId);
+      const prev = this.data.levels[idKey];
+      const rankOrder = { S: 4, A: 3, B: 2, C: 1 };
+
+      const isNewBest = !prev || result.score > prev.bestScore;
+      if (!prev) {
+        this.data.levels[idKey] = {
+          bestScore: result.score,
+          bestTime: result.time,
+          minDeaths: result.deaths,
+          bestRank: result.rank,
+          relicCollected: Boolean(result.relicCollected),
+          clears: 1,
+        };
+      } else {
+        prev.bestScore = Math.max(prev.bestScore, result.score);
+        prev.bestTime = Math.min(prev.bestTime, result.time);
+        prev.minDeaths = Math.min(prev.minDeaths, result.deaths);
+        if ((rankOrder[result.rank] || 0) > (rankOrder[prev.bestRank] || 0)) {
+          prev.bestRank = result.rank;
+        }
+        prev.relicCollected = prev.relicCollected || Boolean(result.relicCollected);
+        prev.clears = (prev.clears || 0) + 1;
+      }
+
+      if (result.levelId >= this.data.unlockedLevel && result.levelId < totalLevels) {
+        this.data.unlockedLevel = result.levelId + 1;
+      }
+
+      this.data.records.unshift({
+        levelId: result.levelId,
+        levelName: result.levelName,
+        score: result.score,
+        time: Number(result.time.toFixed(2)),
+        deaths: result.deaths,
+        rank: result.rank,
+        relic: Boolean(result.relicCollected),
+        date: new Date().toISOString().slice(0, 10),
+      });
+      this.data.records.sort((a, b) => b.score - a.score || a.time - b.time);
+      this.data.records = this.data.records.slice(0, 15);
+      this.save();
+      return { isNewBest };
+    }
+
+    getRecords() {
+      return this.data.records;
+    }
+
+    resetProgress() {
+      const settings = Object.assign({}, this.data.settings);
+      this.data = createEmptySave();
+      this.data.settings = settings;
+      this.save();
+    }
+  }
+
+  GS.StorageManager = StorageManager;
+})(typeof window !== 'undefined' ? window : globalThis);

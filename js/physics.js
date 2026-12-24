@@ -1,0 +1,812 @@
+(function (root) {
+  'use strict';
+  const GS = (root.GS = root.GS || {});
+
+  function aabbOverlap(a, b) {
+    return a.x < b.x + b.w && a.x + a.w > b.x && a.y < b.y + b.h && a.y + a.h > b.y;
+  }
+
+  function expandRect(r, pad) {
+    return { x: r.x - pad, y: r.y - pad, w: r.w + pad * 2, h: r.h + pad * 2 };
+  }
+
+  class PhysicsEngine {
+    /**
+     * Create a fresh runtime world from a level blueprint.
+     */
+    static createWorld(levelDef) {
+      const T = GS.CONFIG.TILE;
+      const rows = levelDef.grid.length;
+      const cols = levelDef.grid[0].length;
+      const solids = [];
+
+      // Merge contiguous horizontal solid tiles into rectangles for fast, seam-free collision
+      for (let r = 0; r < rows; r++) {
+        const line = levelDef.grid[r];
+        let c = 0;
+        while (c < cols) {
+          if (line[c] === '#') {
+            const start = c;
+            while (c < cols && line[c] === '#') c++;
+            solids.push({
+              x: start * T,
+              y: r * T,
+              w: (c - start) * T,
+              h: T,
+              type: 'solid',
+            });
+          } else {
+            c++;
+          }
+        }
+      }
+
+      const platforms = (levelDef.platforms || []).map((p, idx) => {
+        const sx = p.x * T;
+        const sy = p.y * T;
+        const ex = p.endX * T;
+        const ey = p.endY * T;
+        return {
+          id: 'plat_' + idx,
+          x: sx,
+          y: sy,
+          w: p.w * T,
+          h: (p.h || 0.5) * T,
+          startX: sx,
+          startY: sy,
+          endX: ex,
+          endY: ey,
+          speed: p.speed || 1.1,
+          phase: p.phase || 0,
+          dx: 0,
+          dy: 0,
+          type: 'platform',
+        };
+      });
+
+      const gates = (levelDef.gates || []).map((g) => ({
+        id: g.id,
+        x: g.x * T,
+        y: g.y * T,
+        w: (g.w || 0.5) * T,
+        h: g.h * T,
+        open: false,
+        openAnim: 0,
+        hazard: Boolean(g.hazard),
+      }));
+
+      const switches = (levelDef.switches || []).map((sw, idx) => ({
+        id: sw.id || 'sw_' + idx,
+        x: sw.x * T,
+        y: sw.y * T,
+        w: T * 0.85,
+        h: T * 0.85,
+        targetGateId: sw.targetGateId,
+        activated: false,
+      }));
+
+      const lasers = (levelDef.lasers || []).map((l, idx) => ({
+        id: 'laser_' + idx,
+        x: l.x * T,
+        y: l.y * T,
+        w: l.w * T,
+        h: l.h * T,
+        period: l.period || 0, // 0 = always on
+        onDuration: l.onDuration || 1.6,
+        phase: l.phase || 0,
+        active: true,
+        warning: false,
+        gateId: l.gateId || null,
+        disabled: false,
+      }));
+
+      const drones = (levelDef.drones || []).map((d, idx) => {
+        const sx = d.x * T;
+        const sy = d.y * T;
+        return {
+          id: 'drone_' + idx,
+          x: sx,
+          y: sy,
+          w: (d.w || 0.75) * T,
+          h: (d.h || 0.75) * T,
+          startX: sx,
+          startY: sy,
+          endX: d.endX * T,
+          endY: d.endY * T,
+          speed: d.speed || 1.4,
+          phase: d.phase || 0,
+          angle: 0,
+        };
+      });
+
+      const crystals = (levelDef.crystals || []).map((c, idx) => ({
+        id: 'cry_' + idx,
+        x: c.x * T + T * 0.5,
+        y: c.y * T + T * 0.5,
+        r: 12,
+        collected: false,
+        bobPhase: idx * 0.65,
+      }));
+
+      const relics = (levelDef.relics || []).map((r, idx) => ({
+        id: 'relic_' + idx,
+        x: r.x * T + T * 0.5,
+        y: r.y * T + T * 0.5,
+        r: 15,
+        collected: false,
+        bobPhase: idx * 1.1,
+      }));
+
+      const checkpoints = (levelDef.checkpoints || []).map((cp, idx) => ({
+        id: 'cp_' + idx,
+        x: cp.x * T,
+        y: cp.y * T,
+        w: T * 0.9,
+        h: T * 1.5,
+        gravityDir: cp.gravityDir === -1 ? -1 : 1,
+        activated: false,
+        anim: 0,
+      }));
+
+      const fluxRings = (levelDef.fluxRings || []).map((f, idx) => ({
+        id: 'flux_' + idx,
+        x: f.x * T + T * 0.5,
+        y: f.y * T + T * 0.5,
+        r: 20,
+        cooldown: 0,
+        boostX: f.boostX || 0,
+      }));
+
+      const boostPads = (levelDef.boostPads || []).map((b, idx) => ({
+        id: 'boost_' + idx,
+        x: b.x * T,
+        y: b.y * T,
+        w: (b.w || 1.2) * T,
+        h: (b.h || 0.45) * T,
+        vx: b.vx || 0,
+        vy: b.vy || -680,
+        cooldown: 0,
+      }));
+
+      const portal = {
+        x: levelDef.portal.x * T,
+        y: levelDef.portal.y * T,
+        w: T * 1.3,
+        h: T * 2.0,
+      };
+
+      const spawn = {
+        x: levelDef.spawn.x * T + (T - GS.CONFIG.PLAYER_W) * 0.5,
+        y: levelDef.spawn.y * T + (T - GS.CONFIG.PLAYER_H),
+        gravityDir: levelDef.spawn.gravityDir === -1 ? -1 : 1,
+      };
+
+      const world = {
+        levelId: levelDef.id,
+        levelDef,
+        width: cols * T,
+        height: rows * T,
+        grid: levelDef.grid,
+        solids,
+        platforms,
+        gates,
+        switches,
+        lasers,
+        drones,
+        crystals,
+        relics,
+        checkpoints,
+        fluxRings,
+        boostPads,
+        portal,
+        spawn: Object.assign({}, spawn),
+        activeCheckpoint: Object.assign({}, spawn),
+        time: 0,
+        levelElapsed: 0,
+        deaths: 0,
+        crystalsCollected: 0,
+        totalCrystals: crystals.length,
+        relicCollected: false,
+        score: 0,
+        player: PhysicsEngine.createPlayer(spawn),
+        events: [],
+      };
+
+      return world;
+    }
+
+    static createPlayer(spawn) {
+      return {
+        x: spawn.x,
+        y: spawn.y,
+        w: GS.CONFIG.PLAYER_W,
+        h: GS.CONFIG.PLAYER_H,
+        vx: 0,
+        vy: 0,
+        gravityDir: spawn.gravityDir === -1 ? -1 : 1, // 1 = normal (down), -1 = inverted (up)
+        grounded: false,
+        coyoteTimer: 0,
+        flipCooldown: 0,
+        airFlipsLeft: 1,
+        facing: 1,
+        runCycle: 0,
+        flipVisual: spawn.gravityDir === -1 ? -1 : 1, // smooth animated orientation -1..1
+        flipFlash: 0,
+        boostTimer: 0,
+        stepSoundTimer: 0,
+        ridingPlatform: null,
+        dead: false,
+        trail: [],
+      };
+    }
+
+    static respawnPlayer(world) {
+      world.player = PhysicsEngine.createPlayer(world.activeCheckpoint);
+      // Reset flux/boost cooldowns so player can immediately reuse them
+      for (const f of world.fluxRings) f.cooldown = 0;
+      for (const b of world.boostPads) b.cooldown = 0;
+    }
+
+    /**
+     * Collect all currently solid collision rectangles (static tiles, moving platforms, closed non-hazard gates).
+     */
+    static getAllSolids(world) {
+      const list = world.solids.slice();
+      for (const p of world.platforms) {
+        list.push(p);
+      }
+      for (const g of world.gates) {
+        if (!g.open && !g.hazard) {
+          list.push(g);
+        }
+      }
+      return list;
+    }
+
+    /**
+     * Advance physics by one fixed timestep dt.
+     * Returns an array of gameplay events produced this step.
+     */
+    static step(world, input, dt) {
+      const C = GS.CONFIG;
+      const events = [];
+      const p = world.player;
+      if (p.dead) return events;
+
+      world.time += dt;
+      world.levelElapsed += dt;
+
+      // 1. Update moving platforms & drones deterministically
+      for (const plat of world.platforms) {
+        const prevX = plat.x;
+        const prevY = plat.y;
+        const t = 0.5 - 0.5 * Math.cos(world.time * plat.speed + plat.phase);
+        plat.x = plat.startX + (plat.endX - plat.startX) * t;
+        plat.y = plat.startY + (plat.endY - plat.startY) * t;
+        plat.dx = plat.x - prevX;
+        plat.dy = plat.y - prevY;
+      }
+
+      for (const d of world.drones) {
+        const t = 0.5 - 0.5 * Math.cos(world.time * d.speed + d.phase);
+        d.x = d.startX + (d.endX - d.startX) * t;
+        d.y = d.startY + (d.endY - d.startY) * t;
+        d.angle += dt * 3.2;
+      }
+
+      // 2. Update timed lasers & gate animations
+      for (const l of world.lasers) {
+        if (l.disabled) {
+          l.active = false;
+          l.warning = false;
+          continue;
+        }
+        if (l.period > 0) {
+          const cycle = (world.time + l.phase) % l.period;
+          const warnWindow = 0.45;
+          if (cycle < l.onDuration) {
+            l.active = true;
+            l.warning = false;
+          } else if (cycle > l.period - warnWindow) {
+            l.active = false;
+            l.warning = true;
+          } else {
+            l.active = false;
+            l.warning = false;
+          }
+        } else {
+          l.active = true;
+          l.warning = false;
+        }
+      }
+
+      for (const g of world.gates) {
+        if (g.open && g.openAnim < 1) {
+          g.openAnim = Math.min(1, g.openAnim + dt * 3.5);
+        }
+      }
+
+      for (const f of world.fluxRings) {
+        if (f.cooldown > 0) f.cooldown = Math.max(0, f.cooldown - dt);
+      }
+      for (const b of world.boostPads) {
+        if (b.cooldown > 0) b.cooldown = Math.max(0, b.cooldown - dt);
+      }
+
+      // 3. Carry player with moving platform they were anchored to
+      const staticSolids = world.solids.slice();
+      for (const g of world.gates) {
+        if (!g.open && !g.hazard) staticSolids.push(g);
+      }
+
+      if (p.ridingPlatform && p.grounded) {
+        const plat = p.ridingPlatform;
+        if (plat.dx !== 0) {
+          p.x += plat.dx;
+          for (const s of staticSolids) {
+            if (aabbOverlap(p, s)) {
+              if (plat.dx > 0) p.x = s.x - p.w;
+              else p.x = s.x + s.w;
+            }
+          }
+        }
+        if (plat.dy !== 0) {
+          p.y += plat.dy;
+          for (const s of staticSolids) {
+            if (aabbOverlap(p, s)) {
+              if (plat.dy > 0) p.y = s.y - p.h;
+              else p.y = s.y + s.h;
+            }
+          }
+        }
+      }
+
+      // 4. Timers & Input handling
+      input.tickTimers(dt);
+      if (p.flipCooldown > 0) p.flipCooldown = Math.max(0, p.flipCooldown - dt);
+      if (p.boostTimer > 0) p.boostTimer = Math.max(0, p.boostTimer - dt);
+      if (p.flipFlash > 0) p.flipFlash = Math.max(0, p.flipFlash - dt);
+
+      if (p.grounded) {
+        p.coyoteTimer = C.COYOTE_TIME;
+        p.airFlipsLeft = 1;
+      } else if (p.coyoteTimer > 0) {
+        p.coyoteTimer = Math.max(0, p.coyoteTimer - dt);
+      }
+
+      // Horizontal movement
+      const moveAxis = input.getMoveAxis();
+      const maxSpeed = p.boostTimer > 0 ? C.MAX_BOOST_SPEED : C.MAX_RUN_SPEED;
+      const accel = p.grounded ? C.MOVE_ACCEL_GROUND : C.MOVE_ACCEL_AIR;
+      const friction = p.grounded ? C.MOVE_FRICTION_GROUND : C.MOVE_FRICTION_AIR;
+
+      if (moveAxis !== 0) {
+        p.facing = moveAxis;
+        p.vx += moveAxis * accel * dt;
+        if (Math.abs(p.vx) > maxSpeed && p.boostTimer <= 0) {
+          p.vx = Math.sign(p.vx) * maxSpeed;
+        }
+      } else {
+        const decel = friction * dt;
+        if (Math.abs(p.vx) <= decel) p.vx = 0;
+        else p.vx -= Math.sign(p.vx) * decel;
+      }
+
+      // Gravity Flip (Space) — grounded/coyote or 1 mid-air charge, with brief cooldown
+      const canFlip = p.flipCooldown <= 0 && (p.grounded || p.coyoteTimer > 0 || p.airFlipsLeft > 0);
+      if (canFlip && input.consumeFlip()) {
+        const wasGrounded = p.grounded || p.coyoteTimer > 0;
+        if (!wasGrounded) {
+          p.airFlipsLeft = Math.max(0, p.airFlipsLeft - 1);
+        }
+        p.gravityDir = -p.gravityDir;
+        p.grounded = false;
+        p.coyoteTimer = 0;
+        p.ridingPlatform = null;
+        p.flipCooldown = C.FLIP_COOLDOWN;
+        p.flipFlash = 1.0;
+
+        // Dampen opposite momentum and give crisp polarity impulse
+        if (Math.sign(p.vy) !== p.gravityDir) {
+          p.vy = p.gravityDir * C.FLIP_LAUNCH_SPEED;
+        } else {
+          p.vy = Math.sign(p.vy) * Math.max(Math.abs(p.vy) * 0.7, C.FLIP_LAUNCH_SPEED);
+        }
+
+        events.push({
+          type: 'flip',
+          x: p.x + p.w * 0.5,
+          y: p.y + p.h * 0.5,
+          gravityDir: p.gravityDir,
+        });
+      }
+
+      // Jump (W / ArrowUp) — launches opposite to active gravity direction
+      if ((p.grounded || p.coyoteTimer > 0) && input.consumeJump()) {
+        p.vy = -p.gravityDir * C.JUMP_SPEED;
+        p.grounded = false;
+        p.coyoteTimer = 0;
+        p.ridingPlatform = null;
+        events.push({
+          type: 'jump',
+          x: p.x + p.w * 0.5,
+          y: p.gravityDir === 1 ? p.y + p.h : p.y,
+          gravityDir: p.gravityDir,
+        });
+      }
+
+      // Apply gravity
+      p.vy += p.gravityDir * C.GRAVITY * dt;
+      if (p.vy > C.MAX_FALL_SPEED) p.vy = C.MAX_FALL_SPEED;
+      if (p.vy < -C.MAX_FALL_SPEED) p.vy = -C.MAX_FALL_SPEED;
+
+      // 5. Sub-stepped swept AABB movement & collision resolution (guarantees no tunneling/clipping)
+      const solids = PhysicsEngine.getAllSolids(world);
+      const wasGroundedBefore = p.grounded;
+      p.grounded = false;
+      p.ridingPlatform = null;
+
+      const totalDx = p.vx * dt;
+      const totalDy = p.vy * dt;
+      const maxMove = Math.max(Math.abs(totalDx), Math.abs(totalDy));
+      const steps = Math.max(1, Math.ceil(maxMove / C.MAX_STEP_DIST));
+      const stepDx = totalDx / steps;
+      const stepDy = totalDy / steps;
+
+      let landedImpact = 0;
+
+      for (let sIdx = 0; sIdx < steps; sIdx++) {
+        // Horizontal axis
+        if (stepDx !== 0) {
+          p.x += stepDx;
+          for (const solid of solids) {
+            if (aabbOverlap(p, solid)) {
+              if (stepDx > 0) {
+                p.x = solid.x - p.w;
+              } else {
+                p.x = solid.x + solid.w;
+              }
+              p.vx = 0;
+            }
+          }
+        }
+
+        // Vertical axis
+        if (stepDy !== 0) {
+          const prevVy = p.vy;
+          p.y += stepDy;
+          for (const solid of solids) {
+            if (aabbOverlap(p, solid)) {
+              if (stepDy > 0) {
+                p.y = solid.y - p.h;
+                if (p.gravityDir === 1) {
+                  p.grounded = true;
+                  if (solid.type === 'platform') p.ridingPlatform = solid;
+                  if (!wasGroundedBefore) landedImpact = Math.max(landedImpact, Math.abs(prevVy));
+                }
+              } else {
+                p.y = solid.y + solid.h;
+                if (p.gravityDir === -1) {
+                  p.grounded = true;
+                  if (solid.type === 'platform') p.ridingPlatform = solid;
+                  if (!wasGroundedBefore) landedImpact = Math.max(landedImpact, Math.abs(prevVy));
+                }
+              }
+              p.vy = 0;
+            }
+          }
+        }
+      }
+
+      // Check if a moving platform encroached into the player while standing still
+      for (const plat of world.platforms) {
+        if (aabbOverlap(p, plat)) {
+          // Resolve along minimum penetration axis
+          const penLeft = p.x + p.w - plat.x;
+          const penRight = plat.x + plat.w - p.x;
+          const penTop = p.y + p.h - plat.y;
+          const penBottom = plat.y + plat.h - p.y;
+          const minPen = Math.min(penLeft, penRight, penTop, penBottom);
+
+          if (minPen === penTop) {
+            p.y = plat.y - p.h;
+            if (p.gravityDir === 1) {
+              p.grounded = true;
+              p.ridingPlatform = plat;
+            }
+          } else if (minPen === penBottom) {
+            p.y = plat.y + plat.h;
+            if (p.gravityDir === -1) {
+              p.grounded = true;
+              p.ridingPlatform = plat;
+            }
+          } else if (minPen === penLeft) {
+            p.x = plat.x - p.w;
+          } else {
+            p.x = plat.x + plat.w;
+          }
+
+          // If pushed into a static solid => crushed by moving platform
+          for (const s of staticSolids) {
+            if (aabbOverlap(p, s)) {
+              p.dead = true;
+              events.push({ type: 'death', reason: 'crush', x: p.x + p.w * 0.5, y: p.y + p.h * 0.5 });
+              return events;
+            }
+          }
+        }
+      }
+
+      // Clamp to horizontal world bounds
+      if (p.x < 0) {
+        p.x = 0;
+        p.vx = 0;
+      } else if (p.x + p.w > world.width) {
+        p.x = world.width - p.w;
+        p.vx = 0;
+      }
+
+      // Out-of-bounds vertical void check (falling into abyss or floating into open space)
+      if (p.y > world.height + 60 || p.y + p.h < -60) {
+        p.dead = true;
+        events.push({
+          type: 'death',
+          reason: 'void',
+          x: p.x + p.w * 0.5,
+          y: Math.max(20, Math.min(world.height - 20, p.y + p.h * 0.5)),
+        });
+        return events;
+      }
+
+      if (landedImpact > 190) {
+        events.push({
+          type: 'land',
+          x: p.x + p.w * 0.5,
+          y: p.gravityDir === 1 ? p.y + p.h : p.y,
+          gravityDir: p.gravityDir,
+          impact: landedImpact,
+        });
+      }
+
+      // 6. Visual animation state updates
+      const targetVisual = p.gravityDir;
+      p.flipVisual += (targetVisual - p.flipVisual) * Math.min(1, dt * 18);
+      if (Math.abs(targetVisual - p.flipVisual) < 0.01) p.flipVisual = targetVisual;
+
+      if (p.grounded && Math.abs(p.vx) > 25) {
+        p.runCycle += dt * (Math.abs(p.vx) * 0.048);
+        p.stepSoundTimer -= dt;
+        if (p.stepSoundTimer <= 0) {
+          p.stepSoundTimer = 0.24;
+          events.push({
+            type: 'step',
+            x: p.x + p.w * 0.5,
+            y: p.gravityDir === 1 ? p.y + p.h : p.y,
+            gravityDir: p.gravityDir,
+          });
+        }
+      } else {
+        p.stepSoundTimer = Math.min(p.stepSoundTimer, 0.06);
+      }
+
+      // Motion ghost trail when moving fast or flipping
+      if (p.flipFlash > 0.1 || Math.abs(p.vy) > 360 || p.boostTimer > 0) {
+        p.trail.push({
+          x: p.x,
+          y: p.y,
+          flipVisual: p.flipVisual,
+          gravityDir: p.gravityDir,
+          alpha: 0.45,
+        });
+        if (p.trail.length > 8) p.trail.shift();
+      }
+      for (let i = p.trail.length - 1; i >= 0; i--) {
+        p.trail[i].alpha -= dt * 2.2;
+        if (p.trail[i].alpha <= 0) p.trail.splice(i, 1);
+      }
+
+      // 7. Interactive Entities: Switches, Flux Rings, Boost Pads, Checkpoints, Crystals, Relics
+      for (const sw of world.switches) {
+        if (!sw.activated && aabbOverlap(p, sw)) {
+          sw.activated = true;
+          for (const g of world.gates) {
+            if (g.id === sw.targetGateId) g.open = true;
+          }
+          for (const l of world.lasers) {
+            if (l.gateId === sw.targetGateId) {
+              l.disabled = true;
+              l.active = false;
+              l.warning = false;
+            }
+          }
+          events.push({
+            type: 'switch',
+            x: sw.x + sw.w * 0.5,
+            y: sw.y + sw.h * 0.5,
+            targetGateId: sw.targetGateId,
+          });
+        }
+      }
+
+      const pxCenter = p.x + p.w * 0.5;
+      const pyCenter = p.y + p.h * 0.5;
+
+      for (const f of world.fluxRings) {
+        if (f.cooldown > 0) continue;
+        const dx = pxCenter - f.x;
+        const dy = pyCenter - f.y;
+        if (dx * dx + dy * dy <= (f.r + 16) * (f.r + 16)) {
+          f.cooldown = 0.65;
+          p.airFlipsLeft = 1;
+          p.flipCooldown = 0;
+          p.boostTimer = 0.65;
+          if (f.boostX !== 0) {
+            p.vx = f.boostX;
+          } else {
+            p.vx = (p.vx === 0 ? p.facing : Math.sign(p.vx)) * Math.max(Math.abs(p.vx), 360);
+          }
+          events.push({ type: 'flux', x: f.x, y: f.y });
+        }
+      }
+
+      for (const b of world.boostPads) {
+        if (b.cooldown > 0) continue;
+        if (aabbOverlap(p, expandRect(b, 2))) {
+          b.cooldown = 0.35;
+          if (b.vx !== 0) p.vx = b.vx;
+          if (b.vy !== 0) p.vy = b.vy;
+          p.grounded = false;
+          p.ridingPlatform = null;
+          p.airFlipsLeft = 1;
+          p.boostTimer = 0.55;
+          events.push({ type: 'boost', x: b.x + b.w * 0.5, y: b.y + b.h * 0.5 });
+        }
+      }
+
+      for (const cp of world.checkpoints) {
+        if (cp.activated && cp.anim < 1) {
+          cp.anim = Math.min(1, cp.anim + dt * 2.5);
+        }
+        if (!cp.activated && aabbOverlap(p, cp)) {
+          cp.activated = true;
+          cp.anim = 0.05;
+          world.activeCheckpoint = {
+            x: cp.x + (cp.w - p.w) * 0.5,
+            y: cp.gravityDir === 1 ? cp.y + cp.h - p.h : cp.y,
+            gravityDir: cp.gravityDir,
+          };
+          events.push({ type: 'checkpoint', x: cp.x + cp.w * 0.5, y: cp.y + cp.h * 0.5 });
+        }
+      }
+
+      for (const c of world.crystals) {
+        if (c.collected) continue;
+        const dx = pxCenter - c.x;
+        const dy = pyCenter - c.y;
+        if (dx * dx + dy * dy <= (c.r + 16) * (c.r + 16)) {
+          c.collected = true;
+          world.crystalsCollected += 1;
+          world.score += C.SCORE_CRYSTAL;
+          events.push({
+            type: 'crystal',
+            x: c.x,
+            y: c.y,
+            count: world.crystalsCollected,
+            total: world.totalCrystals,
+            points: C.SCORE_CRYSTAL,
+          });
+        }
+      }
+
+      for (const r of world.relics) {
+        if (r.collected) continue;
+        const dx = pxCenter - r.x;
+        const dy = pyCenter - r.y;
+        if (dx * dx + dy * dy <= (r.r + 18) * (r.r + 18)) {
+          r.collected = true;
+          world.relicCollected = true;
+          world.score += C.SCORE_RELIC;
+          events.push({
+            type: 'relic',
+            x: r.x,
+            y: r.y,
+            points: C.SCORE_RELIC,
+          });
+        }
+      }
+
+      // 8. Hazard checks (forgiving inner player hitbox by 3px for fair near-misses)
+      const hurtbox = { x: p.x + 3, y: p.y + 3, w: p.w - 6, h: p.h - 6 };
+
+      for (const l of world.lasers) {
+        if (!l.active) continue;
+        if (aabbOverlap(hurtbox, l)) {
+          p.dead = true;
+          events.push({ type: 'death', reason: 'laser', x: pxCenter, y: pyCenter });
+          return events;
+        }
+      }
+
+      for (const g of world.gates) {
+        if (!g.open && g.hazard && aabbOverlap(hurtbox, g)) {
+          p.dead = true;
+          events.push({ type: 'death', reason: 'laser_gate', x: pxCenter, y: pyCenter });
+          return events;
+        }
+      }
+
+      for (const d of world.drones) {
+        const dBox = { x: d.x + 4, y: d.y + 4, w: d.w - 8, h: d.h - 8 };
+        if (aabbOverlap(hurtbox, dBox)) {
+          p.dead = true;
+          events.push({ type: 'death', reason: 'drone', x: pxCenter, y: pyCenter });
+          return events;
+        }
+      }
+
+      // 9. Energy Portal (Level Completion)
+      if (aabbOverlap(p, world.portal)) {
+        events.push({
+          type: 'portal',
+          x: world.portal.x + world.portal.w * 0.5,
+          y: world.portal.y + world.portal.h * 0.5,
+        });
+      }
+
+      return events;
+    }
+
+    /**
+     * Compute final score and grade for a completed level.
+     */
+    static evaluateClear(world) {
+      const C = GS.CONFIG;
+      const parTime = world.levelDef.parTime || 45;
+      const timeRatio = Math.max(0, Math.min(1, (parTime * 1.8 - world.levelElapsed) / (parTime * 0.9)));
+      const timeBonus = Math.round(timeRatio * C.SCORE_TIME_BONUS_MAX);
+      const deathPenalty = world.deaths * C.SCORE_DEATH_PENALTY;
+      const noDeathBonus = world.deaths === 0 ? C.SCORE_NO_DEATH_BONUS : 0;
+
+      const finalScore = Math.max(
+        200,
+        world.score + C.SCORE_LEVEL_CLEAR + timeBonus + noDeathBonus - deathPenalty
+      );
+
+      // Rank calculation based on crystals, time, and deaths
+      const crystalPct = world.totalCrystals > 0 ? world.crystalsCollected / world.totalCrystals : 1;
+      let rankScore = 0;
+      if (world.levelElapsed <= parTime) rankScore += 40;
+      else if (world.levelElapsed <= parTime * 1.35) rankScore += 28;
+      else if (world.levelElapsed <= parTime * 1.8) rankScore += 18;
+      else rankScore += 10;
+
+      rankScore += Math.round(crystalPct * 35);
+      if (world.deaths === 0) rankScore += 25;
+      else if (world.deaths <= 2) rankScore += 16;
+      else if (world.deaths <= 5) rankScore += 8;
+      if (world.relicCollected) rankScore += 10;
+
+      let rank = 'C';
+      if (rankScore >= 88) rank = 'S';
+      else if (rankScore >= 70) rank = 'A';
+      else if (rankScore >= 50) rank = 'B';
+
+      return {
+        levelId: world.levelId,
+        levelName: world.levelDef.name,
+        score: finalScore,
+        time: world.levelElapsed,
+        deaths: world.deaths,
+        crystalsCollected: world.crystalsCollected,
+        totalCrystals: world.totalCrystals,
+        relicCollected: world.relicCollected,
+        timeBonus,
+        noDeathBonus,
+        rank,
+      };
+    }
+  }
+
+  GS.PhysicsEngine = PhysicsEngine;
+  GS.aabbOverlap = aabbOverlap;
+})(typeof window !== 'undefined' ? window : globalThis);

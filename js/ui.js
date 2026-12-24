@@ -1,0 +1,429 @@
+(function (root) {
+  'use strict';
+  const GS = (root.GS = root.GS || {});
+
+  function formatTime(sec) {
+    const s = Math.max(0, Number(sec) || 0);
+    const mins = Math.floor(s / 60);
+    const rem = s - mins * 60;
+    return `${String(mins).padStart(2, '0')}:${rem < 10 ? '0' : ''}${rem.toFixed(1)}`;
+  }
+
+  class UIManager {
+    constructor() {
+      this.game = null;
+      this.els = {};
+      this._cacheElements();
+    }
+
+    _cacheElements() {
+      const id = (s) => document.getElementById(s);
+      this.els = {
+        hud: id('game-hud'),
+        hudLevel: id('hud-level'),
+        hudScore: id('hud-score'),
+        hudCrystals: id('hud-crystals'),
+        hudGravity: id('hud-gravity'),
+        hudGravityPill: id('hud-gravity-pill'),
+        hudAirCharge: id('hud-air-charge'),
+        hudProgressBar: id('hud-progress-bar'),
+        hudProgressText: id('hud-progress-text'),
+        hudTime: id('hud-time'),
+        hudRelic: id('hud-relic'),
+
+        screenMenu: id('screen-menu'),
+        menuBestScore: id('menu-best-score'),
+        menuRelicCount: id('menu-relic-count'),
+        menuProgress: id('menu-progress'),
+
+        modalLevels: id('modal-levels'),
+        levelGrid: id('level-grid'),
+
+        modalHelp: id('modal-help'),
+        modalSettings: id('modal-settings'),
+        modalRecords: id('modal-records'),
+        recordsBody: id('records-body'),
+        recordsSummary: id('records-summary'),
+
+        modalPause: id('modal-pause'),
+        modalComplete: id('modal-complete'),
+        modalFailed: id('modal-failed'),
+
+        // Settings controls
+        setBgmToggle: id('set-bgm-toggle'),
+        setBgmVol: id('set-bgm-vol'),
+        setSfxToggle: id('set-sfx-toggle'),
+        setSfxVol: id('set-sfx-vol'),
+        setShakeToggle: id('set-shake-toggle'),
+        setTouchMode: id('set-touch-mode'),
+        pauseBgmToggle: id('pause-bgm-toggle'),
+        pauseSfxToggle: id('pause-sfx-toggle'),
+        pauseBgmVol: id('pause-bgm-vol'),
+        pauseSfxVol: id('pause-sfx-vol'),
+
+        // Complete screen fields
+        compTitle: id('comp-title'),
+        compRank: id('comp-rank'),
+        compNewBest: id('comp-new-best'),
+        compScore: id('comp-score'),
+        compTime: id('comp-time'),
+        compDeaths: id('comp-deaths'),
+        compCrystals: id('comp-crystals'),
+        compRelic: id('comp-relic'),
+        btnNextLevel: id('btn-next-level'),
+
+        // Failed screen fields
+        failTitle: id('fail-title'),
+        failScore: id('fail-score'),
+        failCrystals: id('fail-crystals'),
+        failTime: id('fail-time'),
+        failDeaths: id('fail-deaths'),
+        btnRespawnCp: id('btn-respawn-cp'),
+      };
+    }
+
+    attachGame(game) {
+      this.game = game;
+      this._bindEvents();
+      this._syncSettingsUI();
+    }
+
+    _bindEvents() {
+      const click = (id, fn) => {
+        const el = document.getElementById(id);
+        if (!el) return;
+        el.addEventListener('click', () => {
+          this.game.audio.unlock();
+          this.game.audio.playUiClick();
+          fn();
+        });
+        el.addEventListener('mouseenter', () => {
+          this.game.audio.playUiHover();
+        });
+      };
+
+      // Main Menu actions
+      click('btn-start', () => {
+        const unlocked = this.game.storage.getUnlockedLevel();
+        this.game.startLevel(Math.min(unlocked - 1, GS.LEVELS.length - 1));
+      });
+      click('btn-levels', () => this.openLevelSelect());
+      click('btn-help', () => this.openModal(this.els.modalHelp));
+      click('btn-settings', () => {
+        this._syncSettingsUI();
+        this.openModal(this.els.modalSettings);
+      });
+      click('btn-records', () => this.openRecords());
+
+      // HUD buttons
+      click('btn-hud-pause', () => this.game.togglePause());
+      click('btn-hud-restart', () => this.game.restartLevel());
+
+      // Close modal buttons
+      document.querySelectorAll('[data-close-modal]').forEach((btn) => {
+        btn.addEventListener('click', () => {
+          this.game.audio.playUiClick();
+          this.closeSubModals();
+        });
+      });
+
+      // Pause actions
+      click('btn-resume', () => this.game.resumeGame());
+      click('btn-pause-restart', () => this.game.restartLevel());
+      click('btn-pause-menu', () => this.game.returnToMenu());
+
+      // Complete actions
+      click('btn-next-level', () => this.game.nextLevel());
+      click('btn-complete-retry', () => this.game.restartLevel());
+      click('btn-complete-menu', () => this.game.returnToMenu());
+
+      // Failed actions
+      click('btn-respawn-cp', () => this.game.respawnFromCheckpoint());
+      click('btn-fail-restart', () => this.game.restartLevel());
+      click('btn-fail-menu', () => this.game.returnToMenu());
+
+      // Reset progress button
+      click('btn-reset-save', () => {
+        if (window.confirm('确定要清除所有关卡进度与最高纪录吗？此操作无法撤销。')) {
+          this.game.storage.resetProgress();
+          this._refreshMenuStats();
+          this.openRecords();
+        }
+      });
+
+      // Settings listeners (main modal + pause modal synced)
+      const bindToggle = (el, key) => {
+        if (!el) return;
+        el.addEventListener('change', () => {
+          this.game.audio.unlock();
+          this.game.updateSettings({ [key]: el.checked });
+          this._syncSettingsUI();
+          this.game.audio.playUiClick();
+        });
+      };
+
+      const bindRange = (el, key) => {
+        if (!el) return;
+        el.addEventListener('input', () => {
+          this.game.audio.unlock();
+          this.game.updateSettings({ [key]: parseFloat(el.value) });
+          this._syncSettingsUI();
+        });
+      };
+
+      bindToggle(this.els.setBgmToggle, 'bgmEnabled');
+      bindToggle(this.els.setSfxToggle, 'sfxEnabled');
+      bindToggle(this.els.setShakeToggle, 'screenShake');
+      bindRange(this.els.setBgmVol, 'bgmVolume');
+      bindRange(this.els.setSfxVol, 'sfxVolume');
+
+      bindToggle(this.els.pauseBgmToggle, 'bgmEnabled');
+      bindToggle(this.els.pauseSfxToggle, 'sfxEnabled');
+      bindRange(this.els.pauseBgmVol, 'bgmVolume');
+      bindRange(this.els.pauseSfxVol, 'sfxVolume');
+
+      if (this.els.setTouchMode) {
+        this.els.setTouchMode.addEventListener('change', () => {
+          this.game.updateSettings({ touchControls: this.els.setTouchMode.value });
+          this.game.audio.playUiClick();
+        });
+      }
+    }
+
+    _syncSettingsUI() {
+      const s = this.game.storage.getSettings();
+      if (this.els.setBgmToggle) this.els.setBgmToggle.checked = s.bgmEnabled;
+      if (this.els.setSfxToggle) this.els.setSfxToggle.checked = s.sfxEnabled;
+      if (this.els.setShakeToggle) this.els.setShakeToggle.checked = s.screenShake;
+      if (this.els.setBgmVol) this.els.setBgmVol.value = String(s.bgmVolume);
+      if (this.els.setSfxVol) this.els.setSfxVol.value = String(s.sfxVolume);
+      if (this.els.setTouchMode) this.els.setTouchMode.value = s.touchControls;
+
+      if (this.els.pauseBgmToggle) this.els.pauseBgmToggle.checked = s.bgmEnabled;
+      if (this.els.pauseSfxToggle) this.els.pauseSfxToggle.checked = s.sfxEnabled;
+      if (this.els.pauseBgmVol) this.els.pauseBgmVol.value = String(s.bgmVolume);
+      if (this.els.pauseSfxVol) this.els.pauseSfxVol.value = String(s.sfxVolume);
+    }
+
+    _hideAllOverlays() {
+      [
+        this.els.screenMenu,
+        this.els.modalLevels,
+        this.els.modalHelp,
+        this.els.modalSettings,
+        this.els.modalRecords,
+        this.els.modalPause,
+        this.els.modalComplete,
+        this.els.modalFailed,
+      ].forEach((el) => {
+        if (el) el.classList.remove('is-open');
+      });
+    }
+
+    closeSubModals() {
+      [this.els.modalLevels, this.els.modalHelp, this.els.modalSettings, this.els.modalRecords].forEach((el) => {
+        if (el) el.classList.remove('is-open');
+      });
+    }
+
+    openModal(modalEl) {
+      this.closeSubModals();
+      if (modalEl) modalEl.classList.add('is-open');
+    }
+
+    _refreshMenuStats() {
+      const best = this.game.storage.getTotalBestScore();
+      const relics = this.game.storage.getTotalRelics();
+      const unlocked = this.game.storage.getUnlockedLevel();
+      if (this.els.menuBestScore) this.els.menuBestScore.textContent = String(best);
+      if (this.els.menuRelicCount) this.els.menuRelicCount.textContent = `${relics} / ${GS.LEVELS.length}`;
+      if (this.els.menuProgress) this.els.menuProgress.textContent = `${unlocked} / ${GS.LEVELS.length}`;
+    }
+
+    showMenu() {
+      this._hideAllOverlays();
+      this._refreshMenuStats();
+      if (this.els.hud) this.els.hud.classList.remove('is-visible');
+      if (this.els.screenMenu) this.els.screenMenu.classList.add('is-open');
+    }
+
+    showGameplay(world) {
+      this._hideAllOverlays();
+      if (this.els.hud) this.els.hud.classList.add('is-visible');
+      this.updateHud(world);
+    }
+
+    hideModalsForGameplay() {
+      this._hideAllOverlays();
+      if (this.els.hud) this.els.hud.classList.add('is-visible');
+    }
+
+    openLevelSelect() {
+      const grid = this.els.levelGrid;
+      if (!grid) return;
+      grid.innerHTML = '';
+      const unlocked = this.game.storage.getUnlockedLevel();
+
+      GS.LEVELS.forEach((lvl, idx) => {
+        const isUnlocked = lvl.id <= unlocked;
+        const stats = this.game.storage.getLevelStats(lvl.id);
+
+        const card = document.createElement('button');
+        card.type = 'button';
+        card.className = 'level-card' + (isUnlocked ? '' : ' is-locked');
+        card.disabled = !isUnlocked;
+
+        const rankBadge = stats
+          ? `<span class="rank-pill rank-${stats.bestRank}">${stats.bestRank}</span>`
+          : isUnlocked
+          ? '<span class="rank-pill rank-none">NEW</span>'
+          : '<span class="rank-pill rank-lock">LOCKED</span>';
+
+        const relicTag = stats && stats.relicCollected ? '<span class="relic-tag">◆ 核心已收集</span>' : '';
+
+        card.innerHTML = `
+          <div class="level-card-top">
+            <span class="level-code">${lvl.code}</span>
+            ${rankBadge}
+          </div>
+          <div class="level-name">${lvl.name}</div>
+          <div class="level-sub">${lvl.subtitle}</div>
+          <div class="level-desc">${lvl.description}</div>
+          <div class="level-meta">
+            <span>最高分 ${stats ? stats.bestScore : '--'}</span>
+            <span>最佳 ${stats ? formatTime(stats.bestTime) : '--:--'}</span>
+            ${relicTag}
+          </div>
+        `;
+
+        if (isUnlocked) {
+          card.addEventListener('click', () => {
+            this.game.audio.unlock();
+            this.game.audio.playUiClick();
+            this.game.startLevel(idx);
+          });
+        }
+        grid.appendChild(card);
+      });
+
+      this.openModal(this.els.modalLevels);
+    }
+
+    openRecords() {
+      const records = this.game.storage.getRecords();
+      const bestTotal = this.game.storage.getTotalBestScore();
+      const relics = this.game.storage.getTotalRelics();
+      if (this.els.recordsSummary) {
+        this.els.recordsSummary.innerHTML = `
+          <div class="stat-chip"><span>总最佳得分</span><strong>${bestTotal}</strong></div>
+          <div class="stat-chip"><span>隐藏数据核心</span><strong>${relics} / ${GS.LEVELS.length}</strong></div>
+          <div class="stat-chip"><span>已解锁区域</span><strong>${this.game.storage.getUnlockedLevel()} / ${GS.LEVELS.length}</strong></div>
+        `;
+      }
+      if (this.els.recordsBody) {
+        if (!records.length) {
+          this.els.recordsBody.innerHTML = '<tr><td colspan="6" class="empty-row">暂无通关纪录，启动探索创造第一条数据吧。</td></tr>';
+        } else {
+          this.els.recordsBody.innerHTML = records
+            .map(
+              (r, i) => `
+              <tr>
+                <td>#${i + 1}</td>
+                <td>${r.levelId}. ${r.levelName}</td>
+                <td class="num-accent">${r.score}</td>
+                <td>${formatTime(r.time)}</td>
+                <td>${r.deaths}</td>
+                <td><span class="rank-pill rank-${r.rank}">${r.rank}</span></td>
+              </tr>`
+            )
+            .join('');
+        }
+      }
+      this.openModal(this.els.modalRecords);
+    }
+
+    updateHud(world) {
+      if (!world) return;
+      const p = world.player;
+      const lvl = world.levelDef;
+
+      if (this.els.hudLevel) this.els.hudLevel.textContent = `${lvl.code} · ${lvl.name}`;
+      if (this.els.hudScore) this.els.hudScore.textContent = String(world.score);
+      if (this.els.hudCrystals) this.els.hudCrystals.textContent = `${world.crystalsCollected} / ${world.totalCrystals}`;
+      if (this.els.hudTime) this.els.hudTime.textContent = formatTime(world.levelElapsed);
+
+      const isInv = p.gravityDir === -1;
+      if (this.els.hudGravity) this.els.hudGravity.textContent = isInv ? '反向 ▲' : '正常 ▼';
+      if (this.els.hudGravityPill) {
+        this.els.hudGravityPill.classList.toggle('is-inverted', isInv);
+      }
+      if (this.els.hudAirCharge) {
+        const ready = p.grounded || p.airFlipsLeft > 0;
+        this.els.hudAirCharge.classList.toggle('is-ready', ready);
+        this.els.hudAirCharge.title = ready ? '空中引力反转已就绪' : '着陆或穿过充能环恢复反转';
+      }
+
+      if (this.els.hudRelic) {
+        this.els.hudRelic.classList.toggle('is-collected', world.relicCollected);
+      }
+
+      // Level horizontal progress towards portal
+      const startX = world.spawn.x;
+      const endX = world.portal.x;
+      const pct = Math.max(0, Math.min(100, Math.round(((p.x - startX) / Math.max(1, endX - startX)) * 100)));
+      if (this.els.hudProgressBar) this.els.hudProgressBar.style.width = pct + '%';
+      if (this.els.hudProgressText) this.els.hudProgressText.textContent = pct + '%';
+    }
+
+    showPause() {
+      this._syncSettingsUI();
+      if (this.els.modalPause) this.els.modalPause.classList.add('is-open');
+    }
+
+    showLevelComplete(result, isNewBest, hasNext) {
+      if (this.els.compTitle) {
+        this.els.compTitle.textContent = hasNext
+          ? `区域突破 · ${result.levelName}`
+          : `核心突破完成 · 设施已稳定`;
+      }
+      if (this.els.compRank) {
+        this.els.compRank.textContent = result.rank;
+        this.els.compRank.className = 'complete-rank rank-' + result.rank;
+      }
+      if (this.els.compNewBest) {
+        this.els.compNewBest.style.display = isNewBest ? 'inline-flex' : 'none';
+      }
+      if (this.els.compScore) this.els.compScore.textContent = String(result.score);
+      if (this.els.compTime) this.els.compTime.textContent = formatTime(result.time);
+      if (this.els.compDeaths) this.els.compDeaths.textContent = String(result.deaths);
+      if (this.els.compCrystals) {
+        this.els.compCrystals.textContent = `${result.crystalsCollected} / ${result.totalCrystals}`;
+      }
+      if (this.els.compRelic) {
+        this.els.compRelic.textContent = result.relicCollected ? '已回收 (+500)' : '未发现';
+        this.els.compRelic.className = result.relicCollected ? 'val-gold' : 'val-muted';
+      }
+      if (this.els.btnNextLevel) {
+        this.els.btnNextLevel.textContent = hasNext ? '进入下一关' : '返回主菜单';
+      }
+      if (this.els.modalComplete) this.els.modalComplete.classList.add('is-open');
+    }
+
+    showFailed(world) {
+      const hasCheckpoint = world.checkpoints.some((c) => c.activated);
+      if (this.els.failTitle) this.els.failTitle.textContent = '信号中断 · 探索者离线';
+      if (this.els.failScore) this.els.failScore.textContent = String(world.score);
+      if (this.els.failCrystals) {
+        this.els.failCrystals.textContent = `${world.crystalsCollected} / ${world.totalCrystals}`;
+      }
+      if (this.els.failTime) this.els.failTime.textContent = formatTime(world.levelElapsed);
+      if (this.els.failDeaths) this.els.failDeaths.textContent = String(world.deaths);
+      if (this.els.btnRespawnCp) {
+        this.els.btnRespawnCp.style.display = hasCheckpoint ? 'inline-flex' : 'none';
+      }
+      if (this.els.modalFailed) this.els.modalFailed.classList.add('is-open');
+    }
+  }
+
+  GS.UIManager = UIManager;
+})(typeof window !== 'undefined' ? window : globalThis);
