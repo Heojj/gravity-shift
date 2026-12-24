@@ -35,6 +35,8 @@
       this.camera = {
         x: 0,
         y: 0,
+        focusX: 0,
+        lookAheadX: 0,
         shakeTime: 0,
         shakeMag: 0,
         shakeX: 0,
@@ -616,7 +618,11 @@
       const visibleH = this.renderer.viewH / scale;
       const p = this.world.player;
 
-      const desiredX = p.x + p.w * 0.5 - visibleW * 0.38;
+      const centerX = p.x + p.w * 0.5;
+      this.camera.focusX = centerX;
+      this.camera.lookAheadX = 0;
+
+      const desiredX = centerX - visibleW * 0.46;
       const desiredY = p.y + p.h * 0.5 - visibleH * 0.5;
       this.camera.x = Math.max(0, Math.min(Math.max(0, this.world.width - visibleW), desiredX));
       this.camera.y = Math.max(0, Math.min(Math.max(0, this.world.height - visibleH), desiredY));
@@ -627,9 +633,26 @@
       const visibleW = this.renderer.viewW / this.currentScale;
       const visibleH = this.renderer.viewH / this.currentScale;
       const p = this.world.player;
+      const centerX = p.x + p.w * 0.5;
 
-      const lookAhead = p.facing * 75 + p.vx * 0.14;
-      const desiredX = p.x + p.w * 0.5 + lookAhead - visibleW * 0.42;
+      // 1. Horizontal deadzone (±36px): quick left/right turns or micro-adjustments keep the screen rock-steady
+      const deadzone = 36;
+      if (Math.abs(centerX - this.camera.focusX) > 260) {
+        // Snap focus cleanly on wormhole warp
+        this.camera.focusX = centerX;
+      } else if (centerX > this.camera.focusX + deadzone) {
+        this.camera.focusX = centerX - deadzone;
+      } else if (centerX < this.camera.focusX - deadzone) {
+        this.camera.focusX = centerX + deadzone;
+      }
+
+      // 2. Gentle velocity-driven look-ahead (only engages on sustained running; never whips on facing flip!)
+      const targetLookAhead =
+        Math.abs(p.vx) > 110 ? Math.max(-52, Math.min(52, p.vx * 0.16)) : 0;
+      const lookSmooth = 1 - Math.exp(-2.2 * dt);
+      this.camera.lookAheadX += (targetLookAhead - this.camera.lookAheadX) * lookSmooth;
+
+      const desiredX = this.camera.focusX + this.camera.lookAheadX - visibleW * 0.5;
       const desiredY = p.y + p.h * 0.5 - visibleH * 0.5;
 
       const maxX = Math.max(0, this.world.width - visibleW);
@@ -637,7 +660,7 @@
       const clampedX = Math.max(0, Math.min(maxX, desiredX));
       const clampedY = Math.max(0, Math.min(maxY, desiredY));
 
-      const smooth = 1 - Math.exp(-8.5 * dt);
+      const smooth = 1 - Math.exp(-7.5 * dt);
       this.camera.x += (clampedX - this.camera.x) * smooth;
       this.camera.y += (clampedY - this.camera.y) * smooth;
 
