@@ -76,6 +76,8 @@
         menuBestScore: id('menu-best-score'),
         menuRelicCount: id('menu-relic-count'),
         menuProgress: id('menu-progress'),
+        menuRelicBar: id('menu-relic-bar'),
+        menuProgressBar: id('menu-progress-bar'),
 
         modalLevels: id('modal-levels'),
         levelGrid: id('level-grid'),
@@ -1621,20 +1623,28 @@
     }
 
     showServerAnnouncement(ann, opts) {
-      if (!this.els.menuAnnouncement || !ann) return;
+      if (!ann) return;
       const options = opts || {};
       const sig = options.sig || `${ann.id || ''}|${ann.title}|${ann.body || ''}`;
       this._activeAnnSig = sig;
-      // Respect user dismissal only for the exact same announcement; new pushes always appear!
       if (!options.isLivePush && this._dismissedAnnSig === sig) return;
       if (options.isLivePush) this._dismissedAnnSig = null;
 
-      if (this.els.menuAnnTitle) this.els.menuAnnTitle.textContent = '📢 ' + ann.title;
-      if (this.els.menuAnnBody) this.els.menuAnnBody.textContent = ann.body || '';
-      if (this.els.menuAnnTime) this.els.menuAnnTime.textContent = this._formatPushTime(ann.created_at);
-      this.els.menuAnnouncement.className =
-        'menu-announcement tone-' + (ann.tone || 'info') + (options.isLivePush ? ' is-fresh-push' : '');
-      this.els.menuAnnouncement.style.display = 'block';
+      // Feed announcements directly into the compact capsule push strip under the title
+      if (this.els.menuLiveTag && this.els.menuLiveText) {
+        this.els.menuLiveTag.textContent = options.isLivePush ? 'LIVE 推送' : '实时推送';
+        this.els.menuLiveTag.className = 'live-strip-tag' + (ann.tone === 'gold' || options.isLivePush ? ' is-hot' : '');
+        const summary = `${ann.title}${ann.body ? ' · ' + ann.body : ''}`;
+        this.els.menuLiveText.textContent = summary.slice(0, 64);
+      }
+      if (this.els.menuAnnouncement) {
+        if (this.els.menuAnnTitle) this.els.menuAnnTitle.textContent = '📢 ' + ann.title;
+        if (this.els.menuAnnBody) this.els.menuAnnBody.textContent = ann.body || '';
+        if (this.els.menuAnnTime) this.els.menuAnnTime.textContent = this._formatPushTime(ann.created_at);
+        this.els.menuAnnouncement.className =
+          'menu-announcement tone-' + (ann.tone || 'info') + (options.isLivePush ? ' is-fresh-push' : '');
+        this.els.menuAnnouncement.style.display = 'block';
+      }
     }
 
     hideServerAnnouncement() {
@@ -1871,6 +1881,14 @@
       if (this.els.menuBestScore) this.els.menuBestScore.textContent = String(best);
       if (this.els.menuRelicCount) this.els.menuRelicCount.textContent = `${relics} / ${GS.LEVELS.length}`;
       if (this.els.menuProgress) this.els.menuProgress.textContent = `${unlocked} / ${GS.LEVELS.length}`;
+      if (this.els.menuRelicBar) {
+        const rPct = Math.max(0, Math.min(100, Math.round((relics / Math.max(1, GS.LEVELS.length)) * 100)));
+        this.els.menuRelicBar.style.width = `${rPct}%`;
+      }
+      if (this.els.menuProgressBar) {
+        const pPct = Math.max(4, Math.min(100, Math.round((unlocked / Math.max(1, GS.LEVELS.length)) * 100)));
+        this.els.menuProgressBar.style.width = `${pPct}%`;
+      }
 
       const user = this.game.account ? this.game.account.getCurrentUser() : null;
       const avs = GS.AccountCodec ? GS.AccountCodec.AVATARS : [];

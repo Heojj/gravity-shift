@@ -192,46 +192,145 @@
         ctx.fillStyle = 'rgba(10, 22, 44, 0.55)';
       }
 
-      // Central anti-gravity singularity rings (right side visual centerpiece)
+      // Central anti-gravity singularity Hero centerpiece (right side visual anchor)
       const cx = w * 0.72;
-      const cy = h * 0.5;
-      const baseR = Math.min(w, h) * 0.22;
+      const cy = h * 0.46;
+      const baseR = Math.min(w, h) * 0.25;
+      const breathe = 0.5 + 0.5 * Math.sin(time * 1.4);
 
       ctx.save();
       ctx.translate(cx, cy);
-      for (let i = 0; i < 3; i++) {
-        ctx.save();
-        ctx.rotate(time * (0.35 + i * 0.18) * (i % 2 === 0 ? 1 : -1));
-        ctx.strokeStyle = i === 1 ? 'rgba(168, 85, 247, 0.45)' : 'rgba(0, 229, 255, 0.35)';
-        ctx.lineWidth = 2;
-        ctx.setLineDash(i === 0 ? [36, 18] : [20, 14]);
+
+      // Large, soft cyan-purple radial aura behind orbit rings & explorer
+      if (!this.isMobile) {
+        const heroOuter = ctx.createRadialGradient(0, 0, baseR * 0.12, 0, 0, baseR * 2.15);
+        heroOuter.addColorStop(0, `rgba(0, 229, 255, ${(0.22 + breathe * 0.06).toFixed(3)})`);
+        heroOuter.addColorStop(0.38, `rgba(129, 140, 248, ${(0.14 + breathe * 0.04).toFixed(3)})`);
+        heroOuter.addColorStop(0.68, 'rgba(168, 85, 247, 0.08)');
+        heroOuter.addColorStop(1, 'rgba(4, 8, 20, 0)');
+        ctx.fillStyle = heroOuter;
         ctx.beginPath();
-        ctx.arc(0, 0, baseR * (0.65 + i * 0.24), 0, Math.PI * 2);
+        ctx.arc(0, 0, baseR * 2.15, 0, Math.PI * 2);
+        ctx.fill();
+
+        const heroCore = ctx.createRadialGradient(0, 0, 4, 0, 0, baseR * 0.72);
+        heroCore.addColorStop(0, 'rgba(56, 189, 248, 0.22)');
+        heroCore.addColorStop(0.6, 'rgba(168, 85, 247, 0.09)');
+        heroCore.addColorStop(1, 'rgba(0, 0, 0, 0)');
+        ctx.fillStyle = heroCore;
+        ctx.beginPath();
+        ctx.arc(0, 0, baseR * 0.72, 0, Math.PI * 2);
+        ctx.fill();
+      } else {
+        // Lightweight single-pass halo on mobile
+        const mobileGlow = ctx.createRadialGradient(0, 0, 8, 0, 0, baseR * 1.35);
+        mobileGlow.addColorStop(0, 'rgba(0, 229, 255, 0.18)');
+        mobileGlow.addColorStop(0.55, 'rgba(168, 85, 247, 0.09)');
+        mobileGlow.addColorStop(1, 'rgba(0, 0, 0, 0)');
+        ctx.fillStyle = mobileGlow;
+        ctx.beginPath();
+        ctx.arc(0, 0, baseR * 1.35, 0, Math.PI * 2);
+        ctx.fill();
+      }
+
+      // 4 concentric dashed orbits rotating at distinct speeds & opposite directions
+      const orbitDefs = [
+        { mult: 0.56, speed: 0.42, dir: 1, dash: [14, 10], width: 1.5, color: 'rgba(0, 229, 255, 0.42)', dot: '#22d3ee' },
+        { mult: 0.82, speed: 0.26, dir: -1, dash: [32, 16], width: 2.0, color: 'rgba(168, 85, 247, 0.46)', dot: '#c084fc' },
+        { mult: 1.08, speed: 0.16, dir: 1, dash: [22, 18, 6, 18], width: 1.6, color: 'rgba(56, 189, 248, 0.30)', dot: '#38bdf8' },
+        { mult: 1.34, speed: 0.09, dir: -1, dash: [8, 22], width: 1.2, color: 'rgba(192, 132, 252, 0.22)', dot: null },
+      ];
+      for (let i = 0; i < orbitDefs.length; i++) {
+        const od = orbitDefs[i];
+        const r = baseR * od.mult;
+        const ang = time * od.speed * od.dir + i * 0.9;
+        ctx.save();
+        ctx.rotate(ang);
+        ctx.strokeStyle = od.color;
+        ctx.lineWidth = od.width;
+        ctx.setLineDash(od.dash);
+        ctx.beginPath();
+        ctx.arc(0, 0, r, 0, Math.PI * 2);
         ctx.stroke();
+        ctx.setLineDash([]);
+        if (od.dot) {
+          ctx.fillStyle = od.dot;
+          ctx.beginPath();
+          ctx.arc(r, 0, 2.8, 0, Math.PI * 2);
+          ctx.fill();
+        }
         ctx.restore();
       }
 
-      // Floating holographic explorer silhouette inside the gravity field
-      const hoverY = Math.sin(time * 2.1) * 14;
-      const flipPhase = Math.sin(time * 0.7);
+      // Floating geometric & data fragment particles drifting softly around the orbits
+      const fragCount = this.isMobile ? 6 : 14;
+      for (let i = 0; i < fragCount; i++) {
+        const seed = i * 2.39996;
+        const orbitR = baseR * (0.68 + ((i * 37) % 100) / 115);
+        const theta = seed + time * (0.08 + (i % 3) * 0.035) * (i % 2 === 0 ? 1 : -1);
+        const fx = Math.cos(theta) * orbitR;
+        const fy = Math.sin(theta) * orbitR * 0.88 + Math.sin(time * 1.4 + i) * 7;
+        const alpha = 0.22 + 0.26 * (0.5 + 0.5 * Math.sin(time * 2.1 + i * 1.7));
+        ctx.save();
+        ctx.translate(fx, fy);
+        ctx.rotate(time * 0.6 * (i % 2 === 0 ? 1 : -1) + i);
+        ctx.globalAlpha = alpha;
+        if (i % 3 === 0) {
+          // Translucent diamond shard
+          ctx.fillStyle = '#38bdf8';
+          ctx.beginPath();
+          ctx.moveTo(0, -5);
+          ctx.lineTo(3.5, 0);
+          ctx.lineTo(0, 5);
+          ctx.lineTo(-3.5, 0);
+          ctx.closePath();
+          ctx.fill();
+        } else if (i % 3 === 1) {
+          // Hollow cyber data square
+          ctx.strokeStyle = '#c084fc';
+          ctx.lineWidth = 1.2;
+          ctx.strokeRect(-3.5, -3.5, 7, 7);
+        } else {
+          // Thin data telemetry tick bar
+          ctx.fillStyle = '#67e8f9';
+          ctx.fillRect(-6, -1.2, 12, 2.4);
+        }
+        ctx.restore();
+      }
+
+      // Enlarged central explorer with smooth breathing float animation
+      const hoverY = Math.sin(time * 1.85) * 12;
+      const hoverScale = 1.92 + Math.sin(time * 1.85) * 0.04;
+      const flipPhase = Math.sin(time * 0.55);
       const fakePlayer = {
         x: -13,
-        y: -19 + hoverY,
+        y: -19 + hoverY * 0.55,
         w: 26,
         h: 38,
         facing: 1,
-        gravityDir: flipPhase >= 0 ? 1 : -1,
-        flipVisual: flipPhase >= 0 ? 1 : -1,
+        gravityDir: flipPhase >= -0.35 ? 1 : -1,
+        flipVisual: flipPhase >= -0.35 ? 1 : -1,
         flipFlash: 0,
         airFlipsLeft: 1,
         grounded: false,
-        runCycle: time * 3,
+        runCycle: time * 2.6,
         vx: 0,
         vy: 0,
         trail: [],
       };
+      // Subtle floating gravity projection ring beneath robot
       ctx.save();
-      ctx.scale(1.45, 1.45);
+      ctx.translate(0, 54);
+      ctx.scale(1, 0.28);
+      ctx.strokeStyle = `rgba(0, 229, 255, ${(0.28 - (hoverY / 12) * 0.08).toFixed(3)})`;
+      ctx.lineWidth = 2;
+      ctx.beginPath();
+      ctx.arc(0, 0, 32 - hoverY * 0.35, 0, Math.PI * 2);
+      ctx.stroke();
+      ctx.restore();
+
+      ctx.save();
+      ctx.scale(hoverScale, hoverScale);
       this._drawRobot(ctx, fakePlayer, time, theme, characterId, paintId);
       ctx.restore();
       ctx.restore();
@@ -297,16 +396,18 @@
       // Checkpoints
       this._drawCheckpoints(ctx, world, time);
 
-      // Special Energy Devices (Boost Pads, Flux Rings, Paired Wormholes, Security Switches)
+      // Special Energy Devices (Boost Pads, Flux Rings, Quantum Bumpers, Paired Wormholes, Security Switches)
       this._drawBoostPads(ctx, world, time);
       this._drawFluxRings(ctx, world, time);
+      this._drawBumpers(ctx, world, time);
       this._drawWormholes(ctx, world, time);
       this._drawSwitches(ctx, world, time);
 
-      // Gates & Lasers & Drones
+      // Gates & Lasers & Drones & Plasma Saws
       this._drawGates(ctx, world, time);
       this._drawLasers(ctx, world, time);
       this._drawDrones(ctx, world, time);
+      this._drawSaws(ctx, world, time);
 
       // Collectibles (Crystals & Hidden Data Cores)
       this._drawCrystals(ctx, world, time);
@@ -1303,6 +1404,153 @@
         ctx.fillStyle = `rgba(255, 90, 130, ${eyeGlow.toFixed(2)})`;
         ctx.beginPath();
         ctx.arc(0, 0, r * 0.34, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.restore();
+      }
+    }
+
+    _drawBumpers(ctx, world, time) {
+      const list = world.bumpers;
+      if (!list || !list.length) return;
+      for (const bm of list) {
+        const pulse = 1 + 0.06 * Math.sin(time * 5.2) + (bm.hitAnim || 0) * 0.32;
+        const r = bm.r * pulse;
+        ctx.save();
+        ctx.translate(bm.x, bm.y);
+
+        // Outer rebound ripple on hit
+        if (bm.hitAnim > 0.02) {
+          ctx.strokeStyle = `rgba(52, 211, 153, ${(bm.hitAnim * 0.75).toFixed(2)})`;
+          ctx.lineWidth = 2.5;
+          ctx.beginPath();
+          ctx.arc(0, 0, bm.r + (1 - bm.hitAnim) * 28, 0, Math.PI * 2);
+          ctx.stroke();
+        }
+
+        // Soft emerald aura
+        ctx.fillStyle = 'rgba(16, 185, 129, 0.22)';
+        ctx.beginPath();
+        ctx.arc(0, 0, r + 6, 0, Math.PI * 2);
+        ctx.fill();
+
+        // Hexagonal bumper shell
+        ctx.fillStyle = '#092425';
+        ctx.strokeStyle = bm.hitAnim > 0.1 ? '#a7f3d0' : '#34d399';
+        ctx.lineWidth = 2.4;
+        ctx.beginPath();
+        for (let i = 0; i < 6; i++) {
+          const a = (Math.PI / 3) * i + time * 0.9;
+          const px = Math.cos(a) * r;
+          const py = Math.sin(a) * r;
+          if (i === 0) ctx.moveTo(px, py);
+          else ctx.lineTo(px, py);
+        }
+        ctx.closePath();
+        ctx.fill();
+        ctx.stroke();
+
+        // Inner kinetic core ring
+        ctx.strokeStyle = '#6ee7b7';
+        ctx.lineWidth = 1.6;
+        ctx.beginPath();
+        ctx.arc(0, 0, r * 0.56, 0, Math.PI * 2);
+        ctx.stroke();
+
+        // Directional chevron if configured, else bright star center
+        if (bm.vx !== 0 || bm.vy !== 0) {
+          const ang = Math.atan2(bm.vy, bm.vx);
+          ctx.rotate(ang);
+          ctx.strokeStyle = '#ecfdf5';
+          ctx.lineWidth = 2.2;
+          ctx.beginPath();
+          ctx.moveTo(-4, -5);
+          ctx.lineTo(4, 0);
+          ctx.lineTo(-4, 5);
+          ctx.stroke();
+        } else {
+          ctx.fillStyle = '#a7f3d0';
+          ctx.beginPath();
+          ctx.arc(0, 0, 4.2, 0, Math.PI * 2);
+          ctx.fill();
+        }
+        ctx.restore();
+      }
+    }
+
+    _drawSaws(ctx, world, time) {
+      const list = world.saws;
+      if (!list || !list.length) return;
+      for (const saw of list) {
+        ctx.save();
+        // Orbit path & hub pivot if orbiting
+        if (saw.orbitRadius > 0) {
+          ctx.strokeStyle = 'rgba(251, 113, 133, 0.22)';
+          ctx.lineWidth = 1.5;
+          ctx.setLineDash([4, 6]);
+          ctx.beginPath();
+          ctx.arc(saw.anchorX, saw.anchorY, saw.orbitRadius, 0, Math.PI * 2);
+          ctx.stroke();
+          ctx.setLineDash([]);
+
+          // Tether arm + center pivot
+          ctx.strokeStyle = 'rgba(251, 113, 133, 0.35)';
+          ctx.lineWidth = 2;
+          ctx.beginPath();
+          ctx.moveTo(saw.anchorX, saw.anchorY);
+          ctx.lineTo(saw.x, saw.y);
+          ctx.stroke();
+
+          ctx.fillStyle = '#1f1229';
+          ctx.strokeStyle = '#fb7185';
+          ctx.lineWidth = 1.5;
+          ctx.beginPath();
+          ctx.arc(saw.anchorX, saw.anchorY, 5, 0, Math.PI * 2);
+          ctx.fill();
+          ctx.stroke();
+        }
+
+        // Spinning 8-tooth plasma sawblade
+        ctx.translate(saw.x, saw.y);
+        ctx.rotate(saw.angle);
+        const r = saw.r;
+
+        // Hazard heat aura
+        ctx.fillStyle = 'rgba(244, 63, 94, 0.2)';
+        ctx.beginPath();
+        ctx.arc(0, 0, r + 4, 0, Math.PI * 2);
+        ctx.fill();
+
+        const teeth = 8;
+        ctx.fillStyle = '#241026';
+        ctx.strokeStyle = '#fb7185';
+        ctx.lineWidth = 2;
+        ctx.beginPath();
+        for (let i = 0; i < teeth; i++) {
+          const a0 = (Math.PI * 2 * i) / teeth;
+          const a1 = a0 + Math.PI / teeth;
+          const ox = Math.cos(a0) * r;
+          const oy = Math.sin(a0) * r;
+          const ix = Math.cos(a1) * (r * 0.64);
+          const iy = Math.sin(a1) * (r * 0.64);
+          if (i === 0) ctx.moveTo(ox, oy);
+          else ctx.lineTo(ox, oy);
+          ctx.lineTo(ix, iy);
+        }
+        ctx.closePath();
+        ctx.fill();
+        ctx.stroke();
+
+        // Inner energy ring & glowing core
+        ctx.strokeStyle = '#fda4af';
+        ctx.lineWidth = 1.4;
+        ctx.beginPath();
+        ctx.arc(0, 0, r * 0.42, 0, Math.PI * 2);
+        ctx.stroke();
+
+        const coreGlow = 0.72 + 0.28 * Math.sin(time * 10);
+        ctx.fillStyle = `rgba(255, 120, 90, ${coreGlow.toFixed(2)})`;
+        ctx.beginPath();
+        ctx.arc(0, 0, r * 0.2, 0, Math.PI * 2);
         ctx.fill();
         ctx.restore();
       }

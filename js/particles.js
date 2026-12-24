@@ -496,6 +496,36 @@
       }
     }
 
+    spawnBumper(x, y) {
+      this.rings.push({
+        x,
+        y,
+        r: 12,
+        maxR: 58,
+        color: '#34d399',
+        life: 0.3,
+        maxLife: 0.3,
+        lineWidth: 2.8,
+      });
+      for (let i = 0; i < 14; i++) {
+        const a = (Math.PI * 2 * i) / 14;
+        const spd = 110 + Math.random() * 130;
+        this._pushParticle({
+          x,
+          y,
+          vx: Math.cos(a) * spd,
+          vy: Math.sin(a) * spd,
+          size: 2.2 + Math.random() * 2.0,
+          color: i % 2 === 0 ? '#a7f3d0' : '#34d399',
+          life: 0.24 + Math.random() * 0.16,
+          maxLife: 0.4,
+          drag: 2.8,
+          gravity: 0,
+          shape: 'diamond',
+        });
+      }
+    }
+
     spawnWarp(x, y, color) {
       const col = color || '#38bdf8';
       this.rings.push({

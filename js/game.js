@@ -1155,6 +1155,12 @@
             this.audio.playBoost();
             this._triggerShake(3.5, 0.12);
             break;
+          case 'bumper':
+            this.particles.spawnBumper(ev.x, ev.y);
+            this.audio.playBumper();
+            this.hitStopTimer = Math.max(this.hitStopTimer, 0.022);
+            this._triggerShake(2.8, 0.1);
+            break;
           case 'warp':
             this.particles.spawnWarp(ev.fromX, ev.fromY, ev.fromSlot === 'B' ? '#fb923c' : '#38bdf8');
             this.particles.spawnWarp(ev.toX, ev.toY, ev.toSlot === 'B' ? '#fb923c' : '#38bdf8');

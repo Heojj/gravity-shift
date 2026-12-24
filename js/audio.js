@@ -300,6 +300,11 @@
       this._playTone({ type: 'sine', freqStart: 360, freqEnd: 880, duration: 0.18, volume: 0.2 });
     }
 
+    playBumper() {
+      this._playTone({ type: 'sine', freqStart: 320, freqEnd: 780, duration: 0.15, volume: 0.24 });
+      this._playTone({ type: 'triangle', freqStart: 640, freqEnd: 1120, duration: 0.14, volume: 0.16, delay: 0.025 });
+    }
+
     playWarp() {
       this._playTone({ type: 'sine', freqStart: 320, freqEnd: 1180, duration: 0.18, volume: 0.25 });
       this._playTone({ type: 'triangle', freqStart: 920, freqEnd: 380, duration: 0.2, volume: 0.16, delay: 0.03 });

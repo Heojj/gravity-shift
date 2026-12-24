@@ -215,10 +215,10 @@
     ],
   };
 
-  GS.APP_VERSION = '2.7.2';
+  GS.APP_VERSION = '2.7.3';
   GS.APP_VERSIONS = {
-    desktop: '2.7.2',
-    mobile: '2.7.2',
+    desktop: '2.7.3',
+    mobile: '2.7.3',
   };
 
   GS.getClientPlatform = function (env) {
@@ -272,6 +272,15 @@
   };
 
   GS.RELEASE_NOTES = [
+    {
+      version: '2.7.3',
+      tag: 'MINIMAL CYBER MAIN MENU REDESIGN',
+      highlights: [
+        '主菜单极简科幻 UI/UX 全面重构：移除顶部冗余公告弹窗、精简左侧为「开始探索」主按钮 + 2×2 半透明毛玻璃模式网格',
+        '次要系统（机库/任务通行证/创意工坊/好友PK/排行榜/荣誉勋章）优雅迁移至底部居中悬浮毛玻璃 Dock 导航栏，设置与说明改为右上角圆形纯图标',
+        '右下角战绩概览新增青紫微光进度条，右侧主视觉新增柔和青紫径向光晕、放大呼吸悬浮机器人、4 层异速反旋虚线轨道与漂浮几何数据微粒',
+      ],
+    },
     {
       version: '2.7.2',
       tag: 'AUTO-UNLOCK NEXT LEVEL FIX',

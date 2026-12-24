@@ -169,6 +169,39 @@
         cooldown: 0,
       }));
 
+      // v2.8 Interactive Props: Quantum Kinetic Bumpers & Orbital Plasma Saws
+      const bumpers = (levelDef.bumpers || []).map((bm, idx) => ({
+        id: 'bumper_' + idx,
+        x: bm.x * T + T * 0.5,
+        y: bm.y * T + T * 0.5,
+        r: bm.r || 18,
+        power: bm.power || 560,
+        vx: bm.vx || 0,
+        vy: bm.vy || 0,
+        cooldown: 0,
+        hitAnim: 0,
+      }));
+
+      const saws = (levelDef.saws || []).map((sw, idx) => {
+        const ax = sw.x * T + T * 0.5;
+        const ay = sw.y * T + T * 0.5;
+        const orbR = (sw.orbitRadius || 0) * T;
+        const ph = sw.phase || 0;
+        return {
+          id: 'saw_' + idx,
+          anchorX: ax,
+          anchorY: ay,
+          x: orbR > 0 ? ax + Math.cos(ph) * orbR : ax,
+          y: orbR > 0 ? ay + Math.sin(ph) * orbR : ay,
+          r: (sw.r || 0.58) * T,
+          orbitRadius: orbR,
+          orbitSpeed: sw.orbitSpeed || 1.55,
+          phase: ph,
+          spinSpeed: sw.spinSpeed || 5.4,
+          angle: 0,
+        };
+      });
+
       // v1.2 Spatial Mechanics: Paired Wormholes, Crumble Platforms & Gravity Fields
       const wormholes = (levelDef.wormholes || []).map((wh, idx) => ({
         id: wh.id || 'wh_' + idx,
@@ -304,6 +337,8 @@
         checkpoints,
         fluxRings,
         boostPads,
+        bumpers,
+        saws,
         wormholes,
         crumblePlatforms,
         gravityZones,
@@ -364,6 +399,10 @@
       // Reset transient device cooldowns & crumble platforms so respawn is always fair
       for (const f of world.fluxRings) f.cooldown = 0;
       for (const b of world.boostPads) b.cooldown = 0;
+      for (const bm of world.bumpers || []) {
+        bm.cooldown = 0;
+        bm.hitAnim = 0;
+      }
       for (const wh of world.wormholes) wh.cooldown = 0;
       for (const cp of world.crumblePlatforms) {
         cp.state = 'intact';
@@ -442,6 +481,15 @@
         d.angle += dt * 3.2;
       }
 
+      for (const saw of world.saws || []) {
+        saw.angle += dt * saw.spinSpeed;
+        if (saw.orbitRadius > 0) {
+          const a = world.time * saw.orbitSpeed + saw.phase;
+          saw.x = saw.anchorX + Math.cos(a) * saw.orbitRadius;
+          saw.y = saw.anchorY + Math.sin(a) * saw.orbitRadius;
+        }
+      }
+
       // 2. Update timed lasers & gate animations
       for (const l of world.lasers) {
         if (l.disabled) {
@@ -479,6 +527,10 @@
       }
       for (const b of world.boostPads) {
         if (b.cooldown > 0) b.cooldown = Math.max(0, b.cooldown - dt);
+      }
+      for (const bm of world.bumpers || []) {
+        if (bm.cooldown > 0) bm.cooldown = Math.max(0, bm.cooldown - dt);
+        if (bm.hitAnim > 0) bm.hitAnim = Math.max(0, bm.hitAnim - dt * 4.0);
       }
       for (const wh of world.wormholes) {
         if (wh.cooldown > 0) wh.cooldown = Math.max(0, wh.cooldown - dt);
@@ -1031,6 +1083,38 @@
         }
       }
 
+      // v2.8 Quantum Kinetic Bumpers (elastic bounce + air-flip recharge)
+      for (const bm of world.bumpers || []) {
+        if (bm.cooldown > 0) continue;
+        const dx = pxCenter - bm.x;
+        const dy = pyCenter - bm.y;
+        const hitR = bm.r + 16;
+        if (dx * dx + dy * dy <= hitR * hitR) {
+          bm.cooldown = 0.24;
+          bm.hitAnim = 1.0;
+          if (bm.vx !== 0 || bm.vy !== 0) {
+            if (bm.vx !== 0) p.vx = bm.vx;
+            if (bm.vy !== 0) p.vy = bm.vy;
+          } else {
+            const dist = Math.hypot(dx, dy) || 1;
+            const nx = dx / dist;
+            const ny = dy / dist;
+            p.vx = nx * bm.power;
+            p.vy = ny * bm.power;
+            if (Math.abs(p.vy) < 220) {
+              p.vy = (ny === 0 ? -p.gravityDir : Math.sign(ny)) * 260;
+            }
+          }
+          p.grounded = false;
+          p.ridingPlatform = null;
+          p.airFlipsLeft = p.maxAirFlips || 1;
+          p.doubleJumpLeft = p.perkId === 'double_jump' ? 1 : 0;
+          p.flipCooldown = 0;
+          p.boostTimer = 0.45;
+          events.push({ type: 'bumper', x: bm.x, y: bm.y });
+        }
+      }
+
       // Paired Spatial Wormholes (preserve/redirect momentum cleanly without clipping)
       for (const wh of world.wormholes) {
         if (wh.cooldown > 0) continue;
@@ -1189,6 +1273,17 @@
             const dBox = { x: d.x + 4, y: d.y + 4, w: d.w - 8, h: d.h - 8 };
             if (aabbOverlap(hurtbox, dBox)) {
               hitReason = 'drone';
+              break;
+            }
+          }
+        }
+        if (!hitReason) {
+          for (const saw of world.saws || []) {
+            const dx = pxCenter - saw.x;
+            const dy = pyCenter - saw.y;
+            const lethalR = saw.r * 0.76 + 10;
+            if (dx * dx + dy * dy <= lethalR * lethalR) {
+              hitReason = 'saw';
               break;
             }
           }
