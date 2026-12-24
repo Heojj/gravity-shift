@@ -9,6 +9,19 @@
       this.viewW = GS.CONFIG.VIEW_WIDTH;
       this.viewH = GS.CONFIG.VIEW_HEIGHT;
       this.dpr = 1;
+      this.qualityMode = 'high'; // 'high' | 'standard'
+
+      // Deterministic distant cyberpunk facility skyline spires (parallax 0.11)
+      this.spires = [];
+      for (let i = 0; i < 18; i++) {
+        this.spires.push({
+          x: i * 118,
+          w: 34 + ((i * 23) % 44),
+          h: 110 + ((i * 53) % 190),
+          topSpire: i % 3 === 0,
+          beaconPhase: i * 1.15,
+        });
+      }
 
       // Pre-generate deterministic starfield & architectural background pillars
       this.stars = [];
@@ -34,6 +47,10 @@
       }
 
       this.resize();
+    }
+
+    setQuality(mode) {
+      this.qualityMode = mode === 'standard' ? 'standard' : 'high';
     }
 
     resize() {
@@ -274,8 +291,10 @@
         this._drawRobot(ctx, world.player, time, theme, characterId, paintId);
       }
 
-      // Additive volumetric neon bloom pass (lasers, crystals, relics, portal, player core)
-      this._drawAdditiveGlows(ctx, world, time, visLeft, visRight);
+      // Additive volumetric neon bloom pass (high quality mode)
+      if (this.qualityMode !== 'standard') {
+        this._drawAdditiveGlows(ctx, world, time, visLeft, visRight);
+      }
 
       // Particles, shockwaves & score popups
       particles.render(ctx);
@@ -343,6 +362,52 @@
         ctx.beginPath();
         ctx.arc(sx, sy, s.r, 0, Math.PI * 2);
         ctx.fill();
+      }
+
+      // Far sci-fi skyline towers & pulsing beacons (high quality parallax layer 0.11)
+      if (this.qualityMode !== 'standard' && this.spires && this.spires.length) {
+        const span = 18 * 118;
+        const sOff = (((camera.x * 0.11) % span) + span) % span;
+        ctx.save();
+        for (let rep = -1; rep <= 1; rep++) {
+          for (const sp of this.spires) {
+            const sx = sp.x - sOff + rep * span;
+            if (sx + sp.w < -20 || sx > w + 20) continue;
+            const sy = h - sp.h;
+            ctx.fillStyle = 'rgba(6, 14, 30, 0.52)';
+            ctx.fillRect(sx, sy, sp.w, sp.h);
+            ctx.fillStyle = theme.grid;
+            ctx.fillRect(sx + 2, sy, 2, sp.h);
+            // Subtle lit facility window slits
+            ctx.fillStyle = 'rgba(148, 225, 255, 0.12)';
+            for (let wy = sy + 16; wy < h - 24; wy += 18) {
+              ctx.fillRect(sx + 8, wy, sp.w - 16, 2);
+            }
+            if (sp.topSpire) {
+              const bx = sx + sp.w * 0.5;
+              ctx.strokeStyle = 'rgba(148, 163, 184, 0.22)';
+              ctx.lineWidth = 1.5;
+              ctx.beginPath();
+              ctx.moveTo(bx, sy);
+              ctx.lineTo(bx, sy - 22);
+              ctx.stroke();
+              const pulse = 0.25 + 0.65 * Math.abs(Math.sin(time * 2.1 + sp.beaconPhase));
+              ctx.fillStyle = `rgba(0, 229, 255, ${pulse.toFixed(2)})`;
+              ctx.beginPath();
+              ctx.arc(bx, sy - 23, 2.3, 0, Math.PI * 2);
+              ctx.fill();
+            }
+          }
+        }
+        // Subtle vertical holographic telemetry scan beam
+        const scanX = ((time * 48 - camera.x * 0.18) % (w + 260) + (w + 260)) % (w + 260) - 130;
+        const scanGrad = ctx.createLinearGradient(scanX - 55, 0, scanX + 55, 0);
+        scanGrad.addColorStop(0, 'rgba(0, 229, 255, 0)');
+        scanGrad.addColorStop(0.5, 'rgba(0, 229, 255, 0.055)');
+        scanGrad.addColorStop(1, 'rgba(0, 229, 255, 0)');
+        ctx.fillStyle = scanGrad;
+        ctx.fillRect(scanX - 55, 0, 110, h);
+        ctx.restore();
       }
 
       // Mid-ground architectural facility struts (parallax 0.25)
@@ -1397,6 +1462,16 @@
       for (const wh of world.wormholes) {
         const col = wh.slot === 'B' ? 'rgba(251, 146, 60, 0.34)' : 'rgba(56, 189, 248, 0.34)';
         radialGlow(wh.x, wh.y, 44, col);
+      }
+
+      // Boost pads bloom
+      for (const b of world.boostPads || []) {
+        radialGlow(b.x + b.w * 0.5, b.y + b.h * 0.5, 34, 'rgba(45, 212, 191, 0.28)');
+      }
+
+      // Patrol drones scanner glow
+      for (const d of world.drones || []) {
+        radialGlow(d.x + d.w * 0.5, d.y + d.h * 0.5, 32, 'rgba(244, 63, 94, 0.24)');
       }
 
       // Portal bloom

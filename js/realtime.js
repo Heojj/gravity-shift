@@ -867,6 +867,7 @@
 
     _startHeartbeat() {
       this._stopHeartbeat();
+      if (typeof setInterval !== 'function') return;
       this.heartbeatTimer = setInterval(() => {
         this._sendRaw({ topic: 'phoenix', event: 'heartbeat', payload: {}, ref: this._nextRef() });
       }, 22000);
@@ -874,13 +875,13 @@
 
     _stopHeartbeat() {
       if (this.heartbeatTimer) {
-        clearInterval(this.heartbeatTimer);
+        if (typeof clearInterval === 'function') clearInterval(this.heartbeatTimer);
         this.heartbeatTimer = null;
       }
     }
 
     _scheduleReconnect() {
-      if (this.reconnectTimer || this.stopped) return;
+      if (this.reconnectTimer || this.stopped || typeof setTimeout !== 'function') return;
       this.reconnectTimer = setTimeout(() => {
         this.reconnectTimer = null;
         if (!this.stopped) this.start();

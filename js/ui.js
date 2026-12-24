@@ -45,9 +45,26 @@
         achBannerDesc: id('ach-banner-desc'),
 
         screenMenu: id('screen-menu'),
+        menuUpdateBanner: id('menu-update-banner'),
+        menuUpdateTitle: id('menu-update-title'),
+        menuUpdateSummary: id('menu-update-summary'),
         menuAnnouncement: id('menu-announcement'),
         menuAnnTitle: id('menu-ann-title'),
         menuAnnBody: id('menu-ann-body'),
+        menuAnnTime: id('menu-ann-time'),
+        menuBrandBadge: id('menu-brand-badge'),
+        menuLiveStrip: id('menu-live-strip'),
+        menuLiveTag: id('menu-live-tag'),
+        menuLiveText: id('menu-live-text'),
+        menuWorkshopBadge: id('menu-workshop-badge'),
+        modalUpdates: id('modal-updates'),
+        updatesVerStatus: id('updates-ver-status'),
+        updatesCheckTime: id('updates-check-time'),
+        btnUpdatesApply: id('btn-updates-apply'),
+        updatesAnnBox: id('updates-ann-box'),
+        updatesAnnContent: id('updates-ann-content'),
+        updatesWorkshopList: id('updates-workshop-list'),
+        updatesChangelog: id('updates-changelog'),
         menuAccountPill: id('menu-account-pill'),
         menuAccountAvatar: id('menu-account-avatar'),
         menuAccountName: id('menu-account-name'),
@@ -222,7 +239,20 @@
       click('menu-account-pill', () => this.openSocialHub('account'));
       click('btn-editor', () => this.openEditor('plaza'));
       click('btn-ann-close', () => {
+        if (this._activeAnnSig) this._dismissedAnnSig = this._activeAnnSig;
         if (this.els.menuAnnouncement) this.els.menuAnnouncement.style.display = 'none';
+      });
+      click('btn-apply-update', () => this.game.applyHotUpdate());
+      click('btn-updates-apply', () => this.game.applyHotUpdate());
+      click('menu-live-strip', () => this.openUpdatesModal());
+      click('btn-updates-check', async () => {
+        this.showToast('正在向云端实时拉取最新更新与推送…');
+        const feed = await this.game.pollLiveUpdatesAsync(false);
+        if (feed && feed.hasUpdate) {
+          this.showToast(`🚀 检测到新版本 v${feed.remoteVersion}，可立即热更新！`);
+        } else {
+          this.showToast(`当前已是最新版本 v${(feed && feed.localVersion) || GS.APP_VERSION || '2.1.1'}`);
+        }
       });
       click('tab-workshop-plaza', () => this._switchWorkshopTab('plaza'));
       click('tab-workshop-editor', () => this._switchWorkshopTab('editor'));
@@ -1088,6 +1118,7 @@
       try {
         const levels = await this.game.account.fetchWorkshopLevelsAsync(sort);
         this.workshopLevelsCache = levels.slice();
+        this._markWorkshopSeen(levels);
         this._populateLiveWorkshopOptions();
         if (!levels.length) {
           this.els.workshopList.innerHTML =
@@ -1190,12 +1221,237 @@
       }
     }
 
-    showServerAnnouncement(ann) {
+    _formatPushTime(iso) {
+      if (!iso) return '实时';
+      const ts = new Date(iso).getTime();
+      if (!ts) return '实时';
+      const diffSec = Math.max(0, Math.floor((Date.now() - ts) / 1000));
+      if (diffSec < 60) return '刚刚推送';
+      if (diffSec < 3600) return `${Math.floor(diffSec / 60)} 分钟前`;
+      const d = new Date(ts);
+      return `${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}`;
+    }
+
+    _markWorkshopSeen(levels) {
+      if (!Array.isArray(levels) || !levels.length) return;
+      const maxId = levels.reduce((acc, lv) => Math.max(acc, Number(lv.id) || 0), 0);
+      if (maxId > 0) {
+        try {
+          localStorage.setItem('gs_last_seen_ws_id', String(maxId));
+        } catch (_e) {
+          // ignore
+        }
+        if (this.els.menuWorkshopBadge) this.els.menuWorkshopBadge.style.display = 'none';
+      }
+    }
+
+    showServerAnnouncement(ann, opts) {
       if (!this.els.menuAnnouncement || !ann) return;
+      const options = opts || {};
+      const sig = options.sig || `${ann.id || ''}|${ann.title}|${ann.body || ''}`;
+      this._activeAnnSig = sig;
+      // Respect user dismissal only for the exact same announcement; new pushes always appear!
+      if (!options.isLivePush && this._dismissedAnnSig === sig) return;
+      if (options.isLivePush) this._dismissedAnnSig = null;
+
       if (this.els.menuAnnTitle) this.els.menuAnnTitle.textContent = '📢 ' + ann.title;
-      if (this.els.menuAnnBody) this.els.menuAnnBody.textContent = ann.body;
-      this.els.menuAnnouncement.className = 'menu-announcement tone-' + (ann.tone || 'info');
+      if (this.els.menuAnnBody) this.els.menuAnnBody.textContent = ann.body || '';
+      if (this.els.menuAnnTime) this.els.menuAnnTime.textContent = this._formatPushTime(ann.created_at);
+      this.els.menuAnnouncement.className =
+        'menu-announcement tone-' + (ann.tone || 'info') + (options.isLivePush ? ' is-fresh-push' : '');
       this.els.menuAnnouncement.style.display = 'block';
+    }
+
+    hideServerAnnouncement() {
+      this._activeAnnSig = null;
+      if (this.els.menuAnnouncement) this.els.menuAnnouncement.style.display = 'none';
+    }
+
+    updateMenuLiveFeed(feed) {
+      if (!feed) return;
+      this._lastLiveFeed = feed;
+      const localVer = feed.localVersion || GS.APP_VERSION || '2.1.1';
+      if (this.els.menuBrandBadge) {
+        this.els.menuBrandBadge.textContent = `EXPERIMENTAL FACILITY // NODE-09 · v${localVer}`;
+      }
+
+      // 1. Hot-Update Banner on Main Menu
+      if (this.els.menuUpdateBanner) {
+        if (feed.hasUpdate) {
+          if (this.els.menuUpdateTitle) {
+            this.els.menuUpdateTitle.textContent = `🚀 发现新版本 v${feed.remoteVersion}（当前 v${localVer}）`;
+          }
+          if (this.els.menuUpdateSummary) {
+            this.els.menuUpdateSummary.textContent =
+              feed.summary || '新内容与优化已发布上线，点击右侧立即热更新生效！';
+          }
+          this.els.menuUpdateBanner.style.display = 'flex';
+          this.els.menuUpdateBanner.classList.toggle('is-fresh-push', Boolean(feed.highlightPulse));
+        } else {
+          this.els.menuUpdateBanner.style.display = 'none';
+        }
+      }
+
+      // 2. Workshop NEW Badge check
+      let unseenCount = 0;
+      const maps = Array.isArray(feed.latestMaps) ? feed.latestMaps : [];
+      if (maps.length) {
+        let seenId = 0;
+        try {
+          seenId = Number(localStorage.getItem('gs_last_seen_ws_id') || 0);
+        } catch (_e) {
+          seenId = 0;
+        }
+        unseenCount = maps.filter((m) => (Number(m.id) || 0) > seenId).length;
+        if (this.els.menuWorkshopBadge) {
+          if (unseenCount > 0) {
+            this.els.menuWorkshopBadge.textContent = unseenCount > 9 ? '9+' : 'NEW';
+            this.els.menuWorkshopBadge.style.display = 'inline-flex';
+          } else {
+            this.els.menuWorkshopBadge.style.display = 'none';
+          }
+        }
+      }
+
+      // 3. Compact Live Strip summary on Main Menu
+      if (this.els.menuLiveTag && this.els.menuLiveText) {
+        if (feed.hasUpdate) {
+          this.els.menuLiveTag.textContent = `NEW v${feed.remoteVersion}`;
+          this.els.menuLiveTag.className = 'live-strip-tag is-hot';
+          this.els.menuLiveText.textContent = feed.summary || `新版本 v${feed.remoteVersion} 已上线，点击查看更新或热重载`;
+        } else if (unseenCount > 0 && maps[0]) {
+          this.els.menuLiveTag.textContent = `新图 +${unseenCount}`;
+          this.els.menuLiveTag.className = 'live-strip-tag is-new';
+          this.els.menuLiveText.textContent = `创意工坊新推送：《${maps[0].title}》(${maps[0].author_name}) 已开放挑战`;
+        } else if (feed.announcement && feed.announcement.title) {
+          this.els.menuLiveTag.textContent = '实时推送';
+          this.els.menuLiveTag.className = 'live-strip-tag';
+          this.els.menuLiveText.textContent = `${feed.announcement.title} · ${feed.announcement.body || ''}`.slice(0, 46);
+        } else {
+          this.els.menuLiveTag.textContent = `v${localVer} 最新`;
+          this.els.menuLiveTag.className = 'live-strip-tag';
+          const latestRelease = GS.RELEASE_NOTES && GS.RELEASE_NOTES[0];
+          this.els.menuLiveText.textContent =
+            (feed.summary) ||
+            (latestRelease && latestRelease.highlights && latestRelease.highlights[0]) ||
+            '已接入云端实时更新与推送频道';
+        }
+      }
+
+      if (this.els.modalUpdates && this.els.modalUpdates.classList.contains('is-open')) {
+        this._renderUpdatesModal(feed);
+      }
+    }
+
+    openUpdatesModal() {
+      const feed = this._lastLiveFeed || (this.game && this.game._latestFeedState) || {
+        localVersion: GS.APP_VERSION || '2.1.1',
+        remoteVersion: GS.APP_VERSION || '2.1.1',
+        hasUpdate: false,
+        latestMaps: [],
+      };
+      this._renderUpdatesModal(feed);
+      this.openModal(this.els.modalUpdates);
+      if (this.game && this.game.pollLiveUpdatesAsync) {
+        this.game.pollLiveUpdatesAsync(false);
+      }
+    }
+
+    _renderUpdatesModal(feed) {
+      const localVer = feed.localVersion || GS.APP_VERSION || '2.1.1';
+      if (this.els.updatesVerStatus) {
+        this.els.updatesVerStatus.textContent = feed.hasUpdate
+          ? `发现新版本：v${feed.remoteVersion}（当前本地 v${localVer}）`
+          : `当前已是最新版本：v${localVer}`;
+      }
+      if (this.els.updatesCheckTime) {
+        const checkedStr = feed.lastCheckedAt
+          ? `最近实时同步：${new Date(feed.lastCheckedAt).toLocaleTimeString('zh-CN', { hour12: false })} · 自动监听中`
+          : '自动实时监听云端更新与推送中';
+        this.els.updatesCheckTime.textContent = checkedStr;
+      }
+      if (this.els.btnUpdatesApply) {
+        this.els.btnUpdatesApply.style.display = feed.hasUpdate ? 'inline-flex' : 'none';
+      }
+
+      // Active announcement section
+      if (this.els.updatesAnnBox && this.els.updatesAnnContent) {
+        if (feed.announcement && feed.announcement.title) {
+          this.els.updatesAnnBox.style.display = 'block';
+          this.els.updatesAnnContent.innerHTML = `
+            <div class="updates-ann-head">
+              <strong>${feed.announcement.title}</strong>
+              <span>${this._formatPushTime(feed.announcement.created_at)}</span>
+            </div>
+            <p>${feed.announcement.body || ''}</p>
+          `;
+        } else {
+          this.els.updatesAnnBox.style.display = 'none';
+        }
+      }
+
+      // Latest Workshop Maps section
+      if (this.els.updatesWorkshopList) {
+        const maps = Array.isArray(feed.latestMaps) ? feed.latestMaps : [];
+        if (!maps.length) {
+          this.els.updatesWorkshopList.innerHTML = '<div class="empty-inbox">暂无最新工坊地图推送</div>';
+        } else {
+          this.els.updatesWorkshopList.innerHTML = '';
+          maps.slice(0, 5).forEach((lv) => {
+            const row = document.createElement('div');
+            row.className = 'updates-ws-item';
+            row.innerHTML = `
+              <div>
+                <strong>${lv.featured ? '★ ' : ''}${lv.title}</strong>
+                <small>作者：${lv.author_name} · ▶ ${lv.plays || 0} 游玩 · 最速 ${lv.best_time != null ? lv.best_time + 's' : '--'}</small>
+              </div>
+              <button class="btn btn-primary btn-sm" type="button">▶ 立即挑战</button>
+            `;
+            row.querySelector('button').addEventListener('click', () => {
+              try {
+                this.game.audio.playUiClick();
+                const parsed = GS.CustomLevelCodec.decodeShareCode(lv.share_code);
+                const def = GS.CustomLevelCodec.matrixToLevelDef(lv.title || parsed.title, parsed.matrix);
+                this._markWorkshopSeen(maps);
+                this.game.account.recordWorkshopRunAsync(lv.id, false, null, '').catch(() => {});
+                this.game.startCustomLevel(def, { shareCode: lv.share_code, workshopId: lv.id });
+              } catch (err) {
+                this.showToast('地图加载失败：' + err.message, 'danger');
+              }
+            });
+            this.els.updatesWorkshopList.appendChild(row);
+          });
+        }
+      }
+
+      // Release changelog timeline
+      if (this.els.updatesChangelog) {
+        const notes = [];
+        if (feed.hasUpdate) {
+          notes.push({
+            version: feed.remoteVersion + ' (云端最新 · 待热更新)',
+            tag: 'NEW UPDATE',
+            highlights:
+              feed.highlights && feed.highlights.length
+                ? feed.highlights
+                : [feed.summary || '全新内容与性能优化已发布，点击上方立即热更新！'],
+          });
+        }
+        (GS.RELEASE_NOTES || []).forEach((n) => notes.push(n));
+        this.els.updatesChangelog.innerHTML = notes
+          .map(
+            (n) => `
+              <div class="changelog-entry">
+                <div class="changelog-head">
+                  <strong>v${n.version}</strong>
+                  <span class="char-tag">${n.tag || 'RELEASE'}</span>
+                </div>
+                <ul>${(n.highlights || []).map((h) => `<li>${h}</li>`).join('')}</ul>
+              </div>
+            `
+          )
+          .join('');
+      }
     }
 
     openModal(modalEl) {

@@ -2,6 +2,14 @@
   'use strict';
   const GS = (root.GS = root.GS || {});
 
+  const DEFAULT_KEYBINDS = {
+    left: 'KeyA',
+    right: 'KeyD',
+    jump: 'KeyW',
+    flip: 'Space',
+    restart: 'KeyR',
+  };
+
   const DEFAULT_SETTINGS = {
     bgmEnabled: true,
     sfxEnabled: true,
@@ -11,6 +19,11 @@
     instantRespawn: true,
     showGhost: true,
     touchControls: 'auto', // 'auto' | 'on' | 'off'
+    touchScale: 1.0,
+    touchOpacity: 0.85,
+    touchSwap: false,
+    graphicsQuality: 'high', // 'high' | 'standard'
+    keybinds: Object.assign({}, DEFAULT_KEYBINDS),
     playerName: '探索者',
     characterId: 'explorer',
     paintId: 'default',
@@ -18,10 +31,22 @@
     tacticalPerks: true,
   };
 
+  GS.DEFAULT_KEYBINDS = DEFAULT_KEYBINDS;
+
+  function normalizeSettings(raw) {
+    const merged = Object.assign({}, DEFAULT_SETTINGS, raw || {});
+    merged.keybinds = Object.assign({}, DEFAULT_KEYBINDS, (raw && raw.keybinds) || {});
+    merged.touchScale = Math.max(0.75, Math.min(1.35, Number(merged.touchScale) || 1.0));
+    merged.touchOpacity = Math.max(0.35, Math.min(1.0, Number(merged.touchOpacity) || 0.85));
+    merged.touchSwap = Boolean(merged.touchSwap);
+    merged.graphicsQuality = merged.graphicsQuality === 'standard' ? 'standard' : 'high';
+    return merged;
+  }
+
   function createEmptySave() {
     return {
       unlockedLevel: 1,
-      settings: Object.assign({}, DEFAULT_SETTINGS),
+      settings: normalizeSettings(null),
       levels: {}, // { [levelId]: { bestScore, bestTime, minDeaths, bestRank, relicCollected, clears } }
       records: [], // [{ levelId, levelName, score, time, deaths, rank, date }]
       ghosts: {}, // { [levelId]: { time, samples: [[t10, x, y, f, gv], ...] } }
@@ -105,6 +130,16 @@
       if (typeof blob.tacticalPerks === 'boolean') {
         this.data.settings.tacticalPerks = blob.tacticalPerks;
       }
+      if (blob.keybinds && typeof blob.keybinds === 'object') {
+        this.data.settings.keybinds = Object.assign({}, DEFAULT_KEYBINDS, blob.keybinds);
+      }
+      if (typeof blob.touchScale === 'number') this.data.settings.touchScale = blob.touchScale;
+      if (typeof blob.touchOpacity === 'number') this.data.settings.touchOpacity = blob.touchOpacity;
+      if (typeof blob.touchSwap === 'boolean') this.data.settings.touchSwap = blob.touchSwap;
+      if (blob.graphicsQuality === 'standard' || blob.graphicsQuality === 'high') {
+        this.data.settings.graphicsQuality = blob.graphicsQuality;
+      }
+      this.data.settings = normalizeSettings(this.data.settings);
       this.save();
     }
 
@@ -137,7 +172,7 @@
         const base = createEmptySave();
         return {
           unlockedLevel: Math.max(1, Number(parsed.unlockedLevel) || 1),
-          settings: Object.assign({}, DEFAULT_SETTINGS, parsed.settings || {}),
+          settings: normalizeSettings(parsed.settings),
           levels: parsed.levels && typeof parsed.levels === 'object' ? parsed.levels : {},
           records: Array.isArray(parsed.records) ? parsed.records.slice(0, 25) : [],
           ghosts: parsed.ghosts && typeof parsed.ghosts === 'object' ? parsed.ghosts : {},

@@ -85,6 +85,10 @@
         anyInput: () => this.audio.unlock(),
       });
 
+      const initSettings = this.storage.getSettings();
+      this.input.setKeybinds(initSettings.keybinds);
+      if (this.renderer.setQuality) this.renderer.setQuality(initSettings.graphicsQuality);
+
       const touchEl = document.getElementById('touch-controls');
       if (touchEl) this.input.bindTouchButtons(touchEl);
 
@@ -93,16 +97,158 @@
       this.ui.showMenu();
       this._checkUrlDeepLinks();
       this._initCloudSession();
-      this._loadServerAnnouncement();
+      this._lastAnnSig = null;
+      this._lastNotifiedVersion = null;
+      this._latestFeedState = {
+        localVersion: GS.APP_VERSION || '2.1.0',
+        remoteVersion: GS.APP_VERSION || '2.1.0',
+        hasUpdate: false,
+        summary: '',
+        highlights: [],
+        updatedAt: null,
+        announcement: null,
+        latestMaps: [],
+        lastCheckedAt: null,
+      };
+      this._startLiveFeedSync();
       this._startActivityHeartbeat();
       this.startLoop();
     }
 
-    async _loadServerAnnouncement() {
-      if (!this.account || !this.account.fetchActiveAnnouncementAsync) return;
-      const ann = await this.account.fetchActiveAnnouncementAsync();
-      if (ann && ann.title && this.ui.showServerAnnouncement) {
-        this.ui.showServerAnnouncement(ann);
+    _startLiveFeedSync() {
+      this.pollLiveUpdatesAsync(true);
+
+      // 1. Instant WebSocket Broadcast channel (sub-second live push from admin console / deploys)
+      if (GS.LivePushSubscriber) {
+        this.livePush = new GS.LivePushSubscriber({
+          onPush: (eventName, payload) => {
+            if (eventName === 'announcement_push') {
+              if (payload && payload.title) {
+                const ann = {
+                  id: payload.id || Date.now(),
+                  title: payload.title,
+                  body: payload.body || '',
+                  tone: payload.tone || 'info',
+                  created_at: payload.created_at || new Date().toISOString(),
+                };
+                this._applyLiveAnnouncement(ann, true);
+              } else {
+                this._applyLiveAnnouncement(null, false);
+              }
+            } else if (eventName === 'version_push' || eventName === 'workshop_push') {
+              this.pollLiveUpdatesAsync(false);
+            }
+          },
+        });
+        this.livePush.start();
+      }
+
+      // 2. Periodic fallback polling + immediate refresh on tab focus / return to menu
+      if (typeof setInterval !== 'undefined') {
+        this._liveFeedTimer = setInterval(() => {
+          if (typeof document !== 'undefined' && document.hidden) return;
+          this.pollLiveUpdatesAsync(false);
+        }, 25000);
+      }
+      if (typeof window !== 'undefined' && window.addEventListener) {
+        window.addEventListener('focus', () => this.pollLiveUpdatesAsync(false));
+      }
+      if (typeof document !== 'undefined' && document.addEventListener) {
+        document.addEventListener('visibilitychange', () => {
+          if (!document.hidden) this.pollLiveUpdatesAsync(false);
+        });
+      }
+    }
+
+    _applyLiveAnnouncement(ann, isRealtimePush) {
+      if (ann && ann.title) {
+        const sig = `${ann.id || ''}|${ann.title}|${ann.body || ''}|${ann.tone || ''}|${ann.created_at || ''}`;
+        const isFresh = this._lastAnnSig !== null && this._lastAnnSig !== sig;
+        this._lastAnnSig = sig;
+        this._latestFeedState.announcement = ann;
+        if (this.ui && this.ui.showServerAnnouncement) {
+          this.ui.showServerAnnouncement(ann, {
+            sig,
+            isLivePush: Boolean(isRealtimePush || isFresh),
+          });
+        }
+        if ((isRealtimePush || isFresh) && this.state === GS.CONFIG.STATE.MENU) {
+          if (this.audio && this.audio.playCrystal) this.audio.playCrystal();
+          if (this.ui && this.ui.showToast) this.ui.showToast(`📢 收到实时新推送：${ann.title}`);
+        }
+      } else {
+        this._lastAnnSig = null;
+        this._latestFeedState.announcement = null;
+        if (this.ui && this.ui.hideServerAnnouncement) {
+          this.ui.hideServerAnnouncement();
+        }
+      }
+      if (this.ui && this.ui.updateMenuLiveFeed) {
+        this.ui.updateMenuLiveFeed(this._latestFeedState);
+      }
+    }
+
+    async pollLiveUpdatesAsync(isInitial) {
+      if (!this.account) return this._latestFeedState;
+      try {
+        const [ann, remoteVer, latestMaps] = await Promise.all([
+          this.account.fetchActiveAnnouncementAsync ? this.account.fetchActiveAnnouncementAsync() : null,
+          this.account.fetchRemoteVersionAsync ? this.account.fetchRemoteVersionAsync() : null,
+          this.account.fetchWorkshopLevelsAsync ? this.account.fetchWorkshopLevelsAsync('new').catch(() => []) : [],
+        ]);
+
+        // Announcement diff check
+        const nextSig = ann && ann.title ? `${ann.id || ''}|${ann.title}|${ann.body || ''}|${ann.tone || ''}|${ann.created_at || ''}` : null;
+        if (nextSig !== this._lastAnnSig) {
+          this._applyLiveAnnouncement(ann && ann.title ? ann : null, !isInitial && Boolean(nextSig));
+        }
+
+        // Version update diff check
+        const localVer = GS.APP_VERSION || '2.1.0';
+        const remoteVersion = remoteVer && remoteVer.version ? String(remoteVer.version).trim() : localVer;
+        const hasUpdate = remoteVersion !== String(localVer).trim();
+        const isNewlyDetected = hasUpdate && this._lastNotifiedVersion !== remoteVersion;
+        if (hasUpdate) this._lastNotifiedVersion = remoteVersion;
+
+        this._latestFeedState = {
+          localVersion: localVer,
+          remoteVersion,
+          hasUpdate,
+          summary: (remoteVer && remoteVer.summary) || '',
+          highlights: (remoteVer && Array.isArray(remoteVer.highlights) ? remoteVer.highlights : []),
+          updatedAt: (remoteVer && remoteVer.updatedAt) || null,
+          announcement: ann && ann.title ? ann : null,
+          latestMaps: Array.isArray(latestMaps) ? latestMaps.slice(0, 6) : [],
+          lastCheckedAt: new Date().toISOString(),
+          highlightPulse: isNewlyDetected && !isInitial,
+        };
+
+        if (this.ui && this.ui.updateMenuLiveFeed) {
+          this.ui.updateMenuLiveFeed(this._latestFeedState);
+        }
+        if (isNewlyDetected && !isInitial && this.state === GS.CONFIG.STATE.MENU) {
+          if (this.audio && this.audio.playCrystal) this.audio.playCrystal();
+          if (this.ui && this.ui.showToast) this.ui.showToast(`🚀 检测到新版本 v${remoteVersion}，主菜单可一键热更新！`);
+        }
+      } catch (_err) {
+        // silent offline fallback
+      }
+      return this._latestFeedState;
+    }
+
+    applyHotUpdate() {
+      try {
+        const ver = (this._latestFeedState && this._latestFeedState.remoteVersion) || Date.now();
+        if (typeof location !== 'undefined' && location.protocol && location.protocol.startsWith('http')) {
+          const url = new URL(location.href);
+          url.searchParams.set('_v', String(ver));
+          url.searchParams.set('_t', String(Date.now()));
+          location.replace(url.toString());
+        } else if (typeof location !== 'undefined') {
+          location.reload();
+        }
+      } catch (_err) {
+        if (typeof location !== 'undefined') location.reload();
       }
     }
 
@@ -283,7 +429,8 @@
     }
 
     _applyTouchControlsVisibility() {
-      const mode = this.storage.getSettings().touchControls;
+      const s = this.storage.getSettings();
+      const mode = s.touchControls;
       const touchEl = document.getElementById('touch-controls');
       if (!touchEl) return;
       const isCoarse =
@@ -294,6 +441,11 @@
         this.state === GS.CONFIG.STATE.PLAYING &&
         (mode === 'on' || (mode === 'auto' && isCoarse));
       touchEl.classList.toggle('is-visible', show);
+      touchEl.classList.toggle('touch-swapped', Boolean(s.touchSwap));
+      const scale = Math.max(0.75, Math.min(1.35, Number(s.touchScale) || 1.0));
+      const opacity = Math.max(0.35, Math.min(1.0, Number(s.touchOpacity) || 0.85));
+      touchEl.style.setProperty('--touch-scale', String(scale));
+      touchEl.style.setProperty('--touch-opacity', String(opacity));
     }
 
     _getPhysicsOptions(forceStandard) {
@@ -531,12 +683,24 @@
       this.ui.showMenu();
       this._applyTouchControlsVisibility();
       this._sendActivityHeartbeat();
+      this.pollLiveUpdatesAsync(false);
     }
 
     updateSettings(partial) {
-      const updated = this.storage.updateSettings(partial);
+      const mergedPartial = Object.assign({}, partial || {});
+      if (mergedPartial.keybinds) {
+        mergedPartial.keybinds = Object.assign({}, this.storage.getSettings().keybinds, mergedPartial.keybinds);
+      }
+      const updated = this.storage.updateSettings(mergedPartial);
       this.audio.applySettings(updated);
+      this.input.setKeybinds(updated.keybinds);
+      if (this.renderer && this.renderer.setQuality) {
+        this.renderer.setQuality(updated.graphicsQuality);
+      }
       this._applyTouchControlsVisibility();
+      if (this.account && this.account.isCloudLoggedIn() && (partial.keybinds || partial.graphicsQuality || partial.touchScale !== undefined || partial.touchOpacity !== undefined || partial.touchSwap !== undefined)) {
+        this.account.syncCloudSaveAsync(this.storage).catch(() => {});
+      }
       return updated;
     }
 

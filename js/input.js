@@ -2,8 +2,37 @@
   'use strict';
   const GS = (root.GS = root.GS || {});
 
+  const FALLBACK_KEYBINDS = {
+    left: 'KeyA',
+    right: 'KeyD',
+    jump: 'KeyW',
+    flip: 'Space',
+    restart: 'KeyR',
+  };
+
   class InputManager {
+    static formatKeyCode(code) {
+      const s = String(code || '');
+      if (!s) return '?';
+      if (s === 'Space') return 'SPACE';
+      if (s === 'ArrowLeft') return '◀';
+      if (s === 'ArrowRight') return '▶';
+      if (s === 'ArrowUp') return '▲';
+      if (s === 'ArrowDown') return '▼';
+      if (s === 'ShiftLeft' || s === 'ShiftRight') return 'SHIFT';
+      if (s === 'ControlLeft' || s === 'ControlRight') return 'CTRL';
+      if (s === 'AltLeft' || s === 'AltRight') return 'ALT';
+      if (s === 'Enter' || s === 'NumpadEnter') return 'ENTER';
+      if (s === 'Tab') return 'TAB';
+      if (s.startsWith('Key') && s.length === 4) return s.slice(3);
+      if (s.startsWith('Digit') && s.length === 6) return s.slice(5);
+      if (s.startsWith('Numpad')) return 'NUM ' + s.slice(6);
+      return s.toUpperCase();
+    }
+
     constructor() {
+      this.keybinds = Object.assign({}, GS.DEFAULT_KEYBINDS || FALLBACK_KEYBINDS);
+      this._captureCallback = null;
       this.held = {
         left: false,
         right: false,
@@ -128,40 +157,91 @@
       this.touchHeld.jump = jump;
     }
 
+    setKeybinds(binds) {
+      this.keybinds = Object.assign({}, GS.DEFAULT_KEYBINDS || FALLBACK_KEYBINDS, binds || {});
+      this.held.left = false;
+      this.held.right = false;
+      this.held.jump = false;
+      this.held.flip = false;
+    }
+
+    getKeybinds() {
+      return Object.assign({}, this.keybinds);
+    }
+
+    startKeyCapture(callback) {
+      this._captureCallback = typeof callback === 'function' ? callback : null;
+      this.clearAll();
+    }
+
+    cancelKeyCapture() {
+      this._captureCallback = null;
+    }
+
+    isCapturing() {
+      return Boolean(this._captureCallback);
+    }
+
+    _isBoundToOther(code, action) {
+      for (const k of Object.keys(this.keybinds)) {
+        if (k !== action && this.keybinds[k] === code) return true;
+      }
+      return false;
+    }
+
+    _matchesAction(code, action) {
+      if (this.keybinds[action] === code) return true;
+      // Preserve secondary convenience bindings unless explicitly reassigned to another action
+      if (action === 'left' && code === 'ArrowLeft' && !this._isBoundToOther(code, 'left')) return true;
+      if (action === 'right' && code === 'ArrowRight' && !this._isBoundToOther(code, 'right')) return true;
+      if (action === 'jump' && code === 'ArrowUp' && !this._isBoundToOther(code, 'jump')) return true;
+      if (action === 'restart' && code === 'Tab' && !this._isBoundToOther(code, 'restart')) return true;
+      return false;
+    }
+
     _onKeyDown(e) {
       const code = e.code;
-      const handledCodes = [
-        'KeyA',
-        'KeyD',
-        'KeyW',
-        'KeyR',
-        'Tab',
-        'ArrowLeft',
-        'ArrowRight',
-        'ArrowUp',
-        'Space',
-        'Escape',
-      ];
-      if (handledCodes.includes(code)) {
-        // Don't hijack space/escape when user is typing in an input (none currently, safe guard)
-        const tag = e.target && e.target.tagName;
-        if (tag !== 'INPUT' && tag !== 'TEXTAREA') {
-          e.preventDefault();
+
+      // Keybind rebinding capture mode
+      if (this._captureCallback) {
+        e.preventDefault();
+        if (e.stopPropagation) e.stopPropagation();
+        const cb = this._captureCallback;
+        this._captureCallback = null;
+        if (code === 'Escape') {
+          cb(null);
+        } else {
+          cb(code);
         }
+        return;
+      }
+
+      const tag = e.target && e.target.tagName;
+      const isTyping = tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT';
+
+      const isLeft = this._matchesAction(code, 'left');
+      const isRight = this._matchesAction(code, 'right');
+      const isJump = this._matchesAction(code, 'jump');
+      const isFlip = this._matchesAction(code, 'flip');
+      const isRestart = this._matchesAction(code, 'restart');
+
+      if ((isLeft || isRight || isJump || isFlip || isRestart || code === 'Escape') && !isTyping) {
+        e.preventDefault();
       }
 
       if (this.callbacks.anyInput) this.callbacks.anyInput();
+      if (isTyping && code !== 'Escape') return;
 
-      if (code === 'KeyA' || code === 'ArrowLeft') {
+      if (isLeft) {
         this.held.left = true;
-      } else if (code === 'KeyD' || code === 'ArrowRight') {
+      } else if (isRight) {
         this.held.right = true;
-      } else if (code === 'KeyW' || code === 'ArrowUp') {
+      } else if (isJump) {
         if (!e.repeat && !this.held.jump) {
           this.triggerJump();
         }
         this.held.jump = true;
-      } else if (code === 'Space') {
+      } else if (isFlip) {
         if (!e.repeat && !this.held.flip) {
           this.triggerFlip();
         }
@@ -170,9 +250,8 @@
         if (!e.repeat && this.callbacks.pause) {
           this.callbacks.pause();
         }
-      } else if (code === 'KeyR' || code === 'Tab') {
-        const tag = e.target && e.target.tagName;
-        if (tag !== 'INPUT' && tag !== 'TEXTAREA' && !e.repeat && this.callbacks.restart) {
+      } else if (isRestart) {
+        if (!e.repeat && this.callbacks.restart) {
           this.callbacks.restart();
         }
       }
@@ -180,10 +259,10 @@
 
     _onKeyUp(e) {
       const code = e.code;
-      if (code === 'KeyA' || code === 'ArrowLeft') this.held.left = false;
-      else if (code === 'KeyD' || code === 'ArrowRight') this.held.right = false;
-      else if (code === 'KeyW' || code === 'ArrowUp') this.held.jump = false;
-      else if (code === 'Space') this.held.flip = false;
+      if (this._matchesAction(code, 'left')) this.held.left = false;
+      if (this._matchesAction(code, 'right')) this.held.right = false;
+      if (this._matchesAction(code, 'jump')) this.held.jump = false;
+      if (this._matchesAction(code, 'flip')) this.held.flip = false;
     }
 
     _onBlur() {

@@ -489,6 +489,32 @@
       }
     }
 
+    async fetchRemoteVersionAsync() {
+      if (typeof fetch !== 'function') return null;
+      const bust = 't=' + Date.now();
+      const urls = [];
+      try {
+        if (typeof location !== 'undefined' && location.protocol && location.protocol.startsWith('http')) {
+          urls.push(`version.json?${bust}`);
+        }
+      } catch (_e) {
+        // ignore
+      }
+      urls.push(`https://heojj.github.io/gravity-shift/version.json?${bust}`);
+      for (const u of urls) {
+        try {
+          const res = await fetch(u, { cache: 'no-store' });
+          if (res && res.ok) {
+            const data = await res.json();
+            if (data && data.version) return data;
+          }
+        } catch (_err) {
+          // try next fallback URL
+        }
+      }
+      return null;
+    }
+
     async addFriendAsync(rawInput, storageStatsLookup) {
       if (!this.currentUser) {
         throw new Error('请先注册或登录游戏账号后再添加好友');
