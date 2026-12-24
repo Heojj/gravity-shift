@@ -388,7 +388,7 @@
         const endless = storage.getEndlessStats();
         // Exclude bulky ghost traces from cloud save blob to keep sync instant & light
         const compactBlob = {
-          unlockedLevel: storage.data.unlockedLevel,
+          unlockedLevel: storage.getUnlockedLevel(),
           levels: storage.data.levels,
           records: (storage.data.records || []).slice(0, 12),
           endless: storage.data.endless,
@@ -446,7 +446,7 @@
           p_character_id: m.characterId || 'explorer',
           p_room_code: m.roomCode || null,
           p_app_version:
-            (GS.getLocalChannelVersion ? GS.getLocalChannelVersion() : GS.APP_VERSION || '2.7.0') +
+            (GS.getLocalChannelVersion ? GS.getLocalChannelVersion() : GS.APP_VERSION || '2.7.2') +
             '-' +
             (GS.getClientPlatform && GS.getClientPlatform() === 'mobile' ? 'm' : 'pc'),
         });

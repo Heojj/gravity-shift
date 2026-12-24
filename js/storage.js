@@ -160,6 +160,7 @@
         this.data.settings.graphicsQuality = blob.graphicsQuality;
       }
       this.data.settings = normalizeSettings(this.data.settings);
+      this.reconcileUnlockedLevel();
       this.save();
     }
 
@@ -170,12 +171,21 @@
         if (!raw) return null;
         const d = JSON.parse(raw);
         let totalScore = 0;
+        let maxClearedNext = 1;
+        const cap = GS.LEVELS && GS.LEVELS.length ? GS.LEVELS.length : 999;
         if (d.levels) {
-          for (const id of Object.keys(d.levels)) totalScore += Number(d.levels[id].bestScore) || 0;
+          for (const id of Object.keys(d.levels)) {
+            const rec = d.levels[id];
+            totalScore += Number(rec && rec.bestScore) || 0;
+            const numId = Number(id);
+            if (Number.isFinite(numId) && rec && (rec.clears > 0 || rec.bestScore > 0 || rec.bestRank)) {
+              maxClearedNext = Math.max(maxClearedNext, Math.min(cap, numId + 1));
+            }
+          }
         }
         return {
           totalScore,
-          unlockedLevel: Math.max(1, Number(d.unlockedLevel) || 1),
+          unlockedLevel: Math.max(1, Number(d.unlockedLevel) || 1, maxClearedNext),
           endlessBest: d.endless ? Number(d.endless.bestScore) || 0 : 0,
         };
       } catch (_err) {
@@ -246,7 +256,38 @@
       return this.data.settings;
     }
 
-    getUnlockedLevel() {
+    isLevelCleared(levelId) {
+      const rec = this.data.levels && this.data.levels[String(levelId)];
+      return Boolean(rec && (rec.clears > 0 || rec.bestScore > 0 || rec.bestRank));
+    }
+
+    reconcileUnlockedLevel(totalLevels) {
+      const cap =
+        typeof totalLevels === 'number' && totalLevels > 0
+          ? totalLevels
+          : GS.LEVELS && GS.LEVELS.length
+          ? GS.LEVELS.length
+          : 999;
+      let nextUnlocked = Math.max(1, Number(this.data.unlockedLevel) || 1);
+      const levels = this.data.levels || {};
+      for (const key of Object.keys(levels)) {
+        const lvlId = Number(key);
+        if (Number.isFinite(lvlId) && this.isLevelCleared(lvlId)) {
+          nextUnlocked = Math.max(nextUnlocked, Math.min(cap, lvlId + 1));
+        }
+      }
+      nextUnlocked = Math.min(cap, nextUnlocked);
+      if (nextUnlocked > (Number(this.data.unlockedLevel) || 1)) {
+        this.data.unlockedLevel = nextUnlocked;
+        return true;
+      }
+      return false;
+    }
+
+    getUnlockedLevel(totalLevels) {
+      if (this.reconcileUnlockedLevel(totalLevels)) {
+        this.save();
+      }
       return this.data.unlockedLevel;
     }
 

@@ -2424,7 +2424,8 @@
       const unlocked = this.game.storage.getUnlockedLevel();
 
       GS.LEVELS.forEach((lvl, idx) => {
-        const isUnlocked = lvl.id <= unlocked;
+        const isUnlocked =
+          lvl.id <= unlocked || (lvl.id > 1 && this.game.storage.isLevelCleared && this.game.storage.isLevelCleared(lvl.id - 1));
         const stats = this.game.storage.getLevelStats(lvl.id);
 
         const card = document.createElement('button');

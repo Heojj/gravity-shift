@@ -215,10 +215,10 @@
     ],
   };
 
-  GS.APP_VERSION = '2.7.1';
+  GS.APP_VERSION = '2.7.2';
   GS.APP_VERSIONS = {
-    desktop: '2.7.1',
-    mobile: '2.7.1',
+    desktop: '2.7.2',
+    mobile: '2.7.2',
   };
 
   GS.getClientPlatform = function (env) {
@@ -272,6 +272,13 @@
   };
 
   GS.RELEASE_NOTES = [
+    {
+      version: '2.7.2',
+      tag: 'AUTO-UNLOCK NEXT LEVEL FIX',
+      highlights: [
+        '修复前一关已通关后新增章节下一关未自动解锁的问题：任意关卡存在通关记录即自动解锁后一关（老存档通关第 10 关直接解锁第 11 关，并自动同步云端进度）',
+      ],
+    },
     {
       version: '2.7.1',
       tag: 'HOT-UPDATE CACHE FIX',
