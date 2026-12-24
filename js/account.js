@@ -4,8 +4,12 @@
 
   const ACCOUNTS_KEY = 'gravity_shift_accounts_v1';
   const SESSION_KEY = 'gravity_shift_session_v1';
-  const CLOUD_CFG_KEY = 'gravity_shift_cloud_v1';
+  const CLOUD_SESSION_KEY = 'gravity_shift_cloud_session_v1';
   const PUBLIC_BASE_URL = 'https://heojj.github.io/gravity-shift/';
+
+  // Live Supabase Project (Publishable key — safe for public frontend; protected by RLS & private_auth schema)
+  const CLOUD_URL = 'https://jxzctbkabhtxiyzmkfhs.supabase.co';
+  const CLOUD_KEY = 'sb_publishable_82RG41itBuTypvuTY7gjzg_lWS05oh-';
 
   const AVATARS = [
     { id: 0, glyph: '◈', color: '#00e5ff', name: '量子蓝' },
@@ -54,7 +58,6 @@
     return JSON.parse(new TextDecoder().decode(bytes));
   }
 
-  // Friend Card Codec (GSF1:...)
   function encodeFriendCard(profile) {
     const payload = {
       id: String(profile.friendCode || 'GS-000000').slice(0, 12),
@@ -90,10 +93,9 @@
     };
   }
 
-  // Downsample a full 20Hz ghost recording into <= 95 crisp keyframes for compact shareable PK URLs
   function downsampleGhost(samples, maxPoints) {
     if (!Array.isArray(samples) || samples.length === 0) return [];
-    const cap = maxPoints || 90;
+    const cap = maxPoints || 85;
     if (samples.length <= cap) return samples;
     const out = [];
     const step = (samples.length - 1) / (cap - 1);
@@ -104,7 +106,6 @@
     return out;
   }
 
-  // PK Duel Challenge Codec (GSPK1:...)
   function encodePkChallenge(pk) {
     const compactGhost = downsampleGhost(pk.ghost || [], 85);
     const payload = {
@@ -148,7 +149,6 @@
     };
   }
 
-  // Generate a smooth synthetic sparring ghost for the built-in Facility Trainer ARIA-01
   function buildTrainerPkChallenge(levelId) {
     const lvl = (GS.LEVELS || []).find((l) => l.id === levelId) || (GS.LEVELS && GS.LEVELS[0]);
     const T = GS.CONFIG.TILE;
@@ -182,29 +182,68 @@
     };
   }
 
-  function createDefaultFriends() {
-    return [
-      {
-        friendCode: 'GS-ARIA01',
-        username: '零界教官 ARIA',
-        avatar: 4,
-        totalScore: 16800,
-        unlockedLevel: 8,
-        endlessBest: 3600,
-        wins: 0,
-        losses: 0,
-        draws: 0,
-        isTrainer: true,
-        addedAt: '内置陪练',
-      },
-    ];
+  function createDefaultTrainer() {
+    return {
+      friendCode: 'GS-ARIA01',
+      username: '零界教官 ARIA',
+      avatar: 4,
+      totalScore: 16800,
+      unlockedLevel: 8,
+      endlessBest: 3600,
+      wins: 0,
+      losses: 0,
+      draws: 0,
+      isTrainer: true,
+      addedAt: '内置陪练',
+    };
+  }
+
+  async function callRpc(fnName, params) {
+    if (typeof fetch === 'undefined') {
+      throw new Error('OFFLINE_ENV');
+    }
+    const controller = typeof AbortController !== 'undefined' ? new AbortController() : null;
+    const timer = controller ? setTimeout(() => controller.abort(), 7000) : null;
+    try {
+      const resp = await fetch(`${CLOUD_URL}/rest/v1/rpc/${fnName}`, {
+        method: 'POST',
+        headers: {
+          apikey: CLOUD_KEY,
+          'Content-Type': 'application/json',
+        },
+        body: JSON.stringify(params || {}),
+        signal: controller ? controller.signal : undefined,
+      });
+      const text = await resp.text();
+      let data = null;
+      try {
+        data = text ? JSON.parse(text) : null;
+      } catch (_e) {
+        data = text;
+      }
+      if (!resp.ok) {
+        const msg = (data && (data.message || data.hint || data.error)) || `HTTP ${resp.status}`;
+        const err = new Error(msg);
+        err.isRemoteApiError = true;
+        throw err;
+      }
+      return data;
+    } finally {
+      if (timer) clearTimeout(timer);
+    }
   }
 
   class AccountManager {
     constructor() {
       this.accounts = this._loadAccounts();
-      this.currentUser = this._loadSession();
-      this.cloudConfig = this._loadCloudConfig();
+      this.cloudSession = this._readJson(CLOUD_SESSION_KEY, null); // { token, profile }
+      this.cloudOnline = false;
+      this.cloudFriends = [];
+      this.cloudInbox = [];
+      this.cloudHistory = [];
+      this.currentUser = this.cloudSession && this.cloudSession.profile
+        ? Object.assign({ isCloud: true }, this.cloudSession.profile)
+        : this._loadLocalSession();
     }
 
     _readJson(key, fallback) {
@@ -235,31 +274,22 @@
       this._writeJson(ACCOUNTS_KEY, this.accounts);
     }
 
-    _loadSession() {
+    _loadLocalSession() {
       const code = this._readJson(SESSION_KEY, null);
       if (!code) return null;
       return this.accounts.find((a) => a.friendCode === code) || null;
     }
 
-    _saveSession() {
-      this._writeJson(SESSION_KEY, this.currentUser ? this.currentUser.friendCode : null);
+    _saveLocalSession() {
+      this._writeJson(SESSION_KEY, this.currentUser && !this.currentUser.isCloud ? this.currentUser.friendCode : null);
     }
 
-    _loadCloudConfig() {
-      const cfg = this._readJson(CLOUD_CFG_KEY, { url: '', anonKey: '' });
-      return { url: String(cfg.url || '').trim(), anonKey: String(cfg.anonKey || '').trim() };
+    _saveCloudSession() {
+      this._writeJson(CLOUD_SESSION_KEY, this.cloudSession);
     }
 
-    saveCloudConfig(url, anonKey) {
-      this.cloudConfig = {
-        url: String(url || '').trim().replace(/\/+$/, ''),
-        anonKey: String(anonKey || '').trim(),
-      };
-      this._writeJson(CLOUD_CFG_KEY, this.cloudConfig);
-    }
-
-    isCloudConfigured() {
-      return Boolean(this.cloudConfig.url && this.cloudConfig.anonKey);
+    isCloudLoggedIn() {
+      return Boolean(this.cloudSession && this.cloudSession.token && this.currentUser && this.currentUser.isCloud);
     }
 
     getCurrentUser() {
@@ -272,33 +302,222 @@
         : GS.CONFIG.STORAGE_KEY;
     }
 
+    // ---- Cloud-first Async Registration & Login (with seamless local fallback if offline) ----
+    async registerAsync(username, password, avatarIndex) {
+      try {
+        const res = await callRpc('gs_register', {
+          p_username: String(username || '').trim(),
+          p_password: String(password || ''),
+          p_avatar: Number(avatarIndex) || 0,
+        });
+        this.cloudOnline = true;
+        this.cloudSession = { token: res.token, profile: res.profile };
+        this.currentUser = Object.assign({ isCloud: true }, res.profile);
+        this.cloudFriends = [];
+        this.cloudInbox = [];
+        this.cloudHistory = [];
+        this._saveCloudSession();
+        this._saveLocalSession();
+        return { user: this.currentUser, saveBlob: res.saveBlob || {}, isCloud: true };
+      } catch (err) {
+        if (err.isRemoteApiError) throw err; // Real validation error (duplicate name / short password)
+        // Network unreachable -> fallback to local offline registration
+        const local = this.register(username, password, avatarIndex);
+        return { user: local, saveBlob: null, isCloud: false };
+      }
+    }
+
+    async loginAsync(username, password) {
+      try {
+        const res = await callRpc('gs_login', {
+          p_username: String(username || '').trim(),
+          p_password: String(password || ''),
+        });
+        this.cloudOnline = true;
+        this.cloudSession = { token: res.token, profile: res.profile };
+        this.currentUser = Object.assign({ isCloud: true }, res.profile);
+        this._saveCloudSession();
+        this._saveLocalSession();
+        await this.refreshCloudSocialAsync();
+        return { user: this.currentUser, saveBlob: res.saveBlob || null, isCloud: true };
+      } catch (err) {
+        if (err.isRemoteApiError) throw err; // Wrong password or nonexistent user
+        const local = this.login(username, password);
+        return { user: local, saveBlob: null, isCloud: false };
+      }
+    }
+
+    async restoreCloudSessionAsync() {
+      if (!this.cloudSession || !this.cloudSession.token) return null;
+      try {
+        const res = await callRpc('gs_me', { p_token: this.cloudSession.token });
+        this.cloudOnline = true;
+        this.cloudSession.profile = res.profile;
+        this.currentUser = Object.assign({ isCloud: true }, res.profile);
+        this._saveCloudSession();
+        await this.refreshCloudSocialAsync();
+        return { user: this.currentUser, saveBlob: res.saveBlob || null };
+      } catch (err) {
+        if (err.isRemoteApiError) {
+          // Session expired
+          this.logout();
+        }
+        return null;
+      }
+    }
+
+    async refreshCloudSocialAsync() {
+      if (!this.isCloudLoggedIn()) return;
+      try {
+        const [friends, pkData] = await Promise.all([
+          callRpc('gs_get_friends', { p_token: this.cloudSession.token }),
+          callRpc('gs_get_pk_inbox', { p_token: this.cloudSession.token }),
+        ]);
+        this.cloudOnline = true;
+        this.cloudFriends = Array.isArray(friends) ? friends : [];
+        this.cloudInbox = pkData && Array.isArray(pkData.inbox) ? pkData.inbox : [];
+        this.cloudHistory = pkData && Array.isArray(pkData.history) ? pkData.history : [];
+      } catch (_err) {
+        // Keep last cached cloud lists
+      }
+    }
+
+    async syncCloudSaveAsync(storage, dailyMeta) {
+      if (!this.isCloudLoggedIn() || !storage) return false;
+      try {
+        const endless = storage.getEndlessStats();
+        // Exclude bulky ghost traces from cloud save blob to keep sync instant & light
+        const compactBlob = {
+          unlockedLevel: storage.data.unlockedLevel,
+          levels: storage.data.levels,
+          records: (storage.data.records || []).slice(0, 12),
+          endless: storage.data.endless,
+          dailyBest: storage.data.dailyBest,
+          achievements: storage.data.achievements,
+        };
+        await callRpc('gs_sync_save', {
+          p_token: this.cloudSession.token,
+          p_total_score: storage.getTotalBestScore(),
+          p_unlocked_level: storage.getUnlockedLevel(),
+          p_endless_best: endless.bestScore || 0,
+          p_endless_meters: endless.bestMeters || 0,
+          p_save_blob: compactBlob,
+          p_daily_key: dailyMeta ? dailyMeta.dailyKey : null,
+          p_daily_score: dailyMeta ? dailyMeta.score : 0,
+          p_daily_meters: dailyMeta ? dailyMeta.meters : 0,
+        });
+        this.cloudOnline = true;
+        return true;
+      } catch (_err) {
+        return false;
+      }
+    }
+
+    async addFriendAsync(rawInput, storageStatsLookup) {
+      if (!this.currentUser) {
+        throw new Error('请先注册或登录游戏账号后再添加好友');
+      }
+      const trimmed = String(rawInput || '').trim();
+      if (!trimmed) throw new Error('请输入好友用户名、好友 ID (GS-XXXXXX) 或名片码');
+
+      let queryCode = trimmed;
+      if (trimmed.includes('GSF1:')) {
+        const card = decodeFriendCard(trimmed);
+        queryCode = card.friendCode;
+      }
+
+      if (this.isCloudLoggedIn()) {
+        const added = await callRpc('gs_add_friend', {
+          p_token: this.cloudSession.token,
+          p_query: queryCode,
+        });
+        await this.refreshCloudSocialAsync();
+        return { friend: added, updated: false, isCloud: true };
+      }
+
+      return this.addFriend(rawInput, storageStatsLookup);
+    }
+
+    async removeFriendAsync(friendCode) {
+      if (this.isCloudLoggedIn()) {
+        await callRpc('gs_remove_friend', {
+          p_token: this.cloudSession.token,
+          p_target_code: friendCode,
+        });
+        await this.refreshCloudSocialAsync();
+        return true;
+      }
+      return this.removeFriend(friendCode);
+    }
+
+    async sendCloudPkAsync(toCode, levelId, result, ghost) {
+      if (!this.isCloudLoggedIn() || !toCode || toCode === 'GS-ARIA01') return null;
+      try {
+        return await callRpc('gs_send_pk', {
+          p_token: this.cloudSession.token,
+          p_to_code: toCode,
+          p_level_id: levelId,
+          p_score: result.score,
+          p_time: Number(result.time.toFixed(2)),
+          p_deaths: result.deaths,
+          p_rank: result.rank,
+          p_ghost: downsampleGhost(ghost, 85),
+        });
+      } catch (_err) {
+        return null;
+      }
+    }
+
+    async completeCloudPkAsync(pkId, score, time) {
+      if (!this.isCloudLoggedIn() || !pkId) return null;
+      try {
+        const res = await callRpc('gs_complete_pk', {
+          p_token: this.cloudSession.token,
+          p_pk_id: pkId,
+          p_score: score,
+          p_time: Number(time.toFixed(2)),
+        });
+        await this.refreshCloudSocialAsync();
+        return res;
+      } catch (_err) {
+        return null;
+      }
+    }
+
+    async fetchGlobalLeaderboardAsync(mode) {
+      try {
+        const rows = await callRpc('gs_get_leaderboard', { p_mode: mode || 'CAMPAIGN_TOTAL' });
+        this.cloudOnline = true;
+        return Array.isArray(rows) ? rows : [];
+      } catch (_err) {
+        return [];
+      }
+    }
+
+    // ---- Synchronous Local Fallback Methods (also used in unit tests & offline mode) ----
     register(username, password, avatarIndex) {
       const name = String(username || '').trim();
       const pw = String(password || '');
-      if (name.length < 2 || name.length > 14) {
-        throw new Error('用户名长度需为 2~14 个字符');
-      }
-      if (pw.length < 4) {
-        throw new Error('密码长度至少为 4 位');
-      }
+      if (name.length < 2 || name.length > 14) throw new Error('用户名长度需为 2~14 个字符');
+      if (pw.length < 4) throw new Error('密码长度至少为 4 位');
       if (this.accounts.some((a) => a.username.toLowerCase() === name.toLowerCase())) {
         throw new Error('该用户名已注册，请直接登录或更换用户名');
       }
-
       const account = {
         friendCode: makeFriendCode(name),
         username: name,
         passwordHash: hashPassword(name, pw),
         avatar: Math.max(0, Math.min(AVATARS.length - 1, Number(avatarIndex) || 0)),
         createdAt: new Date().toISOString().slice(0, 10),
-        friends: createDefaultFriends(),
-        pkHistory: [], // [{ opponent, opponentCode, levelId, myScore, oppScore, outcome, date }]
+        friends: [createDefaultTrainer()],
+        pkHistory: [],
       };
-
       this.accounts.push(account);
       this.currentUser = account;
+      this.cloudSession = null;
       this._saveAccounts();
-      this._saveSession();
+      this._saveCloudSession();
+      this._saveLocalSession();
       return account;
     }
 
@@ -306,53 +525,54 @@
       const name = String(username || '').trim();
       const pw = String(password || '');
       const acc = this.accounts.find((a) => a.username.toLowerCase() === name.toLowerCase());
-      if (!acc) {
-        throw new Error('账号不存在，请先注册');
-      }
-      if (acc.passwordHash !== hashPassword(acc.username, pw)) {
-        throw new Error('密码不正确');
-      }
-      if (!Array.isArray(acc.friends) || acc.friends.length === 0) {
-        acc.friends = createDefaultFriends();
-      }
+      if (!acc) throw new Error('账号不存在，请先注册');
+      if (acc.passwordHash !== hashPassword(acc.username, pw)) throw new Error('密码不正确');
+      if (!Array.isArray(acc.friends) || acc.friends.length === 0) acc.friends = [createDefaultTrainer()];
       if (!Array.isArray(acc.pkHistory)) acc.pkHistory = [];
       this.currentUser = acc;
-      this._saveSession();
+      this.cloudSession = null;
+      this._saveCloudSession();
+      this._saveLocalSession();
       return acc;
     }
 
     logout() {
       this.currentUser = null;
-      this._saveSession();
+      this.cloudSession = null;
+      this.cloudFriends = [];
+      this.cloudInbox = [];
+      this.cloudHistory = [];
+      this._saveCloudSession();
+      this._saveLocalSession();
     }
 
     getFriends() {
-      if (!this.currentUser) return createDefaultFriends();
-      if (!Array.isArray(this.currentUser.friends)) {
-        this.currentUser.friends = createDefaultFriends();
+      if (this.isCloudLoggedIn()) {
+        return [createDefaultTrainer()].concat(this.cloudFriends);
       }
+      if (!this.currentUser) return [createDefaultTrainer()];
+      if (!Array.isArray(this.currentUser.friends)) this.currentUser.friends = [createDefaultTrainer()];
       return this.currentUser.friends;
     }
 
+    getPkInbox() {
+      return this.isCloudLoggedIn() ? this.cloudInbox : [];
+    }
+
     getPkHistory() {
+      if (this.isCloudLoggedIn()) return this.cloudHistory;
       if (!this.currentUser || !Array.isArray(this.currentUser.pkHistory)) return [];
       return this.currentUser.pkHistory;
     }
 
     addFriend(rawInput, storageStatsLookup) {
-      if (!this.currentUser) {
-        throw new Error('请先注册或登录游戏账号后再添加好友');
-      }
+      if (!this.currentUser) throw new Error('请先注册或登录游戏账号后再添加好友');
       const trimmed = String(rawInput || '').trim();
       if (!trimmed) throw new Error('请输入好友名片码、链接或好友 ID');
-
       let friendData = null;
-
-      // Case 1: GSF1 friend card or URL containing GSF1
       if (trimmed.includes('GSF1:')) {
         friendData = decodeFriendCard(trimmed);
       } else {
-        // Case 2: Local registered account lookup by Friend Code (GS-XXXXXX) or username
         const local = this.accounts.find(
           (a) =>
             a.friendCode.toUpperCase() === trimmed.toUpperCase() ||
@@ -369,38 +589,27 @@
             endlessBest: stats ? stats.endlessBest : 0,
           };
         } else {
-          throw new Error('未找到该本机账号；跨设备加好友请让对方复制「好友名片码 (GSF1:...)」');
+          throw new Error('未找到该账号，请联网搜索或使用好友名片码 (GSF1:...)');
         }
       }
-
-      if (friendData.friendCode === this.currentUser.friendCode) {
-        throw new Error('不能添加自己为好友');
-      }
-
-      const list = this.getFriends();
+      if (friendData.friendCode === this.currentUser.friendCode) throw new Error('不能添加自己为好友');
+      const list = this.currentUser.friends || [createDefaultTrainer()];
       const existing = list.find((f) => f.friendCode === friendData.friendCode);
       if (existing) {
-        existing.username = friendData.username;
-        existing.avatar = friendData.avatar;
-        existing.totalScore = Math.max(existing.totalScore || 0, friendData.totalScore || 0);
-        existing.unlockedLevel = Math.max(existing.unlockedLevel || 1, friendData.unlockedLevel || 1);
-        existing.endlessBest = Math.max(existing.endlessBest || 0, friendData.endlessBest || 0);
+        Object.assign(existing, friendData);
         this._saveAccounts();
         return { friend: existing, updated: true };
       }
-
-      const entry = Object.assign(
-        { wins: 0, losses: 0, draws: 0, addedAt: new Date().toISOString().slice(0, 10) },
-        friendData
-      );
+      const entry = Object.assign({ wins: 0, losses: 0, draws: 0, addedAt: new Date().toISOString().slice(0, 10) }, friendData);
       list.push(entry);
+      this.currentUser.friends = list;
       this._saveAccounts();
       return { friend: entry, updated: false };
     }
 
     removeFriend(friendCode) {
-      if (!this.currentUser) return false;
-      const list = this.getFriends();
+      if (!this.currentUser || this.currentUser.isCloud) return false;
+      const list = this.currentUser.friends || [];
       const idx = list.findIndex((f) => f.friendCode === friendCode && !f.isTrainer);
       if (idx < 0) return false;
       list.splice(idx, 1);
@@ -415,8 +624,8 @@
       else if (myResult.time < pkChallenge.time) outcome = 'WIN';
       else if (myResult.time > pkChallenge.time) outcome = 'LOSE';
 
-      if (this.currentUser) {
-        const list = this.getFriends();
+      if (this.currentUser && !this.currentUser.isCloud) {
+        const list = this.currentUser.friends || [createDefaultTrainer()];
         let friend = list.find((f) => f.friendCode === pkChallenge.challengerCode);
         if (!friend && pkChallenge.challengerCode !== this.currentUser.friendCode) {
           friend = {
@@ -453,30 +662,6 @@
         this._saveAccounts();
       }
       return outcome;
-    }
-
-    // Optional Supabase REST Cloud Sync helper (zero-code activation if user configures Supabase URL/Key)
-    async syncProfileToCloud(stats) {
-      if (!this.isCloudConfigured() || !this.currentUser) return false;
-      const resp = await fetch(`${this.cloudConfig.url}/rest/v1/gs_profiles`, {
-        method: 'POST',
-        headers: {
-          apikey: this.cloudConfig.anonKey,
-          Authorization: `Bearer ${this.cloudConfig.anonKey}`,
-          'Content-Type': 'application/json',
-          Prefer: 'resolution=merge-duplicates',
-        },
-        body: JSON.stringify({
-          friend_code: this.currentUser.friendCode,
-          username: this.currentUser.username,
-          avatar: this.currentUser.avatar,
-          total_score: stats.totalScore,
-          unlocked_level: stats.unlockedLevel,
-          endless_best: stats.endlessBest,
-          updated_at: new Date().toISOString(),
-        }),
-      });
-      return resp.ok;
     }
   }
 

@@ -70,7 +70,22 @@
       this._applyTouchControlsVisibility();
       this.ui.showMenu();
       this._checkUrlDeepLinks();
+      this._initCloudSession();
       this.startLoop();
+    }
+
+    async _initCloudSession() {
+      const restored = await this.account.restoreCloudSessionAsync();
+      if (restored && restored.user) {
+        this.storage.switchStorageKey(this.account.getActiveStorageKey(), false);
+        if (restored.saveBlob) this.storage.mergeCloudSave(restored.saveBlob);
+        this.storage.updateSettings({ playerName: restored.user.username });
+        this.ui.refreshAccountAndBadges();
+        const inboxCount = this.account.getPkInbox().length;
+        if (inboxCount > 0) {
+          this.ui.showToast(`云端已同步：你有 ${inboxCount} 封好友 PK 战书待应战！`);
+        }
+      }
     }
 
     _checkUrlDeepLinks() {
@@ -115,21 +130,29 @@
       }
     }
 
-    registerAccount(username, password, avatarIndex) {
+    async registerAccountAsync(username, password, avatarIndex) {
       const wasGuest = !this.account.getCurrentUser();
-      const acc = this.account.register(username, password, avatarIndex);
+      const { user, saveBlob, isCloud } = await this.account.registerAsync(username, password, avatarIndex);
       this.storage.switchStorageKey(this.account.getActiveStorageKey(), wasGuest);
-      this.storage.updateSettings({ playerName: acc.username });
+      if (saveBlob) this.storage.mergeCloudSave(saveBlob);
+      this.storage.updateSettings({ playerName: user.username });
       this.audio.applySettings(this.storage.getSettings());
-      return acc;
+      if (isCloud) {
+        this.account.syncCloudSaveAsync(this.storage).catch(() => {});
+      }
+      return { user, isCloud };
     }
 
-    loginAccount(username, password) {
-      const acc = this.account.login(username, password);
+    async loginAccountAsync(username, password) {
+      const { user, saveBlob, isCloud } = await this.account.loginAsync(username, password);
       this.storage.switchStorageKey(this.account.getActiveStorageKey(), false);
-      this.storage.updateSettings({ playerName: acc.username });
+      if (saveBlob) this.storage.mergeCloudSave(saveBlob);
+      this.storage.updateSettings({ playerName: user.username });
       this.audio.applySettings(this.storage.getSettings());
-      return acc;
+      if (isCloud) {
+        this.account.syncCloudSaveAsync(this.storage).catch(() => {});
+      }
+      return { user, isCloud };
     }
 
     logoutAccount() {
@@ -607,7 +630,7 @@
         return;
       }
 
-      // PK Challenge Recording Mode -> generate GSPK1 challenge code to send to friend!
+      // PK Challenge Recording Mode -> push directly to friend's Cloud Inbox + generate GSPK1 fallback link!
       if (this.mode === 'PK_CHALLENGE' && GS.AccountCodec) {
         const user = this.account.getCurrentUser();
         const pkCode = GS.AccountCodec.encodePkChallenge({
@@ -622,18 +645,38 @@
           ghost: this.ghostRecording,
         });
         this.lastPkCode = pkCode;
+        const target = this.activePkTargetFriend;
+        let cloudDelivered = false;
+        if (target && !target.isTrainer && this.account.isCloudLoggedIn()) {
+          this.account
+            .sendCloudPkAsync(target.friendCode, result.levelId, result, this.ghostRecording)
+            .then((sent) => {
+              if (sent) {
+                this.ui.showToast(`云端 PK 战书已直达「${target.username}」的收件箱！`);
+              }
+            })
+            .catch(() => {});
+          cloudDelivered = true;
+        }
         this.ui.showPkResult({
           kind: 'SEND',
-          targetName: this.activePkTargetFriend ? this.activePkTargetFriend.username : '好友',
+          targetName: target ? target.username : '好友',
           myResult: result,
           pkCode,
+          cloudDelivered,
         });
         return;
       }
 
-      // PK Accept Live Duel Mode -> compare score/time, record W/L & offer counter-PK!
+      // PK Accept Live Duel Mode -> compare score/time, settle in Cloud DB & offer counter-PK!
       if (this.mode === 'PK_ACCEPT' && this.activePkChallenge && GS.AccountCodec) {
         const outcome = this.account.recordPkOutcome(this.activePkChallenge, result);
+        if (this.activePkChallenge.id && this.account.isCloudLoggedIn()) {
+          this.account
+            .completeCloudPkAsync(this.activePkChallenge.id, result.score, result.time)
+            .then(() => this.ui.refreshAccountAndBadges())
+            .catch(() => {});
+        }
         const user = this.account.getCurrentUser();
         const counterCode = GS.AccountCodec.encodePkChallenge({
           challengerCode: user ? user.friendCode : 'GS-GUEST',
@@ -682,6 +725,11 @@
       if (ch1Done) this.unlockAchievement('chapter1_clear');
       const allDone = GS.LEVELS.every((l) => Boolean(this.storage.getLevelStats(l.id)));
       if (allDone) this.unlockAchievement('all_clear');
+
+      // Sync cloud save & Global Leaderboard
+      if (this.account.isCloudLoggedIn()) {
+        this.account.syncCloudSaveAsync(this.storage).catch(() => {});
+      }
 
       this.ui.showLevelComplete(result, isNewBest, this.currentLevelIndex + 1 < GS.LEVELS.length, false);
     }
@@ -743,6 +791,14 @@
                       date: GS.Social ? GS.Social.getTodayDateKey() : new Date().toISOString().slice(0, 10),
                     };
                     this.storage.addRivalEntry(Object.assign({ isSelf: true }, this.lastChallengeEntry));
+                    if (this.account.isCloudLoggedIn()) {
+                      this.account
+                        .syncCloudSaveAsync(
+                          this.storage,
+                          dKey ? { dailyKey: dKey, score: this.world.score, meters: this.world.endlessMeters || 0 } : null
+                        )
+                        .catch(() => {});
+                    }
                     this.ui.showEndlessFailed(this.world, endRes.isNewBest, endRes.stats);
                   } else if (this.storage.getSettings().instantRespawn) {
                     this.respawnFromCheckpoint(true);

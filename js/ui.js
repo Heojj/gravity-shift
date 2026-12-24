@@ -44,6 +44,8 @@
         menuAccountAvatar: id('menu-account-avatar'),
         menuAccountName: id('menu-account-name'),
         menuAccountCode: id('menu-account-code'),
+        menuPkBadge: id('menu-pk-badge'),
+        tabPkBadge: id('tab-pk-badge'),
         menuBestScore: id('menu-best-score'),
         menuRelicCount: id('menu-relic-count'),
         menuProgress: id('menu-progress'),
@@ -76,8 +78,14 @@
         friendInput: id('friend-input'),
         pkLevelSelect: id('pk-level-select'),
         friendsList: id('friends-list'),
+        pkInboxList: id('pk-inbox-list'),
         pkCodeInput: id('pk-code-input'),
         pkHistoryBody: id('pk-history-body'),
+        cloudStatusPill: id('cloud-status-pill'),
+        tabGlobalRecords: id('tab-global-records'),
+        paneGlobalRecords: id('pane-global-records'),
+        globalModeSelect: id('global-mode-select'),
+        globalBody: id('global-body'),
         pkResultEyebrow: id('pk-result-eyebrow'),
         pkResultTitle: id('pk-result-title'),
         pkResultBadge: id('pk-result-badge'),
@@ -201,24 +209,25 @@
         });
       }
 
-      click('btn-auth-register', () => {
+      click('btn-auth-register', async () => {
         try {
           const u = this.els.authUsername ? this.els.authUsername.value : '';
           const p = this.els.authPassword ? this.els.authPassword.value : '';
-          const acc = this.game.registerAccount(u, p, this._selectedAvatar);
+          this.showToast('正在连接云端注册账号…');
+          const { user, isCloud } = await this.game.registerAccountAsync(u, p, this._selectedAvatar);
           if (this.els.authPassword) this.els.authPassword.value = '';
           this._syncSettingsUI();
           this._refreshMenuStats();
           if (this._pendingFriendCode) {
             try {
-              const { friend } = this.game.account.addFriend(this._pendingFriendCode);
+              const { friend } = await this.game.account.addFriendAsync(this._pendingFriendCode);
               this.showToast(`注册成功！已自动添加好友「${friend.username}」`);
               this._pendingFriendCode = null;
             } catch (_e) {
-              this.showToast(`注册成功！你的好友 ID：${acc.friendCode}`);
+              this.showToast(`${isCloud ? '云端' : '本地'}注册成功！你的好友 ID：${user.friendCode}`);
             }
           } else {
-            this.showToast(`注册成功！你的好友 ID：${acc.friendCode}`);
+            this.showToast(`${isCloud ? '云端账号' : '本地账号'}注册成功！好友 ID：${user.friendCode}`);
           }
           this._renderSocialHub();
         } catch (err) {
@@ -226,15 +235,21 @@
         }
       });
 
-      click('btn-auth-login', () => {
+      click('btn-auth-login', async () => {
         try {
           const u = this.els.authUsername ? this.els.authUsername.value : '';
           const p = this.els.authPassword ? this.els.authPassword.value : '';
-          const acc = this.game.loginAccount(u, p);
+          this.showToast('正在登录并同步云端存档…');
+          const { user, isCloud } = await this.game.loginAccountAsync(u, p);
           if (this.els.authPassword) this.els.authPassword.value = '';
           this._syncSettingsUI();
           this._refreshMenuStats();
-          this.showToast(`欢迎回来，${acc.username}！`);
+          const inboxN = this.game.account.getPkInbox().length;
+          this.showToast(
+            inboxN > 0
+              ? `欢迎回来 ${user.username}！你有 ${inboxN} 封好友 PK 战书待应战`
+              : `欢迎回来，${user.username}（${isCloud ? '云端已同步' : '本地模式'}）`
+          );
           this._renderSocialHub();
         } catch (err) {
           this.showToast(err.message || '登录失败', 'danger');
@@ -255,24 +270,49 @@
         const stats = this.game.getMyProfileStats();
         const card = GS.AccountCodec.encodeFriendCard(Object.assign({}, user, stats));
         const url = GS.AccountCodec.buildFriendUrl(card);
-        const text = `【GRAVITY SHIFT · 零界引力】来加我游戏好友一起 PK！\n探索者：${user.username} (${user.friendCode})\n点击直达加好友：${url}\n或复制名片码：${card}`;
+        const text = `【GRAVITY SHIFT · 零界引力】来加我游戏好友一起 PK！\n探索者：${user.username}（云端好友 ID：${user.friendCode}）\n点击直达加好友：${url}\n或在游戏中直接搜索 ID：${user.friendCode}`;
         if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(text).catch(() => {});
-        this.showToast('好友名片链接与名片码已复制，快发给好友吧！');
+        this.showToast('好友 ID 与直达名片链接已复制！');
       });
 
-      click('btn-add-friend', () => {
+      click('btn-add-friend', async () => {
         try {
           const raw = this.els.friendInput ? this.els.friendInput.value : '';
-          const { friend, updated } = this.game.account.addFriend(raw, (fc) =>
+          const { friend, updated, isCloud } = await this.game.account.addFriendAsync(raw, (fc) =>
             GS.StorageManager.readStatsForKey(`${GS.CONFIG.STORAGE_KEY}_u_${fc}`)
           );
           if (this.els.friendInput) this.els.friendInput.value = '';
-          this.showToast(updated ? `已更新好友「${friend.username}」战绩档案` : `添加好友成功：${friend.username} (${friend.friendCode})`);
+          this.showToast(
+            isCloud
+              ? `云端互加好友成功：${friend.username} (${friend.friendCode})`
+              : updated
+              ? `已更新好友「${friend.username}」战绩档案`
+              : `添加好友成功：${friend.username} (${friend.friendCode})`
+          );
           this._renderSocialHub();
         } catch (err) {
           this.showToast(err.message || '添加好友失败', 'danger');
         }
       });
+
+      click('btn-refresh-cloud', async () => {
+        if (!this.game.account.isCloudLoggedIn()) {
+          this.showToast('请先登录云端账号后再同步');
+          return;
+        }
+        await this.game.account.refreshCloudSocialAsync();
+        this._refreshMenuStats();
+        this._renderSocialHub();
+        this.showToast('云端好友列表与 PK 收件箱已刷新');
+      });
+
+      click('tab-global-records', () => {
+        this._switchRecordsTab('global');
+        this._loadGlobalLeaderboard();
+      });
+      if (this.els.globalModeSelect) {
+        this.els.globalModeSelect.addEventListener('change', () => this._loadGlobalLeaderboard());
+      }
 
       click('btn-accept-pk-code', () => {
         try {
@@ -559,11 +599,36 @@
     }
 
     _switchRecordsTab(tab) {
+      const isLocal = tab === 'local';
       const isRivals = tab === 'rivals';
-      if (this.els.tabLocalRecords) this.els.tabLocalRecords.classList.toggle('is-active', !isRivals);
+      const isGlobal = tab === 'global';
+      if (this.els.tabLocalRecords) this.els.tabLocalRecords.classList.toggle('is-active', isLocal);
       if (this.els.tabRivalRecords) this.els.tabRivalRecords.classList.toggle('is-active', isRivals);
-      if (this.els.paneLocalRecords) this.els.paneLocalRecords.style.display = isRivals ? 'none' : 'block';
+      if (this.els.tabGlobalRecords) this.els.tabGlobalRecords.classList.toggle('is-active', isGlobal);
+      if (this.els.paneLocalRecords) this.els.paneLocalRecords.style.display = isLocal ? 'block' : 'none';
       if (this.els.paneRivalRecords) this.els.paneRivalRecords.style.display = isRivals ? 'block' : 'none';
+      if (this.els.paneGlobalRecords) this.els.paneGlobalRecords.style.display = isGlobal ? 'block' : 'none';
+    }
+
+    async _loadGlobalLeaderboard() {
+      if (!this.els.globalBody) return;
+      this.els.globalBody.innerHTML = '<tr><td colspan="5" class="empty-row">正在拉取全服实时排行榜…</td></tr>';
+      let mode = this.els.globalModeSelect ? this.els.globalModeSelect.value : 'CAMPAIGN_TOTAL';
+      if (mode === 'DAILY_TODAY' && GS.Social) {
+        mode = 'DAILY_' + GS.Social.getTodayDateKey();
+      }
+      const rows = await this.game.account.fetchGlobalLeaderboardAsync(mode);
+      if (!rows.length) {
+        this.els.globalBody.innerHTML = '<tr><td colspan="5" class="empty-row">该榜单暂无全服记录，登录云端账号通关即可抢占榜首！</td></tr>';
+        return;
+      }
+      const me = this.game.account.getCurrentUser();
+      this.els.globalBody.innerHTML = rows
+        .map((r, idx) => {
+          const isMe = me && me.friendCode === r.friendCode;
+          return `<tr class="${isMe ? 'self-row' : ''}"><td>#${idx + 1}</td><td>${r.username}${isMe ? ' (我)' : ''}</td><td>${r.friendCode}</td><td class="num-accent">${r.score}</td><td>${r.metric || r.date}</td></tr>`;
+        })
+        .join('');
     }
 
     _importRivalFromInput() {
@@ -610,13 +675,27 @@
           this.els.menuAccountAvatar.textContent = av.glyph;
           this.els.menuAccountAvatar.style.color = av.color;
           this.els.menuAccountName.textContent = user.username;
-          this.els.menuAccountCode.textContent = user.friendCode;
+          this.els.menuAccountCode.textContent = `${user.isCloud ? '☁ ' : ''}${user.friendCode}`;
         } else {
           this.els.menuAccountAvatar.textContent = '○';
           this.els.menuAccountAvatar.style.color = '#94a3b8';
           this.els.menuAccountName.textContent = '游客模式';
-          this.els.menuAccountCode.textContent = '点击注册 / 登录';
+          this.els.menuAccountCode.textContent = '点击云端注册 / 登录';
         }
+      }
+
+      const inboxCount = this.game.account ? this.game.account.getPkInbox().length : 0;
+      [this.els.menuPkBadge, this.els.tabPkBadge].forEach((b) => {
+        if (!b) return;
+        b.textContent = String(inboxCount);
+        b.style.display = inboxCount > 0 ? 'inline-flex' : 'none';
+      });
+    }
+
+    refreshAccountAndBadges() {
+      this._refreshMenuStats();
+      if (this.els.modalSocialHub && this.els.modalSocialHub.classList.contains('is-open')) {
+        this._renderSocialHub();
       }
     }
 
@@ -625,6 +704,15 @@
       this._renderSocialHub();
       this._switchSocialTab(tab || 'account');
       this.openModal(this.els.modalSocialHub);
+      if (this.game.account.isCloudLoggedIn()) {
+        this.game.account
+          .refreshCloudSocialAsync()
+          .then(() => {
+            this._refreshMenuStats();
+            this._renderSocialHub();
+          })
+          .catch(() => {});
+      }
     }
 
     _switchSocialTab(tab) {
@@ -707,14 +795,52 @@
           });
           const delBtn = row.querySelector('[data-del-friend]');
           if (delBtn) {
-            delBtn.addEventListener('click', () => {
+            delBtn.addEventListener('click', async () => {
               this.game.audio.playUiClick();
-              this.game.account.removeFriend(f.friendCode);
+              await this.game.account.removeFriendAsync(f.friendCode);
               this._renderSocialHub();
             });
           }
           this.els.friendsList.appendChild(row);
         });
+      }
+
+      if (this.els.cloudStatusPill) {
+        this.els.cloudStatusPill.textContent = this.game.account.isCloudLoggedIn()
+          ? '● 云端联机已连接'
+          : '○ 未登录云端（登录后自动跨设备同步）';
+        this.els.cloudStatusPill.className =
+          'cloud-pill ' + (this.game.account.isCloudLoggedIn() ? 'is-online' : '');
+      }
+
+      // Render Live Cloud PK Inbox (Pending Challenges)
+      if (this.els.pkInboxList) {
+        const inbox = this.game.account.getPkInbox();
+        this.els.pkInboxList.innerHTML = '';
+        if (!inbox.length) {
+          this.els.pkInboxList.innerHTML = '<div class="empty-inbox">暂无待应战的云端好友战书。去好友列表点「⚔ 发起 PK」即可把战书直发对方收件箱！</div>';
+        } else {
+          inbox.forEach((pk) => {
+            const av = avs[pk.challengerAvatar] || avs[0];
+            const card = document.createElement('div');
+            card.className = 'friend-card pk-inbox-card';
+            card.innerHTML = `
+              <div class="friend-left">
+                <div class="friend-avatar" style="color:${av.color}">${av.glyph}</div>
+                <div>
+                  <div class="friend-name">${pk.challengerName} <span class="tag tag-red">第 ${pk.levelId} 关战书</span></div>
+                  <div class="friend-meta">擂主得分 ${pk.score} · 用时 ${pk.time}s · 评级 ${pk.rank}</div>
+                </div>
+              </div>
+              <button class="btn btn-gold btn-sm" type="button">⚔ 立即应战</button>
+            `;
+            card.querySelector('button').addEventListener('click', () => {
+              this.game.audio.playUiClick();
+              this.game.acceptPkChallenge(pk);
+            });
+            this.els.pkInboxList.appendChild(card);
+          });
+        }
       }
 
       // Render PK History
@@ -725,7 +851,14 @@
         } else {
           this.els.pkHistoryBody.innerHTML = hist
             .map((h) => {
-              const tag = h.outcome === 'WIN' ? '<span class="rank-pill rank-S">胜</span>' : h.outcome === 'LOSE' ? '<span class="tag tag-red">负</span>' : '<span class="rank-pill rank-C">平</span>';
+              const tag =
+                h.outcome === 'WIN'
+                  ? '<span class="rank-pill rank-S">胜</span>'
+                  : h.outcome === 'LOSE'
+                  ? '<span class="tag tag-red">负</span>'
+                  : h.outcome === 'PENDING'
+                  ? '<span class="tag tag-cyan">待应战</span>'
+                  : '<span class="rank-pill rank-C">平</span>';
               return `<tr><td>${h.opponent}</td><td>第 ${h.levelId} 关</td><td class="num-accent">${h.myScore} vs ${h.oppScore}</td><td>${h.myTime}s</td><td>${tag}</td></tr>`;
             })
             .join('');
@@ -735,8 +868,12 @@
 
     showPkResult(info) {
       if (info.kind === 'SEND') {
-        if (this.els.pkResultEyebrow) this.els.pkResultEyebrow.textContent = 'PK CHALLENGE READY';
-        if (this.els.pkResultTitle) this.els.pkResultTitle.textContent = `向「${info.targetName}」的战书已录制完成`;
+        if (this.els.pkResultEyebrow) this.els.pkResultEyebrow.textContent = info.cloudDelivered ? 'CLOUD PK DISPATCHED' : 'PK CHALLENGE READY';
+        if (this.els.pkResultTitle) {
+          this.els.pkResultTitle.textContent = info.cloudDelivered
+            ? `云端战书已发送给「${info.targetName}」`
+            : `向「${info.targetName}」的战书已录制完成`;
+        }
         if (this.els.pkResultBadge) {
           this.els.pkResultBadge.textContent = '⚔';
           this.els.pkResultBadge.className = 'complete-rank rank-A';

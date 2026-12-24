@@ -48,6 +48,50 @@
       }
     }
 
+    mergeCloudSave(blob) {
+      if (!blob || typeof blob !== 'object') return;
+      const rankOrder = { S: 4, A: 3, B: 2, C: 1 };
+      if (typeof blob.unlockedLevel === 'number') {
+        this.data.unlockedLevel = Math.max(this.data.unlockedLevel || 1, blob.unlockedLevel);
+      }
+      if (blob.levels && typeof blob.levels === 'object') {
+        for (const id of Object.keys(blob.levels)) {
+          const remote = blob.levels[id];
+          const cur = this.data.levels[id];
+          if (!cur) {
+            this.data.levels[id] = Object.assign({}, remote);
+          } else {
+            cur.bestScore = Math.max(cur.bestScore || 0, remote.bestScore || 0);
+            cur.bestTime = Math.min(cur.bestTime || 9999, remote.bestTime || 9999);
+            cur.minDeaths = Math.min(cur.minDeaths ?? 999, remote.minDeaths ?? 999);
+            if ((rankOrder[remote.bestRank] || 0) > (rankOrder[cur.bestRank] || 0)) {
+              cur.bestRank = remote.bestRank;
+            }
+            cur.relicCollected = Boolean(cur.relicCollected || remote.relicCollected);
+          }
+        }
+      }
+      if (blob.endless && typeof blob.endless === 'object') {
+        const curE = this.getEndlessStats();
+        this.data.endless = {
+          bestScore: Math.max(curE.bestScore, Number(blob.endless.bestScore) || 0),
+          bestMeters: Math.max(curE.bestMeters, Number(blob.endless.bestMeters) || 0),
+          bestChunks: Math.max(curE.bestChunks, Number(blob.endless.bestChunks) || 0),
+        };
+      }
+      if (blob.dailyBest && typeof blob.dailyBest === 'object') {
+        for (const k of Object.keys(blob.dailyBest)) {
+          const r = blob.dailyBest[k];
+          const c = this.data.dailyBest[k];
+          if (!c || (r.bestScore || 0) > (c.bestScore || 0)) this.data.dailyBest[k] = r;
+        }
+      }
+      if (blob.achievements && typeof blob.achievements === 'object') {
+        this.data.achievements = Object.assign({}, blob.achievements, this.data.achievements);
+      }
+      this.save();
+    }
+
     static readStatsForKey(key) {
       try {
         if (typeof localStorage === 'undefined') return null;

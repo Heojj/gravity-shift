@@ -103,7 +103,7 @@
 
       <div class="menu-layout">
         <div class="menu-brand">
-          <div class="brand-badge">EXPERIMENTAL FACILITY // NODE-09 · v1.5</div>
+          <div class="brand-badge">EXPERIMENTAL FACILITY // NODE-09 · v1.6 CLOUD</div>
           <h1 class="game-logo">
             <span class="logo-top">GRAVITY</span>
             <span class="logo-bottom">SHIFT</span>
@@ -119,7 +119,7 @@
               <span>开始探索</span>
             </button>
             <div class="menu-actions-grid">
-              <button id="btn-social-hub" class="btn btn-pk" type="button">⚔ 好友 PK / 账号</button>
+              <button id="btn-social-hub" class="btn btn-pk" type="button">⚔ 好友 PK / 账号 <span id="menu-pk-badge" class="unread-badge" style="display:none">0</span></button>
               <button id="btn-daily" class="btn btn-gold" type="button">⚡ 每日挑战</button>
               <button id="btn-endless" class="btn btn-accent" type="button">∞ 无尽奔袭</button>
               <button id="btn-levels" class="btn btn-secondary" type="button">关卡选择</button>
@@ -275,7 +275,8 @@
         <div id="records-summary" class="records-summary"></div>
         <div class="records-tabs">
           <button id="tab-local-records" class="tab-btn is-active" type="button">个人纪录</button>
-          <button id="tab-rival-records" class="tab-btn" type="button">好友挑战榜</button>
+          <button id="tab-global-records" class="tab-btn" type="button">🌐 全服排行榜</button>
+          <button id="tab-rival-records" class="tab-btn" type="button">好友战绩榜</button>
         </div>
         <div id="pane-local-records" class="table-wrap">
           <table class="records-table">
@@ -291,6 +292,30 @@
             </thead>
             <tbody id="records-body"></tbody>
           </table>
+        </div>
+        <div id="pane-global-records" style="display:none">
+          <div class="pk-level-bar" style="margin-bottom:10px">
+            <span>选择全服榜单：</span>
+            <select id="global-mode-select" class="select-input">
+              <option value="CAMPAIGN_TOTAL">主线总最高分榜</option>
+              <option value="ENDLESS">无尽奔袭榜</option>
+              <option value="DAILY_TODAY">今日每日挑战榜</option>
+            </select>
+          </div>
+          <div class="table-wrap">
+            <table class="records-table">
+              <thead>
+                <tr>
+                  <th>排名</th>
+                  <th>探索者</th>
+                  <th>好友 ID</th>
+                  <th>得分</th>
+                  <th>成绩</th>
+                </tr>
+              </thead>
+              <tbody id="global-body"></tbody>
+            </table>
+          </div>
         </div>
         <div id="pane-rival-records" style="display:none">
           <div class="editor-share-bar" style="margin-bottom:12px">
@@ -330,7 +355,7 @@
         <div class="records-tabs">
           <button id="tab-social-account" class="tab-btn is-active" type="button">账号注册 / 档案</button>
           <button id="tab-social-friends" class="tab-btn" type="button">好友列表 / 发起 PK</button>
-          <button id="tab-social-pk" class="tab-btn" type="button">应战 PK / 对战记录</button>
+          <button id="tab-social-pk" class="tab-btn" type="button">PK 收件箱 / 战绩 <span id="tab-pk-badge" class="unread-badge" style="display:none">0</span></button>
         </div>
 
         <!-- Tab 1: Account Register / Login / Profile -->
@@ -375,8 +400,12 @@
 
         <!-- Tab 2: Friends List & Start PK -->
         <div id="pane-social-friends" style="display:none">
+          <div class="cloud-bar">
+            <span id="cloud-status-pill" class="cloud-pill">○ 检查云端状态…</span>
+            <button id="btn-refresh-cloud" class="btn btn-ghost btn-sm" type="button">↻ 同步云端</button>
+          </div>
           <div class="editor-share-bar" style="margin-bottom:12px">
-            <input id="friend-input" class="text-input code-input" type="text" placeholder="粘贴好友名片码 (GSF1:...) / 好友链接 / 同机 ID" />
+            <input id="friend-input" class="text-input code-input" type="text" placeholder="直接输入好友用户名或好友 ID (GS-XXXXXX) 全网添加" />
             <button id="btn-add-friend" class="btn btn-primary btn-sm" type="button">+ 添加好友</button>
           </div>
           <div class="pk-level-bar">
@@ -388,9 +417,11 @@
 
         <!-- Tab 3: Accept PK Challenge & Battle History -->
         <div id="pane-social-pk" style="display:none">
+          <div class="field-label">☁ 收到的好友 PK 战书（待应战）</div>
+          <div id="pk-inbox-list" class="friends-list" style="margin-bottom:14px;max-height:170px"></div>
           <div class="editor-share-bar" style="margin-bottom:14px">
-            <input id="pk-code-input" class="text-input code-input" type="text" placeholder="粘贴好友发来的 PK 战书码 (GSPK1:...) 或战书链接" />
-            <button id="btn-accept-pk-code" class="btn btn-gold btn-sm" type="button">⚔ 立即同屏应战</button>
+            <input id="pk-code-input" class="text-input code-input" type="text" placeholder="也可手动粘贴离线 PK 战书码 (GSPK1:...) 或链接" />
+            <button id="btn-accept-pk-code" class="btn btn-gold btn-sm" type="button">⚔ 应战</button>
           </div>
           <div class="table-wrap">
             <table class="records-table">
