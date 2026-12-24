@@ -14,6 +14,16 @@
         left: false,
         right: false,
       };
+      this.padHeld = {
+        left: false,
+        right: false,
+      };
+      this._padPrev = {
+        jump: false,
+        flip: false,
+        pause: false,
+        restart: false,
+      };
       this.jumpBufferTimer = 0;
       this.flipBufferTimer = 0;
       this.callbacks = {
@@ -183,6 +193,8 @@
       this.held.flip = false;
       this.touchHeld.left = false;
       this.touchHeld.right = false;
+      this.padHeld.left = false;
+      this.padHeld.right = false;
       this.jumpBufferTimer = 0;
       this.flipBufferTimer = 0;
       for (const entry of this._touchPointers.values()) {
@@ -199,9 +211,50 @@
       this.flipBufferTimer = GS.CONFIG.FLIP_BUFFER;
     }
 
+    pollGamepad() {
+      if (typeof navigator === 'undefined' || !navigator.getGamepads) return;
+      const pads = navigator.getGamepads();
+      let pad = null;
+      for (let i = 0; i < pads.length; i++) {
+        if (pads[i] && pads[i].connected) {
+          pad = pads[i];
+          break;
+        }
+      }
+      if (!pad) {
+        this.padHeld.left = false;
+        this.padHeld.right = false;
+        return;
+      }
+
+      const btn = (idx) => Boolean(pad.buttons[idx] && pad.buttons[idx].pressed);
+      const axisX = pad.axes && pad.axes.length > 0 ? pad.axes[0] : 0;
+
+      this.padHeld.left = axisX < -0.35 || btn(14);
+      this.padHeld.right = axisX > 0.35 || btn(15);
+
+      const jumpNow = btn(0); // A / Cross
+      const flipNow = btn(2) || btn(5) || btn(7) || btn(4); // X / Square / RB / RT / LB
+      const pauseNow = btn(9); // Start
+      const restartNow = btn(3) || btn(8); // Y / Triangle / Back
+
+      if ((jumpNow || flipNow || pauseNow || restartNow || this.padHeld.left || this.padHeld.right) && this.callbacks.anyInput) {
+        this.callbacks.anyInput();
+      }
+      if (jumpNow && !this._padPrev.jump) this.triggerJump();
+      if (flipNow && !this._padPrev.flip) this.triggerFlip();
+      if (pauseNow && !this._padPrev.pause && this.callbacks.pause) this.callbacks.pause();
+      if (restartNow && !this._padPrev.restart && this.callbacks.restart) this.callbacks.restart();
+
+      this._padPrev.jump = jumpNow;
+      this._padPrev.flip = flipNow;
+      this._padPrev.pause = pauseNow;
+      this._padPrev.restart = restartNow;
+    }
+
     getMoveAxis() {
-      const left = this.held.left || this.touchHeld.left;
-      const right = this.held.right || this.touchHeld.right;
+      const left = this.held.left || this.touchHeld.left || this.padHeld.left;
+      const right = this.held.right || this.touchHeld.right || this.padHeld.right;
       return (right ? 1 : 0) - (left ? 1 : 0);
     }
 

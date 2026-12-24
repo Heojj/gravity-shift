@@ -17,6 +17,7 @@
       this.bgmRunning = false;
       this.bgmPaused = false;
       this.gravityInverted = false;
+      this.sectorTheme = 0;
     }
 
     ensureContext() {
@@ -70,7 +71,17 @@
     setGravityMood(isInverted) {
       this.gravityInverted = Boolean(isInverted);
       if (this.ctx && this.bgmFilter) {
-        this.bgmFilter.frequency.setTargetAtTime(isInverted ? 1750 : 1050, this.ctx.currentTime, 0.08);
+        this.bgmFilter.frequency.setTargetAtTime(isInverted ? 1850 : 1080, this.ctx.currentTime, 0.08);
+      }
+    }
+
+    setSectorTheme(themeIndex) {
+      const next = Math.max(0, Number(themeIndex) || 0) % 5;
+      if (this.sectorTheme === next) return;
+      this.sectorTheme = next;
+      if (this.bgmRunning) {
+        this.stopBGM();
+        this.startBGM();
       }
     }
 
@@ -86,14 +97,41 @@
       if (!this.ensureContext() || !this.settings.bgmEnabled || this.bgmRunning) return;
       this.bgmRunning = true;
 
-      // Ambient sci-fi minor arpeggio + sub pulse (C minor / cyberpunk feel)
-      const bassNotes = [65.41, 65.41, 77.78, 58.27]; // C2, C2, Eb2, Bb1
-      const arpNotes = [
-        261.63, 311.13, 392.0, 466.16,
-        392.0, 311.13, 293.66, 392.0,
-        261.63, 311.13, 523.25, 466.16,
-        392.0, 349.23, 311.13, 293.66,
+      // Five distinct sci-fi musical tracks per sector mood (tempos, basslines, arps & percussion)
+      const tracks = [
+        {
+          ms: 230,
+          perc: false,
+          bass: [65.41, 65.41, 77.78, 58.27], // C minor ambient
+          arp: [261.63, 311.13, 392.0, 466.16, 392.0, 311.13, 293.66, 392.0, 261.63, 311.13, 523.25, 466.16, 392.0, 349.23, 311.13, 293.66],
+        },
+        {
+          ms: 195,
+          perc: true,
+          bass: [55.0, 55.0, 65.41, 49.0], // A minor driving corridor
+          arp: [220.0, 261.63, 329.63, 392.0, 329.63, 261.63, 246.94, 329.63, 220.0, 329.63, 440.0, 392.0, 329.63, 293.66, 261.63, 246.94],
+        },
+        {
+          ms: 215,
+          perc: false,
+          bass: [73.42, 65.41, 58.27, 65.41], // D Dorian quantum maze
+          arp: [293.66, 349.23, 440.0, 493.88, 587.33, 493.88, 440.0, 349.23, 293.66, 329.63, 440.0, 523.25, 440.0, 392.0, 349.23, 329.63],
+        },
+        {
+          ms: 180,
+          perc: true,
+          bass: [82.41, 82.41, 73.42, 61.74], // E minor runaway lab
+          arp: [329.63, 392.0, 493.88, 587.33, 493.88, 392.0, 369.99, 493.88, 329.63, 493.88, 659.25, 587.33, 493.88, 440.0, 392.0, 369.99],
+        },
+        {
+          ms: 165,
+          perc: true,
+          bass: [65.41, 77.78, 87.31, 58.27], // High-energy Singularity Synthwave
+          arp: [261.63, 392.0, 311.13, 523.25, 466.16, 392.0, 311.13, 466.16, 261.63, 392.0, 523.25, 622.25, 587.33, 523.25, 466.16, 392.0],
+        },
       ];
+
+      const tr = tracks[this.sectorTheme % tracks.length];
 
       const scheduleTick = () => {
         if (!this.bgmRunning || !this.ctx || !this.settings.bgmEnabled) return;
@@ -104,37 +142,66 @@
 
         // Pulsing sub bass every 4 steps
         if (step % 4 === 0) {
-          const bassFreq = bassNotes[Math.floor(step / 4) % bassNotes.length];
+          const bassFreq = tr.bass[Math.floor(step / 4) % tr.bass.length];
           const osc = this.ctx.createOscillator();
           const gain = this.ctx.createGain();
           osc.type = 'sawtooth';
           osc.frequency.setValueAtTime(bassFreq, now);
           gain.gain.setValueAtTime(0.001, now);
-          gain.gain.linearRampToValueAtTime(0.28, now + 0.04);
-          gain.gain.exponentialRampToValueAtTime(0.001, now + 0.72);
+          gain.gain.linearRampToValueAtTime(0.27, now + 0.03);
+          gain.gain.exponentialRampToValueAtTime(0.001, now + 0.62);
           osc.connect(gain);
           gain.connect(this.bgmFilter);
           osc.start(now);
-          osc.stop(now + 0.75);
+          osc.stop(now + 0.65);
+
+          // Crisp synth kick on energetic tracks
+          if (tr.perc) {
+            const kick = this.ctx.createOscillator();
+            const kGain = this.ctx.createGain();
+            kick.type = 'sine';
+            kick.frequency.setValueAtTime(125, now);
+            kick.frequency.exponentialRampToValueAtTime(38, now + 0.11);
+            kGain.gain.setValueAtTime(0.28, now);
+            kGain.gain.exponentialRampToValueAtTime(0.001, now + 0.13);
+            kick.connect(kGain);
+            kGain.connect(this.bgmGain);
+            kick.start(now);
+            kick.stop(now + 0.14);
+          }
+        }
+
+        // Off-beat subtle hi-hat tick on energetic tracks
+        if (tr.perc && step % 2 === 1) {
+          const hat = this.ctx.createOscillator();
+          const hGain = this.ctx.createGain();
+          hat.type = 'square';
+          hat.frequency.setValueAtTime(3800 + (step % 4) * 320, now);
+          hGain.gain.setValueAtTime(0.032, now);
+          hGain.gain.exponentialRampToValueAtTime(0.0005, now + 0.035);
+          hat.connect(hGain);
+          hGain.connect(this.bgmGain);
+          hat.start(now);
+          hat.stop(now + 0.04);
         }
 
         // Ethereal synth arp note
-        const arpFreq = arpNotes[step % arpNotes.length] * (this.gravityInverted ? 1.122 : 1.0);
+        const arpFreq = tr.arp[step % tr.arp.length] * (this.gravityInverted ? 1.122 : 1.0);
         const osc2 = this.ctx.createOscillator();
         const gain2 = this.ctx.createGain();
         osc2.type = 'triangle';
         osc2.frequency.setValueAtTime(arpFreq, now);
         gain2.gain.setValueAtTime(0.001, now);
         gain2.gain.linearRampToValueAtTime(0.14, now + 0.02);
-        gain2.gain.exponentialRampToValueAtTime(0.001, now + 0.24);
+        gain2.gain.exponentialRampToValueAtTime(0.001, now + 0.22);
         osc2.connect(gain2);
         gain2.connect(this.bgmFilter);
         osc2.start(now);
-        osc2.stop(now + 0.26);
+        osc2.stop(now + 0.24);
       };
 
       scheduleTick();
-      this.bgmTimer = window.setInterval(scheduleTick, 230);
+      this.bgmTimer = window.setInterval(scheduleTick, tr.ms);
     }
 
     stopBGM() {
@@ -224,6 +291,15 @@
     playBoost() {
       this._playTone({ type: 'sawtooth', freqStart: 180, freqEnd: 680, duration: 0.2, volume: 0.16 });
       this._playTone({ type: 'sine', freqStart: 360, freqEnd: 880, duration: 0.18, volume: 0.2 });
+    }
+
+    playWarp() {
+      this._playTone({ type: 'sine', freqStart: 320, freqEnd: 1180, duration: 0.18, volume: 0.25 });
+      this._playTone({ type: 'triangle', freqStart: 920, freqEnd: 380, duration: 0.2, volume: 0.16, delay: 0.03 });
+    }
+
+    playCrumble() {
+      this._playTone({ type: 'square', freqStart: 220, freqEnd: 75, duration: 0.16, volume: 0.15 });
     }
 
     playDeath() {

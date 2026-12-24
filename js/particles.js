@@ -325,6 +325,55 @@
       }
     }
 
+    spawnWarp(x, y, color) {
+      const col = color || '#38bdf8';
+      this.rings.push({
+        x,
+        y,
+        r: 10,
+        maxR: 62,
+        color: col,
+        life: 0.36,
+        maxLife: 0.36,
+        lineWidth: 3,
+      });
+      for (let i = 0; i < 20; i++) {
+        const a = (Math.PI * 2 * i) / 20;
+        const spd = 90 + Math.random() * 140;
+        this._pushParticle({
+          x,
+          y,
+          vx: Math.cos(a) * spd,
+          vy: Math.sin(a) * spd,
+          size: 2.2 + Math.random() * 2.4,
+          color: i % 2 === 0 ? '#ffffff' : col,
+          life: 0.28 + Math.random() * 0.2,
+          maxLife: 0.48,
+          drag: 2.6,
+          gravity: 0,
+          shape: 'diamond',
+        });
+      }
+    }
+
+    spawnCrumble(x, y, w) {
+      for (let i = 0; i < 16; i++) {
+        this._pushParticle({
+          x: x + Math.random() * w,
+          y: y + (Math.random() - 0.5) * 8,
+          vx: (Math.random() - 0.5) * 110,
+          vy: -30 + Math.random() * 90,
+          size: 2.6 + Math.random() * 2.4,
+          color: i % 2 === 0 ? '#fb923c' : '#fde047',
+          life: 0.35 + Math.random() * 0.28,
+          maxLife: 0.63,
+          drag: 1.2,
+          gravity: 320,
+          shape: 'diamond',
+        });
+      }
+    }
+
     spawnDeath(x, y) {
       this.rings.push({
         x,

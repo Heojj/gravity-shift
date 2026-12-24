@@ -568,11 +568,339 @@
     };
   }
 
+  // =========================================================================
+  // LEVEL 6: 量子跃迁 (Quantum Warp) — Chapter 2 Opener
+  // Introduces Paired Spatial Wormholes (Cyan <-> Amber) & Timed Crumble Platforms
+  // =========================================================================
+  function buildLevel6() {
+    const g = createGrid(78, 18).border(true, true);
+    g.fill(1, 16, 76, 17, '#');
+    g.fill(1, 0, 76, 1, '#');
+
+    // Section 1: Crumble platform run over laser pit (cols 7..23)
+    g.clear(7, 16, 22, 16);
+
+    // Section 2: Solid Quantum Vault Wall (col 34, full floor-to-ceiling!)
+    // Only bypassable via Wormhole Pair 6a!
+    g.fill(34, 2, 34, 15, '#');
+    g.fill(28, 7, 33, 7, '#'); // upper entry deck for Wormhole 6a-A
+
+    // Sealed Secret Relic Chamber (cols 44..49, rows 2..5) accessible ONLY via Wormhole Pair relic6!
+    g.fill(43, 2, 43, 6, '#');
+    g.fill(50, 2, 50, 6, '#');
+    g.fill(43, 6, 50, 6, '#');
+
+    // Section 3: Momentum Wormhole + Crumble Gauntlet (cols 54..72)
+    g.clear(54, 16, 71, 16);
+    g.fill(61, 8, 66, 8, '#'); // mid island for exit wormhole landing
+
+    return {
+      id: 6,
+      code: 'SECTOR 06',
+      name: '量子跃迁',
+      subtitle: 'Quantum Warp',
+      description: '穿梭青橙配对空间传送门绕过密封隔墙，在定时碎裂能量平台上精准落脚。',
+      themeIndex: 5,
+      parTime: 56,
+      spawn: { x: 2, y: 15, gravityDir: 1 },
+      portal: { x: 74, y: 14 },
+      grid: g.build(),
+      hints: [
+        { x: 10.5, y: 11.5, text: '能量平台踩踏后会迅速碎裂' },
+        { x: 30.5, y: 5.5, text: '进入青色虫洞穿越密封隔墙' },
+        { x: 56, y: 11.2, text: '虫洞动量跃迁 · 保持方向' },
+      ],
+      platforms: [],
+      crumblePlatforms: [
+        { x: 8, y: 13.5, w: 2.6, h: 0.48, shakeDur: 0.72, respawnDur: 2.6 },
+        { x: 13, y: 11.5, w: 2.6, h: 0.48, shakeDur: 0.72, respawnDur: 2.6 },
+        { x: 18, y: 13.5, w: 2.6, h: 0.48, shakeDur: 0.72, respawnDur: 2.6 },
+        { x: 67.5, y: 11.5, w: 2.6, h: 0.48, shakeDur: 0.7, respawnDur: 2.6 },
+      ],
+      wormholes: [
+        // Main vault bypass pair
+        { id: 'wh_6a_in', pairId: 'p6a', slot: 'A', x: 31.5, y: 5, exitVx: -180, exitVy: 0 },
+        { id: 'wh_6a_out', pairId: 'p6a', slot: 'B', x: 37, y: 13.5, exitVx: 260, exitVy: 0 },
+        // Secret relic chamber pair
+        { id: 'wh_6r_in', pairId: 'p6r', slot: 'A', x: 40.5, y: 3.5, exitVx: -160, exitVy: 0 },
+        { id: 'wh_6r_out', pairId: 'p6r', slot: 'B', x: 45, y: 4, exitVx: 140, exitVy: 0 },
+        // Finale momentum chain pair
+        { id: 'wh_6b_in', pairId: 'p6b', slot: 'A', x: 55.5, y: 13, exitVx: -180, exitVy: 0 },
+        { id: 'wh_6b_out', pairId: 'p6b', slot: 'B', x: 62.5, y: 5.5, exitVx: 320, exitVy: -120 },
+      ],
+      gravityZones: [],
+      lasers: [
+        { x: 7.1, y: 16.35, w: 15.8, h: 0.35, period: 0 },
+        { x: 54.1, y: 16.35, w: 17.8, h: 0.35, period: 0 },
+        { x: 59.35, y: 2, w: 0.3, h: 13.5, period: 2.6, onDuration: 1.05, phase: 0.4 },
+        { x: 66.35, y: 2, w: 0.3, h: 6, period: 2.5, onDuration: 1.0, phase: 1.3 },
+      ],
+      drones: [
+        { x: 15, y: 4, endX: 21, endY: 4, w: 0.75, h: 0.75, speed: 1.35, phase: 0 },
+        { x: 68, y: 4.5, endX: 68, endY: 10, w: 0.75, h: 0.75, speed: 1.45, phase: 0.7 },
+      ],
+      switches: [],
+      gates: [],
+      fluxRings: [
+        { x: 26, y: 11, boostX: 240 },
+      ],
+      boostPads: [
+        { x: 38.5, y: 15.55, w: 1.3, h: 0.45, vx: 120, vy: -720 },
+      ],
+      checkpoints: [
+        { x: 24.5, y: 14.5, gravityDir: 1 },
+        { x: 51.5, y: 14.5, gravityDir: 1 },
+      ],
+      crystals: [
+        { x: 9.2, y: 11.8 },
+        { x: 14.2, y: 9.8 },
+        { x: 19.2, y: 11.8 },
+        { x: 29.5, y: 5.5 },
+        { x: 39, y: 14 },
+        { x: 47, y: 14 },
+        { x: 53.5, y: 13 },
+        { x: 64.5, y: 6.5 },
+        { x: 68.8, y: 9.8 },
+        { x: 72.5, y: 14 },
+      ],
+      relics: [
+        { x: 48, y: 4 }, // Inside sealed quantum chamber via secret wormhole!
+      ],
+    };
+  }
+
+  // =========================================================================
+  // LEVEL 7: 失重矩阵 (Zero-G Matrix)
+  // Introduces Low-G Drift Fields & Forced Gravity Polarity Curtains
+  // =========================================================================
+  function buildLevel7() {
+    const g = createGrid(84, 18).border(true, true);
+    g.fill(1, 16, 82, 17, '#');
+    g.fill(1, 0, 82, 1, '#');
+
+    // Section 1: Low-G Laser Matrix (cols 7..24)
+    g.clear(8, 16, 23, 16);
+
+    // Section 2: Polarity Curtain Gauntlet (cols 30..50)
+    g.clear(32, 16, 48, 16);
+    g.fill(38, 1, 42, 1, '#'); // solid ceiling runway
+
+    // Section 3: Vertical Low-G Reactor & Switch Gate (cols 55..82)
+    g.fill(69, 6, 75, 6, '#'); // upper switch balcony
+    g.fill(75, 2, 75, 9, '#'); // bulkhead above gate_7a
+    g.clear(58, 16, 71, 16); // sunken laser floor under low-g shaft
+
+    return {
+      id: 7,
+      code: 'SECTOR 07',
+      name: '失重矩阵',
+      subtitle: 'Zero-G Matrix',
+      description: '在失重力场中优雅滑翔穿越激光阵列，应对强制极性力场与碎裂踏板。',
+      themeIndex: 6,
+      parTime: 64,
+      spawn: { x: 2, y: 15, gravityDir: 1 },
+      portal: { x: 80, y: 14 },
+      grid: g.build(),
+      hints: [
+        { x: 11, y: 10.5, text: '绿色力场进入低重力滑翔状态' },
+        { x: 33.5, y: 8.5, text: '紫/青力场会强制切换重力极性' },
+        { x: 64, y: 9.5, text: '利用失重区升空启动上方终端' },
+      ],
+      platforms: [
+        { x: 34, y: 11, endX: 43, endY: 11, w: 2.8, h: 0.45, speed: 1.3, phase: 0 },
+      ],
+      crumblePlatforms: [
+        { x: 45, y: 12.5, w: 2.6, h: 0.48, shakeDur: 0.72, respawnDur: 2.5 },
+        { x: 62, y: 10.5, w: 2.6, h: 0.48, shakeDur: 0.75, respawnDur: 2.5 },
+      ],
+      wormholes: [],
+      gravityZones: [
+        { x: 8, y: 2, w: 15, h: 14, mode: 'lowg' },
+        { x: 32.5, y: 2, w: 1.4, h: 14, mode: 'invert' },
+        { x: 44, y: 2, w: 1.4, h: 14, mode: 'normal' },
+        { x: 58, y: 2, w: 12, h: 14, mode: 'lowg' },
+      ],
+      lasers: [
+        { x: 8.1, y: 16.35, w: 15.8, h: 0.35, period: 0 },
+        { x: 12.35, y: 2, w: 0.3, h: 8, period: 2.7, onDuration: 1.05, phase: 0 },
+        { x: 17.35, y: 8, w: 0.3, h: 8, period: 2.7, onDuration: 1.05, phase: 1.3 },
+        { x: 21.35, y: 2, w: 0.3, h: 9, period: 2.7, onDuration: 1.05, phase: 0.6 },
+        { x: 32.1, y: 16.35, w: 16.8, h: 0.35, period: 0 },
+        { x: 58.1, y: 16.35, w: 13.8, h: 0.35, period: 0 },
+        { x: 65.35, y: 6, w: 0.3, h: 10, period: 2.6, onDuration: 1.0, phase: 0.5 },
+      ],
+      drones: [
+        { x: 37, y: 4.5, endX: 42, endY: 4.5, w: 0.75, h: 0.75, speed: 1.4, phase: 0 },
+        { x: 60.5, y: 4.5, endX: 60.5, endY: 13, w: 0.75, h: 0.75, speed: 1.3, phase: 0.8 },
+      ],
+      switches: [
+        { id: 'sw_7a', x: 72.5, y: 5.05, targetGateId: 'gate_7a' },
+      ],
+      gates: [
+        { id: 'gate_7a', x: 75.25, y: 10, w: 0.5, h: 6, hazard: true },
+      ],
+      fluxRings: [
+        { x: 15, y: 7, boostX: 250 },
+        { x: 68, y: 4.5, boostX: 240 },
+      ],
+      boostPads: [
+        { x: 56, y: 15.55, w: 1.4, h: 0.45, vx: 210, vy: -640 },
+      ],
+      checkpoints: [
+        { x: 26, y: 14.5, gravityDir: 1 },
+        { x: 52.5, y: 14.5, gravityDir: 1 },
+      ],
+      crystals: [
+        { x: 10, y: 10 },
+        { x: 15, y: 12 },
+        { x: 19.5, y: 5.5 },
+        { x: 23, y: 12 },
+        { x: 35, y: 3 },
+        { x: 40, y: 3 },
+        { x: 46.2, y: 10.5 },
+        { x: 60, y: 7.5 },
+        { x: 64, y: 5 },
+        { x: 70.5, y: 4.5 },
+        { x: 73.5, y: 14.5 },
+        { x: 77.5, y: 14.5 },
+      ],
+      relics: [
+        { x: 64.5, y: 2.6 }, // High in the vertical Low-G drift shaft
+      ],
+    };
+  }
+
+  // =========================================================================
+  // LEVEL 8: 终极奇点 (Omega Singularity) — Grand Master Finale
+  // Combines every mechanic: Wormholes, Crumble Decks, Low-G, Flux Rings, Boost Pads, Dual Switches & Drones
+  // =========================================================================
+  function buildLevel8() {
+    const g = createGrid(96, 19).border(true, true);
+    g.fill(1, 17, 94, 18, '#');
+    g.fill(1, 0, 94, 1, '#');
+
+    // Section 1: Crumble & Laser Entry (cols 7..22)
+    g.clear(7, 17, 21, 17);
+
+    // Section 2: Low-G Abyss + Solid Obsidian Monolith bypassed via Wormhole Pair omega1
+    g.clear(28, 17, 42, 18);
+    g.fill(43, 2, 43, 16, '#'); // full monolith wall!
+
+    // Section 3: Dual-Switch Omega Vault (cols 49..71) + Sealed Crown Relic Chamber
+    g.fill(52, 7, 58, 7, '#'); // west upper deck (Switch A)
+    g.fill(59, 2, 65, 2, '#');
+    g.fill(59, 6, 65, 6, '#');
+    g.fill(59, 2, 59, 6, '#');
+    g.fill(65, 2, 65, 6, '#'); // sealed crown chamber cols 60..64, rows 3..5!
+    g.fill(59, 7, 59, 12, '#'); // bulkhead above gate_8a
+    g.fill(69, 2, 69, 11, '#'); // bulkhead above gate_8b
+
+    // Section 4: Omega Reactor Finale Run (cols 74..94)
+    g.clear(75, 17, 88, 17);
+    g.fill(89, 10, 94, 18, '#'); // final Omega podium
+
+    return {
+      id: 8,
+      code: 'SECTOR 08',
+      name: '终极奇点',
+      subtitle: 'Omega Singularity',
+      description: '零界引力最终试炼：融合虫洞跃迁、失重滑翔、碎裂踏板与双核防线的终极突破。',
+      themeIndex: 7,
+      parTime: 82,
+      spawn: { x: 2, y: 16, gravityDir: 1 },
+      portal: { x: 91.5, y: 8 },
+      grid: g.build(),
+      hints: [
+        { x: 10.5, y: 12, text: '终极试炼 · 综合运用全部机关' },
+        { x: 35, y: 7.5, text: '借失重滑翔切入量子虫洞' },
+        { x: 76, y: 12, text: '突破终极奇点反应堆' },
+      ],
+      platforms: [
+        { x: 49.5, y: 15.5, endX: 49.5, endY: 7.5, w: 2.2, h: 0.45, speed: 1.25, phase: 0 },
+        { x: 81, y: 12, endX: 85.5, endY: 9.5, w: 2.8, h: 0.45, speed: 1.35, phase: 0.4 },
+      ],
+      crumblePlatforms: [
+        { x: 8.5, y: 14, w: 2.5, h: 0.48, shakeDur: 0.68, respawnDur: 2.4 },
+        { x: 14, y: 11.5, w: 2.5, h: 0.48, shakeDur: 0.68, respawnDur: 2.4 },
+        { x: 18.5, y: 14, w: 2.5, h: 0.48, shakeDur: 0.68, respawnDur: 2.4 },
+        { x: 77, y: 13.5, w: 2.6, h: 0.48, shakeDur: 0.68, respawnDur: 2.4 },
+      ],
+      wormholes: [
+        // Monolith bypass
+        { id: 'wh_8a_in', pairId: 'omega1', slot: 'A', x: 40.5, y: 8.5, exitVx: -160, exitVy: 0 },
+        { id: 'wh_8a_out', pairId: 'omega1', slot: 'B', x: 45.5, y: 14, exitVx: 240, exitVy: 0 },
+        // Sealed Omega Crown relic pair
+        { id: 'wh_8r_in', pairId: 'omega_r', slot: 'A', x: 54, y: 3.5, exitVx: -140, exitVy: 0 },
+        { id: 'wh_8r_out', pairId: 'omega_r', slot: 'B', x: 60.5, y: 4, exitVx: 140, exitVy: 0 },
+      ],
+      gravityZones: [
+        { x: 28, y: 2, w: 14, h: 15, mode: 'lowg' },
+      ],
+      lasers: [
+        { x: 7.1, y: 17.35, w: 14.8, h: 0.35, period: 0 },
+        { x: 12.35, y: 2, w: 0.3, h: 14, period: 2.6, onDuration: 1.0, phase: 0.3 },
+        { x: 34.35, y: 2, w: 0.3, h: 9, period: 2.6, onDuration: 1.0, phase: 0 },
+        { x: 64.35, y: 7, w: 0.3, h: 9.5, period: 2.5, onDuration: 1.0, phase: 0.9 },
+        { x: 75.1, y: 17.35, w: 13.8, h: 0.35, period: 0 },
+        { x: 80.35, y: 2, w: 0.3, h: 14.5, period: 2.6, onDuration: 1.0, phase: 0.5 },
+      ],
+      drones: [
+        { x: 16.5, y: 4.5, endX: 21, endY: 4.5, w: 0.75, h: 0.75, speed: 1.45, phase: 0 },
+        { x: 37, y: 5, endX: 37, endY: 13.5, w: 0.75, h: 0.75, speed: 1.35, phase: 0.6 },
+        { x: 61, y: 9.5, endX: 67, endY: 9.5, w: 0.75, h: 0.75, speed: 1.5, phase: 0.2 },
+        { x: 83, y: 4.2, endX: 88, endY: 4.2, w: 0.75, h: 0.75, speed: 1.6, phase: 1.0 },
+      ],
+      switches: [
+        { id: 'sw_8a', x: 56.2, y: 6.05, targetGateId: 'gate_8a' },
+        { id: 'sw_8b', x: 66.5, y: 16.05, targetGateId: 'gate_8b' },
+      ],
+      gates: [
+        { id: 'gate_8a', x: 59.25, y: 13, w: 0.5, h: 4, hazard: true },
+        { id: 'gate_8b', x: 69.25, y: 12, w: 0.5, h: 5, hazard: true },
+      ],
+      fluxRings: [
+        { x: 31, y: 11, boostX: 260 },
+        { x: 37.5, y: 8.5, boostX: 260 },
+        { x: 86.5, y: 7.5, boostX: 330 },
+      ],
+      boostPads: [
+        { x: 73.5, y: 16.55, w: 1.4, h: 0.45, vx: 320, vy: -640 },
+      ],
+      checkpoints: [
+        { x: 24, y: 15.5, gravityDir: 1 },
+        { x: 47, y: 15.5, gravityDir: 1 },
+        { x: 71.2, y: 15.5, gravityDir: 1 },
+      ],
+      crystals: [
+        { x: 9.5, y: 12 },
+        { x: 15.2, y: 9.8 },
+        { x: 19.5, y: 12 },
+        { x: 31, y: 6.5 },
+        { x: 36, y: 12 },
+        { x: 53, y: 5.5 },
+        { x: 57, y: 15.5 },
+        { x: 62, y: 15.5 },
+        { x: 66.5, y: 8 },
+        { x: 75.5, y: 11.5 },
+        { x: 78.5, y: 11.5 },
+        { x: 83, y: 8.5 },
+        { x: 87, y: 8 },
+        { x: 90, y: 8.5 },
+      ],
+      relics: [
+        { x: 63.2, y: 4 }, // Inside sealed Omega Crown chamber via wormhole!
+      ],
+    };
+  }
+
   GS.LEVELS = [
     buildLevel1(),
     buildLevel2(),
     buildLevel3(),
     buildLevel4(),
     buildLevel5(),
+    buildLevel6(),
+    buildLevel7(),
+    buildLevel8(),
   ];
 })(typeof window !== 'undefined' ? window : globalThis);

@@ -117,6 +117,7 @@
 
       this.state = GS.CONFIG.STATE.PLAYING;
       this.audio.unlock();
+      this.audio.setSectorTheme(levelDef.themeIndex || 0);
       this.audio.setPaused(false);
       this.audio.setGravityMood(this.world.player.gravityDir === -1);
 
@@ -190,6 +191,7 @@
       this.input.clearAll();
       this.accumulator = 0;
       this.audio.setPaused(false);
+      this.audio.setSectorTheme(0);
       this.audio.setGravityMood(false);
       this.ui.showMenu();
       this._applyTouchControlsVisibility();
@@ -313,6 +315,20 @@
             this.audio.playBoost();
             this._triggerShake(3.5, 0.12);
             break;
+          case 'warp':
+            this.particles.spawnWarp(ev.fromX, ev.fromY, ev.fromSlot === 'B' ? '#fb923c' : '#38bdf8');
+            this.particles.spawnWarp(ev.toX, ev.toY, ev.toSlot === 'B' ? '#fb923c' : '#38bdf8');
+            this.audio.playWarp();
+            this.screenFlash = 0.78;
+            this.chromaticFlash = 0.9;
+            this.hitStopTimer = Math.max(this.hitStopTimer, 0.032);
+            this._triggerShake(4.2, 0.14);
+            break;
+          case 'crumble':
+            this.particles.spawnCrumble(ev.x, ev.y, ev.w);
+            this.audio.playCrumble();
+            this._triggerShake(2.2, 0.08);
+            break;
           case 'death':
             this.world.deaths += 1;
             this.particles.spawnDeath(ev.x, ev.y);
@@ -421,6 +437,9 @@
       const rawDt = (timestamp - this.lastTimestamp) / 1000;
       this.lastTimestamp = timestamp;
       const dt = Math.min(GS.CONFIG.MAX_FRAME_DT, Math.max(0, rawDt));
+
+      // Poll connected gamepads every frame (Xbox / PlayStation / Switch)
+      this.input.pollGamepad();
 
       if (this.state === GS.CONFIG.STATE.MENU) {
         this.menuTime += dt;

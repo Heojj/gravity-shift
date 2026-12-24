@@ -168,6 +168,42 @@
         cooldown: 0,
       }));
 
+      // v1.2 Spatial Mechanics: Paired Wormholes, Crumble Platforms & Gravity Fields
+      const wormholes = (levelDef.wormholes || []).map((wh, idx) => ({
+        id: wh.id || 'wh_' + idx,
+        pairId: wh.pairId,
+        slot: wh.slot === 'B' ? 'B' : 'A', // 'A' = cyan, 'B' = amber-orange
+        x: wh.x * T + T * 0.5,
+        y: wh.y * T + T * 0.5,
+        r: 22,
+        exitVx: wh.exitVx || 0,
+        exitVy: wh.exitVy || 0,
+        cooldown: 0,
+      }));
+
+      const crumblePlatforms = (levelDef.crumblePlatforms || []).map((cp, idx) => ({
+        id: 'crumble_' + idx,
+        x: cp.x * T,
+        y: cp.y * T,
+        w: (cp.w || 2.2) * T,
+        h: (cp.h || 0.48) * T,
+        state: 'intact', // 'intact' | 'shaking' | 'broken'
+        timer: 0,
+        shakeDur: cp.shakeDur || 0.68,
+        respawnDur: cp.respawnDur || 2.8,
+        type: 'crumble',
+      }));
+
+      const gravityZones = (levelDef.gravityZones || []).map((gz, idx) => ({
+        id: 'gzone_' + idx,
+        x: gz.x * T,
+        y: gz.y * T,
+        w: gz.w * T,
+        h: gz.h * T,
+        mode: gz.mode || 'lowg', // 'lowg' | 'invert' | 'normal'
+        triggered: false,
+      }));
+
       const portal = {
         x: levelDef.portal.x * T,
         y: levelDef.portal.y * T,
@@ -198,6 +234,9 @@
         checkpoints,
         fluxRings,
         boostPads,
+        wormholes,
+        crumblePlatforms,
+        gravityZones,
         portal,
         spawn: Object.assign({}, spawn),
         activeCheckpoint: Object.assign({}, spawn),
@@ -242,18 +281,27 @@
 
     static respawnPlayer(world) {
       world.player = PhysicsEngine.createPlayer(world.activeCheckpoint);
-      // Reset flux/boost cooldowns so player can immediately reuse them
+      // Reset transient device cooldowns & crumble platforms so respawn is always fair
       for (const f of world.fluxRings) f.cooldown = 0;
       for (const b of world.boostPads) b.cooldown = 0;
+      for (const wh of world.wormholes) wh.cooldown = 0;
+      for (const cp of world.crumblePlatforms) {
+        cp.state = 'intact';
+        cp.timer = 0;
+      }
+      for (const gz of world.gravityZones) gz.triggered = false;
     }
 
     /**
-     * Collect all currently solid collision rectangles (static tiles, moving platforms, closed non-hazard gates).
+     * Collect all currently solid collision rectangles (static tiles, moving platforms, intact crumble decks, closed non-hazard gates).
      */
     static getAllSolids(world) {
       const list = world.solids.slice();
       for (const p of world.platforms) {
         list.push(p);
+      }
+      for (const cp of world.crumblePlatforms) {
+        if (cp.state !== 'broken') list.push(cp);
       }
       for (const g of world.gates) {
         if (!g.open && !g.hazard) {
@@ -331,6 +379,25 @@
       }
       for (const b of world.boostPads) {
         if (b.cooldown > 0) b.cooldown = Math.max(0, b.cooldown - dt);
+      }
+      for (const wh of world.wormholes) {
+        if (wh.cooldown > 0) wh.cooldown = Math.max(0, wh.cooldown - dt);
+      }
+      for (const cp of world.crumblePlatforms) {
+        if (cp.state === 'shaking') {
+          cp.timer -= dt;
+          if (cp.timer <= 0) {
+            cp.state = 'broken';
+            cp.timer = cp.respawnDur;
+            events.push({ type: 'crumble', x: cp.x, y: cp.y, w: cp.w });
+          }
+        } else if (cp.state === 'broken') {
+          cp.timer -= dt;
+          if (cp.timer <= 0) {
+            cp.state = 'intact';
+            cp.timer = 0;
+          }
+        }
       }
 
       // 3. Carry player with moving platform they were anchored to
@@ -435,10 +502,44 @@
         });
       }
 
-      // Apply gravity
-      p.vy += p.gravityDir * C.GRAVITY * dt;
-      if (p.vy > C.MAX_FALL_SPEED) p.vy = C.MAX_FALL_SPEED;
-      if (p.vy < -C.MAX_FALL_SPEED) p.vy = -C.MAX_FALL_SPEED;
+      // Check Gravity Zones (Low-G drift or Forced Polarity Fields)
+      let inLowG = false;
+      for (const gz of world.gravityZones) {
+        const inside = aabbOverlap(p, gz);
+        if (inside) {
+          if (gz.mode === 'lowg') {
+            inLowG = true;
+            if (!gz.triggered) {
+              gz.triggered = true;
+              p.airFlipsLeft = 1;
+              p.vy *= 0.55;
+            }
+          } else if (gz.mode === 'invert' && p.gravityDir !== -1 && !gz.triggered) {
+            gz.triggered = true;
+            p.gravityDir = -1;
+            p.grounded = false;
+            p.flipFlash = 1.0;
+            p.vy = Math.min(p.vy, -C.FLIP_LAUNCH_SPEED);
+            events.push({ type: 'flip', x: p.x + p.w * 0.5, y: p.y + p.h * 0.5, gravityDir: -1 });
+          } else if (gz.mode === 'normal' && p.gravityDir !== 1 && !gz.triggered) {
+            gz.triggered = true;
+            p.gravityDir = 1;
+            p.grounded = false;
+            p.flipFlash = 1.0;
+            p.vy = Math.max(p.vy, C.FLIP_LAUNCH_SPEED);
+            events.push({ type: 'flip', x: p.x + p.w * 0.5, y: p.y + p.h * 0.5, gravityDir: 1 });
+          }
+        } else {
+          gz.triggered = false;
+        }
+      }
+
+      // Apply gravity (reduced inside Low-G drift fields)
+      const activeGravity = inLowG ? C.GRAVITY * 0.34 : C.GRAVITY;
+      const maxFall = inLowG ? C.MAX_FALL_SPEED * 0.45 : C.MAX_FALL_SPEED;
+      p.vy += p.gravityDir * activeGravity * dt;
+      if (p.vy > maxFall) p.vy = maxFall;
+      if (p.vy < -maxFall) p.vy = -maxFall;
 
       // 5. Sub-stepped swept AABB movement & collision resolution (guarantees no tunneling/clipping)
       const solids = PhysicsEngine.getAllSolids(world);
@@ -482,6 +583,10 @@
                 if (p.gravityDir === 1) {
                   p.grounded = true;
                   if (solid.type === 'platform') p.ridingPlatform = solid;
+                  if (solid.type === 'crumble' && solid.state === 'intact') {
+                    solid.state = 'shaking';
+                    solid.timer = solid.shakeDur;
+                  }
                   if (!wasGroundedBefore) landedImpact = Math.max(landedImpact, Math.abs(prevVy));
                 }
               } else {
@@ -489,6 +594,10 @@
                 if (p.gravityDir === -1) {
                   p.grounded = true;
                   if (solid.type === 'platform') p.ridingPlatform = solid;
+                  if (solid.type === 'crumble' && solid.state === 'intact') {
+                    solid.state = 'shaking';
+                    solid.timer = solid.shakeDur;
+                  }
                   if (!wasGroundedBefore) landedImpact = Math.max(landedImpact, Math.abs(prevVy));
                 }
               }
@@ -660,6 +769,38 @@
           p.airFlipsLeft = 1;
           p.boostTimer = 0.55;
           events.push({ type: 'boost', x: b.x + b.w * 0.5, y: b.y + b.h * 0.5 });
+        }
+      }
+
+      // Paired Spatial Wormholes (preserve/redirect momentum cleanly without clipping)
+      for (const wh of world.wormholes) {
+        if (wh.cooldown > 0) continue;
+        const dx = pxCenter - wh.x;
+        const dy = pyCenter - wh.y;
+        if (dx * dx + dy * dy <= (wh.r + 14) * (wh.r + 14)) {
+          const target = world.wormholes.find((other) => other.pairId === wh.pairId && other.id !== wh.id);
+          if (target) {
+            wh.cooldown = 0.55;
+            target.cooldown = 0.55;
+            p.x = target.x - p.w * 0.5;
+            p.y = target.y - p.h * 0.5;
+            p.grounded = false;
+            p.ridingPlatform = null;
+            p.airFlipsLeft = 1;
+            p.boostTimer = 0.45;
+            if (target.exitVx !== 0) p.vx = target.exitVx;
+            if (target.exitVy !== 0) p.vy = target.exitVy;
+            events.push({
+              type: 'warp',
+              fromX: wh.x,
+              fromY: wh.y,
+              toX: target.x,
+              toY: target.y,
+              fromSlot: wh.slot,
+              toSlot: target.slot,
+            });
+            break;
+          }
         }
       }
 

@@ -209,21 +209,26 @@
       // Switch -> Gate glowing circuit conduits (underneath tiles/entities)
       this._drawConduits(ctx, world, time);
 
+      // Gravity Zones (Low-G & Forced Polarity Curtains)
+      this._drawGravityZones(ctx, world, time);
+
       // World tutorial/diegetic hologram hints
       this._drawHints(ctx, world, time);
 
       // Tiles
       this._drawTiles(ctx, world, theme, visLeft, visRight);
 
-      // Moving platforms + track rails
+      // Moving platforms & Timed Crumble platforms
       this._drawPlatforms(ctx, world, theme, time);
+      this._drawCrumblePlatforms(ctx, world, time);
 
       // Checkpoints
       this._drawCheckpoints(ctx, world, time);
 
-      // Special Energy Devices (Boost Pads, Flux Rings, Security Switches)
+      // Special Energy Devices (Boost Pads, Flux Rings, Paired Wormholes, Security Switches)
       this._drawBoostPads(ctx, world, time);
       this._drawFluxRings(ctx, world, time);
+      this._drawWormholes(ctx, world, time);
       this._drawSwitches(ctx, world, time);
 
       // Gates & Lasers & Drones
@@ -440,13 +445,41 @@
             ctx.fill();
           }
         }
+      } else if (themeIndex === 5) {
+        // Sector 6: Interlocking Quantum Warp Rings (Cyan & Amber)
+        const cx = w * 0.52 - (camera.x * 0.08) % 240;
+        const cy = h * 0.5;
+        ctx.save();
+        ctx.translate(cx, cy);
+        ctx.strokeStyle = 'rgba(56, 189, 248, 0.14)';
+        ctx.lineWidth = 2;
+        ctx.beginPath();
+        ctx.ellipse(-65, 0, 75, 130, 0, 0, Math.PI * 2);
+        ctx.stroke();
+        ctx.strokeStyle = 'rgba(251, 146, 60, 0.14)';
+        ctx.beginPath();
+        ctx.ellipse(65, 0, 75, 130, 0, 0, Math.PI * 2);
+        ctx.stroke();
+        ctx.restore();
+      } else if (themeIndex === 6) {
+        // Sector 7: Zero-G Emerald Constellation Web
+        for (let i = 0; i < 6; i++) {
+          const mx = (((i * 250 + 120 - camera.x * 0.12) % (w + 200)) + (w + 200)) % (w + 200) - 100;
+          const my = h * (0.2 + ((i * 29) % 60) / 100) + Math.sin(time * 0.8 + i) * 18;
+          ctx.strokeStyle = 'rgba(52, 211, 153, 0.13)';
+          ctx.lineWidth = 1.4;
+          ctx.beginPath();
+          ctx.arc(mx, my, 24 + (i % 3) * 14, 0, Math.PI * 2);
+          ctx.stroke();
+        }
       } else {
-        // Sector 5: Colossal spinning Singularity Reactor Core
+        // Sector 5 & Sector 8: Colossal spinning Singularity Reactor Core
         const cx = w * 0.56 - (camera.x * 0.05) % 180;
         const cy = h * 0.5;
         const baseR = Math.min(w, h) * 0.34;
+        const isOmega = themeIndex === 7;
         const coreGrad = ctx.createRadialGradient(cx, cy, 8, cx, cy, baseR * 1.15);
-        coreGrad.addColorStop(0, 'rgba(232, 121, 249, 0.22)');
+        coreGrad.addColorStop(0, isOmega ? 'rgba(251, 113, 133, 0.24)' : 'rgba(232, 121, 249, 0.22)');
         coreGrad.addColorStop(0.45, 'rgba(0, 229, 255, 0.11)');
         coreGrad.addColorStop(1, 'rgba(0, 0, 0, 0)');
         ctx.fillStyle = coreGrad;
@@ -459,7 +492,9 @@
         for (let i = 0; i < 3; i++) {
           ctx.save();
           ctx.rotate(time * (0.25 + i * 0.14) * (i % 2 === 0 ? 1 : -1));
-          ctx.strokeStyle = i === 1 ? 'rgba(232, 121, 249, 0.2)' : 'rgba(0, 229, 255, 0.16)';
+          ctx.strokeStyle = i === 1
+            ? (isOmega ? 'rgba(251, 113, 133, 0.24)' : 'rgba(232, 121, 249, 0.2)')
+            : 'rgba(0, 229, 255, 0.18)';
           ctx.lineWidth = 2.2;
           ctx.setLineDash([32 + i * 10, 18]);
           ctx.beginPath();
@@ -616,6 +651,149 @@
         const glow = 0.55 + 0.35 * Math.sin(time * 5);
         ctx.fillStyle = `rgba(0, 229, 255, ${glow.toFixed(2)})`;
         ctx.fillRect(p.x + p.w * 0.25, p.y + p.h * 0.5 - 1.5, p.w * 0.5, 3);
+        ctx.restore();
+      }
+    }
+
+    _drawGravityZones(ctx, world, time) {
+      for (const gz of world.gravityZones) {
+        ctx.save();
+        let fill = 'rgba(52, 211, 153, 0.08)';
+        let border = 'rgba(52, 211, 153, 0.34)';
+        let arrowCol = 'rgba(110, 231, 183, 0.48)';
+        let dir = -1;
+        if (gz.mode === 'invert') {
+          fill = 'rgba(168, 85, 247, 0.12)';
+          border = 'rgba(192, 132, 252, 0.55)';
+          arrowCol = 'rgba(216, 180, 254, 0.72)';
+          dir = -1;
+        } else if (gz.mode === 'normal') {
+          fill = 'rgba(0, 229, 255, 0.12)';
+          border = 'rgba(56, 189, 248, 0.55)';
+          arrowCol = 'rgba(125, 211, 252, 0.72)';
+          dir = 1;
+        }
+
+        ctx.fillStyle = fill;
+        ctx.fillRect(gz.x, gz.y, gz.w, gz.h);
+        ctx.strokeStyle = border;
+        ctx.lineWidth = 1.5;
+        ctx.setLineDash([8, 6]);
+        ctx.strokeRect(gz.x, gz.y, gz.w, gz.h);
+        ctx.setLineDash([]);
+
+        // Animated field chevrons
+        const spacing = 64;
+        const shift = (time * (gz.mode === 'lowg' ? 22 : 58)) % spacing;
+        ctx.strokeStyle = arrowCol;
+        ctx.lineWidth = 2;
+        const cx = gz.x + gz.w * 0.5;
+        for (let y = gz.y + 24; y < gz.y + gz.h - 16; y += spacing) {
+          const ay = gz.y + (((y - gz.y + shift * dir) % gz.h) + gz.h) % gz.h;
+          ctx.beginPath();
+          if (dir === -1) {
+            ctx.moveTo(cx - 8, ay + 5);
+            ctx.lineTo(cx, ay - 3);
+            ctx.lineTo(cx + 8, ay + 5);
+          } else {
+            ctx.moveTo(cx - 8, ay - 5);
+            ctx.lineTo(cx, ay + 3);
+            ctx.lineTo(cx + 8, ay - 5);
+          }
+          ctx.stroke();
+        }
+        ctx.restore();
+      }
+    }
+
+    _drawCrumblePlatforms(ctx, world, time) {
+      for (const cp of world.crumblePlatforms) {
+        ctx.save();
+        if (cp.state === 'broken') {
+          // Holographic regeneration outline
+          const progress = 1 - cp.timer / cp.respawnDur;
+          ctx.strokeStyle = `rgba(251, 146, 60, ${(0.22 + progress * 0.35).toFixed(2)})`;
+          ctx.lineWidth = 1.4;
+          ctx.setLineDash([5, 5]);
+          ctx.strokeRect(cp.x, cp.y, cp.w, cp.h);
+          ctx.fillStyle = `rgba(251, 146, 60, ${(0.08 + progress * 0.14).toFixed(2)})`;
+          ctx.fillRect(cp.x, cp.y, cp.w * progress, cp.h);
+          ctx.restore();
+          continue;
+        }
+
+        const shaking = cp.state === 'shaking';
+        const jx = shaking ? Math.sin(time * 75) * 3.2 : 0;
+        const jy = shaking ? Math.cos(time * 62) * 1.8 : 0;
+        const x = cp.x + jx;
+        const y = cp.y + jy;
+
+        ctx.fillStyle = shaking ? '#3b1822' : '#1b1d33';
+        this._roundRect(ctx, x, y, cp.w, cp.h, 4);
+        ctx.fill();
+
+        const trim = shaking ? '#ff2a6d' : '#fb923c';
+        ctx.strokeStyle = trim;
+        ctx.lineWidth = 1.8;
+        ctx.stroke();
+
+        // Segmented crack lines
+        ctx.strokeStyle = shaking ? '#fde047' : 'rgba(251, 146, 60, 0.45)';
+        ctx.lineWidth = 1.2;
+        const segs = 3;
+        for (let i = 1; i < segs; i++) {
+          const sx = x + (cp.w * i) / segs;
+          ctx.beginPath();
+          ctx.moveTo(sx, y + 2);
+          ctx.lineTo(sx - 3, y + cp.h * 0.5);
+          ctx.lineTo(sx + 2, y + cp.h - 2);
+          ctx.stroke();
+        }
+        ctx.restore();
+      }
+    }
+
+    _drawWormholes(ctx, world, time) {
+      for (const wh of world.wormholes) {
+        const isB = wh.slot === 'B';
+        const primary = isB ? '#fb923c' : '#38bdf8';
+        const inner = isB ? '#fef08a' : '#e0f2fe';
+        const ready = wh.cooldown <= 0;
+
+        ctx.save();
+        ctx.translate(wh.x, wh.y);
+        ctx.globalAlpha = ready ? 1 : 0.42;
+
+        // Outer spinning quantum aperture
+        ctx.save();
+        ctx.scale(0.76, 1.15);
+        ctx.rotate(time * (isB ? -3.0 : 3.0));
+        ctx.strokeStyle = primary;
+        ctx.lineWidth = 3;
+        ctx.setLineDash([16, 7]);
+        ctx.beginPath();
+        ctx.arc(0, 0, wh.r, 0, Math.PI * 2);
+        ctx.stroke();
+
+        ctx.rotate(-time * 5.2);
+        ctx.strokeStyle = inner;
+        ctx.lineWidth = 1.8;
+        ctx.setLineDash([8, 8]);
+        ctx.beginPath();
+        ctx.arc(0, 0, wh.r * 0.62, 0, Math.PI * 2);
+        ctx.stroke();
+        ctx.restore();
+
+        // Dark vortex center + bright spark
+        ctx.fillStyle = 'rgba(4, 8, 20, 0.75)';
+        ctx.beginPath();
+        ctx.ellipse(0, 0, wh.r * 0.45, wh.r * 0.68, 0, 0, Math.PI * 2);
+        ctx.fill();
+
+        ctx.fillStyle = primary;
+        ctx.beginPath();
+        ctx.arc(0, 0, 4 + Math.sin(time * 7) * 1.3, 0, Math.PI * 2);
+        ctx.fill();
         ctx.restore();
       }
     }
@@ -1149,6 +1327,12 @@
       for (const f of world.fluxRings) {
         if (f.cooldown > 0) continue;
         radialGlow(f.x, f.y, 34, 'rgba(192, 132, 252, 0.26)');
+      }
+
+      // Paired Wormholes bloom
+      for (const wh of world.wormholes) {
+        const col = wh.slot === 'B' ? 'rgba(251, 146, 60, 0.34)' : 'rgba(56, 189, 248, 0.34)';
+        radialGlow(wh.x, wh.y, 44, col);
       }
 
       // Portal bloom
