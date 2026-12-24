@@ -8,6 +8,8 @@
     bgmVolume: 0.45,
     sfxVolume: 0.7,
     screenShake: true,
+    instantRespawn: true,
+    showGhost: true,
     touchControls: 'auto', // 'auto' | 'on' | 'off'
   };
 
@@ -17,6 +19,7 @@
       settings: Object.assign({}, DEFAULT_SETTINGS),
       levels: {}, // { [levelId]: { bestScore, bestTime, minDeaths, bestRank, relicCollected, clears } }
       records: [], // [{ levelId, levelName, score, time, deaths, rank, date }]
+      ghosts: {}, // { [levelId]: { time, samples: [[t10, x, y, f, gv], ...] } }
     };
   }
 
@@ -38,6 +41,7 @@
           settings: Object.assign({}, DEFAULT_SETTINGS, parsed.settings || {}),
           levels: parsed.levels && typeof parsed.levels === 'object' ? parsed.levels : {},
           records: Array.isArray(parsed.records) ? parsed.records.slice(0, 25) : [],
+          ghosts: parsed.ghosts && typeof parsed.ghosts === 'object' ? parsed.ghosts : {},
         };
       } catch (_err) {
         return createEmptySave();
@@ -135,6 +139,27 @@
 
     getRecords() {
       return this.data.records;
+    }
+
+    getGhost(levelId) {
+      return this.data.ghosts[String(levelId)] || null;
+    }
+
+    saveGhostIfFaster(levelId, clearTime, samples) {
+      if (!Array.isArray(samples) || samples.length < 2) return false;
+      const key = String(levelId);
+      const prev = this.data.ghosts[key];
+      if (prev && typeof prev.time === 'number' && clearTime >= prev.time) {
+        return false;
+      }
+      // Keep trace compact (cap at 1800 samples = 90s at 20Hz)
+      const trimmed = samples.slice(0, 1800);
+      this.data.ghosts[key] = {
+        time: Number(clearTime.toFixed(2)),
+        samples: trimmed,
+      };
+      this.save();
+      return true;
     }
 
     resetProgress() {

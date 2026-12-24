@@ -47,6 +47,10 @@
           <span class="hud-label">得分</span>
           <strong id="hud-score">0</strong>
         </div>
+        <div id="hud-deaths-wrap" class="hud-chip hud-deaths-chip" style="display:none">
+          <span class="hud-label">离线</span>
+          <strong id="hud-deaths" class="danger-text">0</strong>
+        </div>
         <div class="hud-chip hud-time-chip">
           <span class="hud-label">用时</span>
           <strong id="hud-time">00:00.0</strong>
@@ -55,6 +59,9 @@
         <button id="btn-hud-pause" class="hud-icon-btn" type="button" title="暂停游戏 (ESC)" aria-label="暂停游戏">❚❚</button>
       </div>
     </header>
+
+    <!-- Non-blocking Gameplay Status Toast (for instant respawn / alerts) -->
+    <div id="hud-toast" class="hud-toast" role="status" aria-live="polite"></div>
 
     <!-- Mobile / Touch Virtual Controls -->
     <div id="touch-controls" class="touch-controls" aria-label="触屏控制按键">
@@ -78,7 +85,7 @@
     <section id="screen-menu" class="overlay menu-overlay is-open" aria-label="游戏主菜单">
       <div class="menu-layout">
         <div class="menu-brand">
-          <div class="brand-badge">EXPERIMENTAL FACILITY // NODE-09</div>
+          <div class="brand-badge">EXPERIMENTAL FACILITY // NODE-09 · v1.1</div>
           <h1 class="game-logo">
             <span class="logo-top">GRAVITY</span>
             <span class="logo-bottom">SHIFT</span>
@@ -203,6 +210,14 @@
           <div class="setting-row">
             <label for="set-shake-toggle">屏幕反馈震动</label>
             <input id="set-shake-toggle" type="checkbox" class="toggle-switch" />
+          </div>
+          <div class="setting-row">
+            <label for="set-instant-respawn-toggle">极速零打断复活（推荐）</label>
+            <input id="set-instant-respawn-toggle" type="checkbox" class="toggle-switch" />
+          </div>
+          <div class="setting-row">
+            <label for="set-show-ghost-toggle">历史幽灵残影竞速</label>
+            <input id="set-show-ghost-toggle" type="checkbox" class="toggle-switch" />
           </div>
           <div class="setting-row">
             <label for="set-touch-mode">虚拟触屏按键</label>

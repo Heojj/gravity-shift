@@ -355,6 +355,38 @@
       }
     }
 
+    spawnRespawn(x, y, gravityDir) {
+      const col = gravityDir === -1 ? '#c084fc' : '#00e5ff';
+      this.rings.push({
+        x,
+        y,
+        r: 48,
+        maxR: 12,
+        color: col,
+        life: 0.32,
+        maxLife: 0.32,
+        lineWidth: 3,
+        implode: true,
+      });
+      for (let i = 0; i < 20; i++) {
+        const a = (Math.PI * 2 * i) / 20;
+        const dist = 28 + Math.random() * 22;
+        this._pushParticle({
+          x: x + Math.cos(a) * dist,
+          y: y + Math.sin(a) * dist,
+          vx: -Math.cos(a) * (dist * 3.1),
+          vy: -Math.sin(a) * (dist * 3.1),
+          size: 2 + Math.random() * 2.2,
+          color: i % 2 === 0 ? '#e0f2fe' : col,
+          life: 0.28 + Math.random() * 0.14,
+          maxLife: 0.42,
+          drag: 1.4,
+          gravity: 0,
+          shape: 'streak',
+        });
+      }
+    }
+
     spawnPortalClear(x, y) {
       this.rings.push({
         x,
@@ -408,7 +440,12 @@
           continue;
         }
         const t = 1 - ring.life / ring.maxLife;
-        ring.r = 8 + (ring.maxR - 8) * (1 - Math.pow(1 - t, 3));
+        const eased = 1 - Math.pow(1 - t, 3);
+        if (ring.implode) {
+          ring.r = 48 + (ring.maxR - 48) * eased;
+        } else {
+          ring.r = 8 + (ring.maxR - 8) * eased;
+        }
       }
 
       for (let i = this.popups.length - 1; i >= 0; i--) {

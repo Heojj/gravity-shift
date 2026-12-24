@@ -231,6 +231,11 @@
       this._playTone({ type: 'square', freqStart: 190, freqEnd: 42, duration: 0.28, volume: 0.18, delay: 0.04 });
     }
 
+    playRespawn() {
+      this._playTone({ type: 'sine', freqStart: 280, freqEnd: 680, duration: 0.16, volume: 0.2 });
+      this._playTone({ type: 'triangle', freqStart: 520, freqEnd: 920, duration: 0.14, volume: 0.12, delay: 0.04 });
+    }
+
     playLevelComplete() {
       const notes = [523.25, 659.25, 783.99, 1046.5, 1318.5];
       notes.forEach((f, i) => {

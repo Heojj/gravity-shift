@@ -30,6 +30,9 @@
         hudProgressText: id('hud-progress-text'),
         hudTime: id('hud-time'),
         hudRelic: id('hud-relic'),
+        hudDeathsWrap: id('hud-deaths-wrap'),
+        hudDeaths: id('hud-deaths'),
+        hudToast: id('hud-toast'),
 
         screenMenu: id('screen-menu'),
         menuBestScore: id('menu-best-score'),
@@ -55,6 +58,8 @@
         setSfxToggle: id('set-sfx-toggle'),
         setSfxVol: id('set-sfx-vol'),
         setShakeToggle: id('set-shake-toggle'),
+        setInstantRespawnToggle: id('set-instant-respawn-toggle'),
+        setShowGhostToggle: id('set-show-ghost-toggle'),
         setTouchMode: id('set-touch-mode'),
         pauseBgmToggle: id('pause-bgm-toggle'),
         pauseSfxToggle: id('pause-sfx-toggle'),
@@ -174,6 +179,8 @@
       bindToggle(this.els.setBgmToggle, 'bgmEnabled');
       bindToggle(this.els.setSfxToggle, 'sfxEnabled');
       bindToggle(this.els.setShakeToggle, 'screenShake');
+      bindToggle(this.els.setInstantRespawnToggle, 'instantRespawn');
+      bindToggle(this.els.setShowGhostToggle, 'showGhost');
       bindRange(this.els.setBgmVol, 'bgmVolume');
       bindRange(this.els.setSfxVol, 'sfxVolume');
 
@@ -195,6 +202,8 @@
       if (this.els.setBgmToggle) this.els.setBgmToggle.checked = s.bgmEnabled;
       if (this.els.setSfxToggle) this.els.setSfxToggle.checked = s.sfxEnabled;
       if (this.els.setShakeToggle) this.els.setShakeToggle.checked = s.screenShake;
+      if (this.els.setInstantRespawnToggle) this.els.setInstantRespawnToggle.checked = s.instantRespawn;
+      if (this.els.setShowGhostToggle) this.els.setShowGhostToggle.checked = s.showGhost;
       if (this.els.setBgmVol) this.els.setBgmVol.value = String(s.bgmVolume);
       if (this.els.setSfxVol) this.els.setSfxVol.value = String(s.sfxVolume);
       if (this.els.setTouchMode) this.els.setTouchMode.value = s.touchControls;
@@ -367,12 +376,28 @@
         this.els.hudRelic.classList.toggle('is-collected', world.relicCollected);
       }
 
+      if (this.els.hudDeathsWrap && this.els.hudDeaths) {
+        this.els.hudDeaths.textContent = String(world.deaths);
+        this.els.hudDeathsWrap.style.display = world.deaths > 0 ? 'inline-flex' : 'none';
+      }
+
       // Level horizontal progress towards portal
       const startX = world.spawn.x;
       const endX = world.portal.x;
       const pct = Math.max(0, Math.min(100, Math.round(((p.x - startX) / Math.max(1, endX - startX)) * 100)));
       if (this.els.hudProgressBar) this.els.hudProgressBar.style.width = pct + '%';
       if (this.els.hudProgressText) this.els.hudProgressText.textContent = pct + '%';
+    }
+
+    showToast(message, tone) {
+      const el = this.els.hudToast;
+      if (!el) return;
+      el.textContent = message;
+      el.className = 'hud-toast is-visible' + (tone ? ' tone-' + tone : '');
+      clearTimeout(this._toastTimer);
+      this._toastTimer = setTimeout(() => {
+        el.classList.remove('is-visible');
+      }, 1150);
     }
 
     showPause() {

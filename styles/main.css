@@ -238,6 +238,41 @@ body {
   color: var(--cyan-soft);
 }
 
+.hud-deaths-chip {
+  border-color: rgba(255, 42, 109, 0.42);
+}
+
+.hud-toast {
+  position: absolute;
+  top: 64px;
+  left: 50%;
+  transform: translate(-50%, -10px);
+  z-index: 26;
+  padding: 7px 16px;
+  border-radius: 99px;
+  background: rgba(8, 16, 36, 0.88);
+  border: 1px solid rgba(0, 229, 255, 0.45);
+  color: var(--cyan-soft);
+  font-size: 12px;
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  pointer-events: none;
+  opacity: 0;
+  backdrop-filter: blur(8px);
+  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.45);
+  transition: opacity 0.18s ease, transform 0.18s ease;
+}
+
+.hud-toast.is-visible {
+  opacity: 1;
+  transform: translate(-50%, 0);
+}
+
+.hud-toast.tone-danger {
+  border-color: rgba(255, 42, 109, 0.6);
+  color: #fda4af;
+}
+
 /* ============================================================
    OVERLAYS & MODALS
    ============================================================ */

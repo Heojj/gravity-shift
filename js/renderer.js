@@ -179,7 +179,7 @@
     /**
      * Render active gameplay world with camera transform & visual FX.
      */
-    renderWorld(world, camera, particles, screenFlash) {
+    renderWorld(world, camera, particles, screenFlash, chromaticFlash, ghostPose) {
       const ctx = this.ctx;
       const w = this.viewW;
       const h = this.viewH;
@@ -193,7 +193,7 @@
       ctx.save();
       ctx.scale(this.dpr, this.dpr);
 
-      // 1. Background sky + parallax layers (screen space)
+      // 1. Background sky + sector landmark + parallax layers (screen space)
       this._drawBackground(ctx, w, h, camera, world, theme, time);
 
       // 2. World space camera transform
@@ -238,18 +238,26 @@
       // Energy Portal
       this._drawPortal(ctx, world, theme, time);
 
+      // Historical best-time Ghost Explorer (behind active player)
+      if (ghostPose) {
+        this._drawGhost(ctx, ghostPose, time);
+      }
+
       // Player motion trail & Robot Explorer
       if (!world.player.dead) {
         this._drawPlayerTrail(ctx, world.player);
         this._drawRobot(ctx, world.player, time, theme);
       }
 
+      // Additive volumetric neon bloom pass (lasers, crystals, relics, portal, player core)
+      this._drawAdditiveGlows(ctx, world, time, visLeft, visRight);
+
       // Particles, shockwaves & score popups
       particles.render(ctx);
 
       ctx.restore();
 
-      // 3. Subtle gravity polarity screen vignette & flip feedback pulse
+      // 3. Subtle gravity polarity screen vignette, flip feedback & chromatic edge pulse
       const isInverted = world.player.gravityDir === -1;
       const edgeColor = isInverted ? '168, 85, 247' : '0, 229, 255';
       const pulseAlpha = 0.08 + (screenFlash > 0 ? screenFlash * 0.24 : 0);
@@ -265,6 +273,22 @@
       botBar.addColorStop(1, `rgba(${edgeColor}, ${(isInverted ? pulseAlpha * 0.45 : pulseAlpha * 1.45).toFixed(3)})`);
       ctx.fillStyle = botBar;
       ctx.fillRect(0, h - 56, w, 56);
+
+      if (chromaticFlash > 0.02) {
+        const ca = Math.min(0.28, chromaticFlash * 0.24);
+        const strip = Math.round(12 + chromaticFlash * 22);
+        const leftGrad = ctx.createLinearGradient(0, 0, strip, 0);
+        leftGrad.addColorStop(0, `rgba(0, 229, 255, ${ca.toFixed(3)})`);
+        leftGrad.addColorStop(1, 'rgba(0, 229, 255, 0)');
+        ctx.fillStyle = leftGrad;
+        ctx.fillRect(0, 0, strip, h);
+
+        const rightGrad = ctx.createLinearGradient(w - strip, 0, w, 0);
+        rightGrad.addColorStop(0, 'rgba(168, 85, 247, 0)');
+        rightGrad.addColorStop(1, `rgba(168, 85, 247, ${ca.toFixed(3)})`);
+        ctx.fillStyle = rightGrad;
+        ctx.fillRect(w - strip, 0, strip, h);
+      }
 
       ctx.restore();
       return scale;
@@ -299,6 +323,9 @@
         ctx.fillStyle = theme.pillar;
       }
 
+      // Sector-specific monumental background landmarks (deep parallax)
+      this._drawSectorLandmark(ctx, w, h, camera, world.levelDef.themeIndex || 0, time);
+
       // Perspective tech grid (parallax 0.45)
       const gridStep = 64;
       const gxOff = (((camera.x * 0.45) % gridStep) + gridStep) % gridStep;
@@ -325,6 +352,124 @@
         ctx.fillStyle = `rgba(${moteColor}, ${m.alpha.toFixed(2)})`;
         ctx.fillRect(mx, my, m.size, m.size * 5);
       }
+    }
+
+    _drawSectorLandmark(ctx, w, h, camera, themeIndex, time) {
+      ctx.save();
+      if (themeIndex === 0) {
+        // Sector 1: Holographic calibration rings & vertical telemetry scan line
+        const cx = w * 0.62 - (camera.x * 0.08) % (w * 0.4);
+        const cy = h * 0.48;
+        ctx.strokeStyle = 'rgba(0, 229, 255, 0.09)';
+        ctx.lineWidth = 2;
+        ctx.save();
+        ctx.translate(cx, cy);
+        ctx.rotate(time * 0.12);
+        ctx.setLineDash([42, 26]);
+        ctx.beginPath();
+        ctx.arc(0, 0, Math.min(w, h) * 0.34, 0, Math.PI * 2);
+        ctx.stroke();
+        ctx.rotate(-time * 0.24);
+        ctx.beginPath();
+        ctx.arc(0, 0, Math.min(w, h) * 0.23, 0, Math.PI * 2);
+        ctx.stroke();
+        ctx.restore();
+
+        const scanX = (time * 95) % (w + 180) - 90;
+        const scanGrad = ctx.createLinearGradient(scanX - 45, 0, scanX + 45, 0);
+        scanGrad.addColorStop(0, 'rgba(0, 229, 255, 0)');
+        scanGrad.addColorStop(0.5, 'rgba(0, 229, 255, 0.06)');
+        scanGrad.addColorStop(1, 'rgba(0, 229, 255, 0)');
+        ctx.fillStyle = scanGrad;
+        ctx.fillRect(scanX - 45, 0, 90, h);
+      } else if (themeIndex === 1) {
+        // Sector 2: Sweeping security searchlight beams & truss silhouettes
+        const beamOriginX = w * 0.5;
+        const sway = Math.sin(time * 0.65) * 0.35;
+        ctx.save();
+        ctx.translate(beamOriginX, 0);
+        ctx.rotate(sway);
+        const beam = ctx.createLinearGradient(0, 0, 0, h * 0.9);
+        beam.addColorStop(0, 'rgba(244, 63, 94, 0.12)');
+        beam.addColorStop(1, 'rgba(244, 63, 94, 0)');
+        ctx.fillStyle = beam;
+        ctx.beginPath();
+        ctx.moveTo(-24, 0);
+        ctx.lineTo(24, 0);
+        ctx.lineTo(190, h);
+        ctx.lineTo(-190, h);
+        ctx.closePath();
+        ctx.fill();
+        ctx.restore();
+      } else if (themeIndex === 2) {
+        // Sector 3: Floating quantum diamond monoliths
+        const count = 4;
+        for (let i = 0; i < count; i++) {
+          const mx = (((i * 340 + 180 - camera.x * 0.14) % (w + 260)) + (w + 260)) % (w + 260) - 130;
+          const my = h * (0.28 + (i % 2) * 0.36) + Math.sin(time * 0.9 + i * 1.7) * 14;
+          const sz = 44 + (i % 2) * 20;
+          ctx.strokeStyle = i % 2 === 0 ? 'rgba(168, 85, 247, 0.14)' : 'rgba(0, 229, 255, 0.11)';
+          ctx.fillStyle = 'rgba(168, 85, 247, 0.04)';
+          ctx.lineWidth = 1.5;
+          ctx.beginPath();
+          ctx.moveTo(mx, my - sz);
+          ctx.lineTo(mx + sz * 0.65, my);
+          ctx.lineTo(mx, my + sz);
+          ctx.lineTo(mx - sz * 0.65, my);
+          ctx.closePath();
+          ctx.fill();
+          ctx.stroke();
+        }
+      } else if (themeIndex === 3) {
+        // Sector 4: Giant containment stasis cylinders with rising teal/amber bubbles
+        const tubeSpacing = 360;
+        const off = (((camera.x * 0.16) % tubeSpacing) + tubeSpacing) % tubeSpacing;
+        for (let x = -off + 90; x < w + tubeSpacing; x += tubeSpacing) {
+          ctx.fillStyle = 'rgba(45, 212, 191, 0.045)';
+          ctx.fillRect(x, 0, 74, h);
+          ctx.strokeStyle = 'rgba(45, 212, 191, 0.14)';
+          ctx.lineWidth = 1.5;
+          ctx.strokeRect(x, 0, 74, h);
+          // Rising bubbles
+          for (let b = 0; b < 4; b++) {
+            const by = ((h - ((time * (28 + b * 11) + b * 165) % h)) + h) % h;
+            const bx = x + 16 + ((b * 19) % 44);
+            ctx.fillStyle = b % 2 === 0 ? 'rgba(45, 212, 191, 0.16)' : 'rgba(245, 158, 11, 0.14)';
+            ctx.beginPath();
+            ctx.arc(bx, by, 3 + (b % 3) * 1.8, 0, Math.PI * 2);
+            ctx.fill();
+          }
+        }
+      } else {
+        // Sector 5: Colossal spinning Singularity Reactor Core
+        const cx = w * 0.56 - (camera.x * 0.05) % 180;
+        const cy = h * 0.5;
+        const baseR = Math.min(w, h) * 0.34;
+        const coreGrad = ctx.createRadialGradient(cx, cy, 8, cx, cy, baseR * 1.15);
+        coreGrad.addColorStop(0, 'rgba(232, 121, 249, 0.22)');
+        coreGrad.addColorStop(0.45, 'rgba(0, 229, 255, 0.11)');
+        coreGrad.addColorStop(1, 'rgba(0, 0, 0, 0)');
+        ctx.fillStyle = coreGrad;
+        ctx.beginPath();
+        ctx.arc(cx, cy, baseR * 1.15, 0, Math.PI * 2);
+        ctx.fill();
+
+        ctx.save();
+        ctx.translate(cx, cy);
+        for (let i = 0; i < 3; i++) {
+          ctx.save();
+          ctx.rotate(time * (0.25 + i * 0.14) * (i % 2 === 0 ? 1 : -1));
+          ctx.strokeStyle = i === 1 ? 'rgba(232, 121, 249, 0.2)' : 'rgba(0, 229, 255, 0.16)';
+          ctx.lineWidth = 2.2;
+          ctx.setLineDash([32 + i * 10, 18]);
+          ctx.beginPath();
+          ctx.arc(0, 0, baseR * (0.45 + i * 0.26), 0, Math.PI * 2);
+          ctx.stroke();
+          ctx.restore();
+        }
+        ctx.restore();
+      }
+      ctx.restore();
     }
 
     _drawTiles(ctx, world, theme, visLeft, visRight) {
@@ -916,6 +1061,107 @@
       ctx.textAlign = 'center';
       ctx.fillStyle = '#67e8f9';
       ctx.fillText('PORTAL', cx, p.y - 8);
+      ctx.restore();
+    }
+
+    _drawGhost(ctx, g, time) {
+      const cx = g.x + g.w * 0.5;
+      const cy = g.y + g.h * 0.5;
+      const flicker = 0.32 + 0.08 * Math.sin(time * 8);
+
+      ctx.save();
+      ctx.translate(cx, cy);
+      ctx.globalAlpha = g.finished ? 0.16 : flicker;
+
+      // Translucent holographic silhouette
+      const visualScaleY = Math.abs(g.flipVisual) < 0.14 ? (g.flipVisual >= 0 ? 0.14 : -0.14) : g.flipVisual;
+      ctx.save();
+      ctx.scale(g.facing, visualScaleY);
+
+      ctx.strokeStyle = '#67e8f9';
+      ctx.fillStyle = 'rgba(0, 229, 255, 0.26)';
+      ctx.lineWidth = 1.6;
+      this._roundRect(ctx, -9, -18, 18, 13, 5);
+      ctx.fill();
+      ctx.stroke();
+      this._roundRect(ctx, -8, -5, 16, 14, 4);
+      ctx.fill();
+      ctx.stroke();
+      ctx.fillStyle = '#e0f2fe';
+      ctx.fillRect(0, -13, 6, 3);
+      ctx.restore();
+
+      // Subtle GHOST micro label
+      ctx.globalAlpha = g.finished ? 0.2 : 0.65;
+      ctx.font = '700 9px "Segoe UI", sans-serif';
+      ctx.textAlign = 'center';
+      ctx.fillStyle = '#67e8f9';
+      ctx.fillText('GHOST', 0, -25);
+      ctx.restore();
+    }
+
+    _drawAdditiveGlows(ctx, world, time, visLeft, visRight) {
+      ctx.save();
+      ctx.globalCompositeOperation = 'lighter';
+
+      const radialGlow = (x, y, r, rgbaCenter) => {
+        if (x + r < visLeft || x - r > visRight) return;
+        const g = ctx.createRadialGradient(x, y, 1, x, y, r);
+        g.addColorStop(0, rgbaCenter);
+        g.addColorStop(1, 'rgba(0, 0, 0, 0)');
+        ctx.fillStyle = g;
+        ctx.beginPath();
+        ctx.arc(x, y, r, 0, Math.PI * 2);
+        ctx.fill();
+      };
+
+      // Active lasers bloom
+      for (const l of world.lasers) {
+        if (!l.active || l.disabled) continue;
+        if (l.x + l.w < visLeft || l.x > visRight) continue;
+        ctx.fillStyle = 'rgba(255, 42, 109, 0.16)';
+        ctx.fillRect(l.x - 8, l.y - 8, l.w + 16, l.h + 16);
+      }
+
+      // Closed hazard gates bloom
+      for (const g of world.gates) {
+        if (g.open || !g.hazard) continue;
+        if (g.x + g.w < visLeft || g.x > visRight) continue;
+        ctx.fillStyle = 'rgba(255, 42, 109, 0.18)';
+        ctx.fillRect(g.x - 10, g.y, g.w + 20, g.h);
+      }
+
+      // Crystals bloom
+      for (const c of world.crystals) {
+        if (c.collected) continue;
+        const bob = Math.sin(time * 3.4 + c.bobPhase) * 4;
+        radialGlow(c.x, c.y + bob, 26, 'rgba(0, 229, 255, 0.24)');
+      }
+
+      // Relics bloom
+      for (const r of world.relics) {
+        if (r.collected) continue;
+        const bob = Math.sin(time * 2.6 + r.bobPhase) * 4.5;
+        radialGlow(r.x, r.y + bob, 38, 'rgba(251, 191, 36, 0.34)');
+      }
+
+      // Flux rings bloom
+      for (const f of world.fluxRings) {
+        if (f.cooldown > 0) continue;
+        radialGlow(f.x, f.y, 34, 'rgba(192, 132, 252, 0.26)');
+      }
+
+      // Portal bloom
+      const po = world.portal;
+      radialGlow(po.x + po.w * 0.5, po.y + po.h * 0.5, 76, 'rgba(0, 229, 255, 0.28)');
+
+      // Active robot core glow
+      if (!world.player.dead) {
+        const p = world.player;
+        const col = p.gravityDir === -1 ? 'rgba(168, 85, 247, 0.28)' : 'rgba(0, 229, 255, 0.26)';
+        radialGlow(p.x + p.w * 0.5, p.y + p.h * 0.5, 36, col);
+      }
+
       ctx.restore();
     }
 

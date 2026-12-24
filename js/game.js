@@ -25,6 +25,8 @@
         shakeY: 0,
       };
       this.screenFlash = 0;
+      this.chromaticFlash = 0;
+      this.hitStopTimer = 0;
       this.menuTime = 0;
       this.accumulator = 0;
       this.lastTimestamp = 0;
@@ -32,6 +34,12 @@
       this.currentScale = 1;
       this._deathDelayTimer = 0;
       this._pendingFail = false;
+
+      // Ghost racing state
+      this.ghostRecording = [];
+      this.ghostSampleTimer = 0;
+      this.activeGhost = null;
+      this.ghostPose = null;
 
       this._loop = this._loop.bind(this);
       this._onResize = this._onResize.bind(this);
@@ -96,9 +104,17 @@
       this._pendingFail = false;
       this._deathDelayTimer = 0;
       this.screenFlash = 0;
+      this.chromaticFlash = 0;
+      this.hitStopTimer = 0;
       this.camera.shakeTime = 0;
 
       this.world = GS.PhysicsEngine.createWorld(levelDef);
+      this.ghostRecording = [];
+      this.ghostSampleTimer = 0;
+      this.activeGhost = this.storage.getGhost(levelDef.id);
+      this.ghostPose = null;
+      this._recordGhostSample(true);
+
       this.state = GS.CONFIG.STATE.PLAYING;
       this.audio.unlock();
       this.audio.setPaused(false);
@@ -113,18 +129,25 @@
       this.startLevel(this.currentLevelIndex);
     }
 
-    respawnFromCheckpoint() {
+    respawnFromCheckpoint(isInstant) {
       if (!this.world) return;
-      this.particles.clear();
+      if (!isInstant) {
+        this.particles.clear();
+      }
       this.input.clearAll();
       this.accumulator = 0;
       this._pendingFail = false;
       this._deathDelayTimer = 0;
 
       GS.PhysicsEngine.respawnPlayer(this.world);
+      const p = this.world.player;
+      this.particles.spawnRespawn(p.x + p.w * 0.5, p.y + p.h * 0.5, p.gravityDir);
+      this.audio.playRespawn();
+      this.screenFlash = 0.55;
+
       this.state = GS.CONFIG.STATE.PLAYING;
       this.audio.setPaused(false);
-      this.audio.setGravityMood(this.world.player.gravityDir === -1);
+      this.audio.setGravityMood(p.gravityDir === -1);
       this._snapCameraToPlayer();
       this.ui.showGameplay(this.world);
       this._applyTouchControlsVisibility();
@@ -240,6 +263,8 @@
             this.audio.playGravityFlip(ev.gravityDir);
             this.audio.setGravityMood(ev.gravityDir === -1);
             this.screenFlash = 1.0;
+            this.chromaticFlash = 1.0;
+            this.hitStopTimer = Math.max(this.hitStopTimer, 0.026);
             this._triggerShake(4.2, 0.14);
             break;
           case 'jump':
@@ -262,7 +287,9 @@
           case 'relic':
             this.particles.spawnRelic(ev.x, ev.y, ev.points);
             this.audio.playRelic();
-            this._triggerShake(4, 0.16);
+            this.hitStopTimer = Math.max(this.hitStopTimer, 0.045);
+            this.chromaticFlash = 0.85;
+            this._triggerShake(4.5, 0.18);
             break;
           case 'checkpoint':
             this.particles.spawnCheckpoint(ev.x, ev.y);
@@ -271,12 +298,15 @@
           case 'switch':
             this.particles.spawnSwitch(ev.x, ev.y);
             this.audio.playSwitch();
+            this.hitStopTimer = Math.max(this.hitStopTimer, 0.03);
             this._triggerShake(3.5, 0.14);
             break;
           case 'flux':
             this.particles.spawnFlux(ev.x, ev.y);
             this.audio.playFlux();
-            this.screenFlash = 0.65;
+            this.screenFlash = 0.68;
+            this.chromaticFlash = 0.75;
+            this.hitStopTimer = Math.max(this.hitStopTimer, 0.028);
             break;
           case 'boost':
             this.particles.spawnBoost(ev.x, ev.y);
@@ -287,9 +317,15 @@
             this.world.deaths += 1;
             this.particles.spawnDeath(ev.x, ev.y);
             this.audio.playDeath();
+            this.hitStopTimer = Math.max(this.hitStopTimer, 0.052);
+            this.chromaticFlash = 1.0;
             this._triggerShake(9, 0.28);
             this._pendingFail = true;
-            this._deathDelayTimer = 0.52;
+            this._deathDelayTimer = this.storage.getSettings().instantRespawn ? 0.44 : 0.52;
+            if (this.storage.getSettings().instantRespawn) {
+              const hasCp = this.world.checkpoints.some((c) => c.activated);
+              this.ui.showToast(hasCp ? '信号重连中 · 检查点极速恢复' : '信号重连中 · 起点极速恢复', 'danger');
+            }
             break;
           case 'portal':
             this._onLevelComplete(ev.x, ev.y);
@@ -298,7 +334,77 @@
       }
     }
 
+    _recordGhostSample(force) {
+      if (!this.world || this.world.player.dead) return;
+      const p = this.world.player;
+      if (force || this.ghostSampleTimer >= 0.05) {
+        this.ghostSampleTimer = 0;
+        if (this.ghostRecording.length < 1800) {
+          this.ghostRecording.push([
+            Math.round(this.world.levelElapsed * 100),
+            Math.round(p.x),
+            Math.round(p.y),
+            p.facing,
+            Number(p.flipVisual.toFixed(2)),
+            p.gravityDir,
+          ]);
+        }
+      }
+    }
+
+    _updateGhostPose() {
+      if (!this.world || !this.activeGhost || !this.storage.getSettings().showGhost) {
+        this.ghostPose = null;
+        return;
+      }
+      const samples = this.activeGhost.samples;
+      if (!samples || samples.length < 2) {
+        this.ghostPose = null;
+        return;
+      }
+      const t100 = this.world.levelElapsed * 100;
+      const last = samples[samples.length - 1];
+      if (t100 >= last[0]) {
+        this.ghostPose = {
+          x: last[1],
+          y: last[2],
+          w: GS.CONFIG.PLAYER_W,
+          h: GS.CONFIG.PLAYER_H,
+          facing: last[3],
+          flipVisual: last[4],
+          gravityDir: last[5],
+          finished: true,
+        };
+        return;
+      }
+
+      // Binary search for current ghost sample bracket
+      let lo = 0;
+      let hi = samples.length - 1;
+      while (lo + 1 < hi) {
+        const mid = (lo + hi) >> 1;
+        if (samples[mid][0] <= t100) lo = mid;
+        else hi = mid;
+      }
+      const a = samples[lo];
+      const b = samples[hi];
+      const span = Math.max(1, b[0] - a[0]);
+      const frac = Math.max(0, Math.min(1, (t100 - a[0]) / span));
+
+      this.ghostPose = {
+        x: a[1] + (b[1] - a[1]) * frac,
+        y: a[2] + (b[2] - a[2]) * frac,
+        w: GS.CONFIG.PLAYER_W,
+        h: GS.CONFIG.PLAYER_H,
+        facing: b[3],
+        flipVisual: a[4] + (b[4] - a[4]) * frac,
+        gravityDir: b[5],
+        finished: false,
+      };
+    }
+
     _onLevelComplete(px, py) {
+      this._recordGhostSample(true);
       this.particles.spawnPortalClear(px, py);
       this.audio.playLevelComplete();
       this.state = GS.CONFIG.STATE.LEVEL_COMPLETE;
@@ -307,6 +413,7 @@
 
       const result = GS.PhysicsEngine.evaluateClear(this.world);
       const { isNewBest } = this.storage.recordLevelClear(result, GS.LEVELS.length);
+      this.storage.saveGhostIfFaster(this.world.levelId, result.time, this.ghostRecording);
       this.ui.showLevelComplete(result, isNewBest, this.currentLevelIndex + 1 < GS.LEVELS.length);
     }
 
@@ -321,35 +428,55 @@
       } else if (this.world) {
         // Strictly freeze ALL simulation, timers, particles & camera shake while PAUSED
         if (this.state === GS.CONFIG.STATE.PLAYING) {
-          this.accumulator += dt;
-          const fixedDt = GS.CONFIG.FIXED_DT;
-          while (this.accumulator >= fixedDt) {
-            if (!this._pendingFail) {
-              const events = GS.PhysicsEngine.step(this.world, this.input, fixedDt);
-              this._handlePhysicsEvents(events);
-            } else {
-              this._deathDelayTimer -= fixedDt;
-              if (this._deathDelayTimer <= 0) {
-                this._pendingFail = false;
-                this.state = GS.CONFIG.STATE.FAILED;
-                this._applyTouchControlsVisibility();
-                this.ui.showFailed(this.world);
+          if (this.hitStopTimer > 0) {
+            this.hitStopTimer = Math.max(0, this.hitStopTimer - dt);
+            this._updateCamera(dt);
+          } else {
+            this.accumulator += dt;
+            const fixedDt = GS.CONFIG.FIXED_DT;
+            while (this.accumulator >= fixedDt) {
+              if (!this._pendingFail) {
+                const events = GS.PhysicsEngine.step(this.world, this.input, fixedDt);
+                this._handlePhysicsEvents(events);
+                this.ghostSampleTimer += fixedDt;
+                this._recordGhostSample(false);
+                this._updateGhostPose();
+              } else {
+                this._deathDelayTimer -= fixedDt;
+                if (this._deathDelayTimer <= 0) {
+                  this._pendingFail = false;
+                  if (this.storage.getSettings().instantRespawn) {
+                    this.respawnFromCheckpoint(true);
+                  } else {
+                    this.state = GS.CONFIG.STATE.FAILED;
+                    this._applyTouchControlsVisibility();
+                    this.ui.showFailed(this.world);
+                  }
+                }
               }
+              this.particles.update(fixedDt);
+              this._updateCamera(fixedDt);
+              if (this.screenFlash > 0) this.screenFlash = Math.max(0, this.screenFlash - fixedDt * 3.4);
+              if (this.chromaticFlash > 0) this.chromaticFlash = Math.max(0, this.chromaticFlash - fixedDt * 6.5);
+              this.accumulator -= fixedDt;
+              if (this.state !== GS.CONFIG.STATE.PLAYING || this.hitStopTimer > 0) break;
             }
-            this.particles.update(fixedDt);
-            this._updateCamera(fixedDt);
-            if (this.screenFlash > 0) this.screenFlash = Math.max(0, this.screenFlash - fixedDt * 3.4);
-            this.accumulator -= fixedDt;
-            if (this.state !== GS.CONFIG.STATE.PLAYING) break;
           }
           this.ui.updateHud(this.world);
         } else if (this.state === GS.CONFIG.STATE.LEVEL_COMPLETE || this.state === GS.CONFIG.STATE.FAILED) {
-          // Allow post-clear/post-death celebration/explosion particles to settle smoothly
           this.particles.update(dt);
           if (this.screenFlash > 0) this.screenFlash = Math.max(0, this.screenFlash - dt * 2.5);
+          if (this.chromaticFlash > 0) this.chromaticFlash = Math.max(0, this.chromaticFlash - dt * 5.0);
         }
 
-        this.currentScale = this.renderer.renderWorld(this.world, this.camera, this.particles, this.screenFlash);
+        this.currentScale = this.renderer.renderWorld(
+          this.world,
+          this.camera,
+          this.particles,
+          this.screenFlash,
+          this.chromaticFlash,
+          this.ghostPose
+        );
       }
 
       this.rafId = requestAnimationFrame(this._loop);
