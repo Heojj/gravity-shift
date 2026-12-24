@@ -76,6 +76,9 @@
         liveLobbyPane: id('live-lobby-pane'),
         liveLevelSelect: id('live-level-select'),
         liveLobbyLevelSelect: id('live-lobby-level-select'),
+        liveCustomPreview: id('live-custom-preview'),
+        liveCustomThumb: id('live-custom-thumb'),
+        liveCustomTitle: id('live-custom-title'),
         liveRoomCodeInput: id('live-room-code-input'),
         liveRoomCodeDisplay: id('live-room-code-display'),
         liveRosterList: id('live-roster-list'),
@@ -392,9 +395,10 @@
       // Live Realtime Room Race bindings
       click('btn-live-create', async () => {
         try {
-          const lvlIdx = this.els.liveLevelSelect ? Number(this.els.liveLevelSelect.value) || 0 : 0;
+          const selVal = this.els.liveLevelSelect ? this.els.liveLevelSelect.value : '0';
+          const picked = this._resolveLiveTrackSelection(selVal);
           this.showToast('正在连接云端实时房间…');
-          const snap = await this.game.createLiveRoomAsync(lvlIdx);
+          const snap = await this.game.createLiveRoomAsync(picked.levelIndex, picked.customMap);
           this.showToast(`实时房间 ${snap.roomCode} 创建成功！快发给好友加入`);
           this.onRealtimeState(snap);
         } catch (err) {
@@ -419,8 +423,10 @@
         if (!this.game.realtime || !this.game.realtime.roomCode) return;
         const code = this.game.realtime.roomCode;
         const url = GS.RealtimeCodec ? GS.RealtimeCodec.buildRoomUrl(code) : code;
+        const cm = this.game.realtime.customMap;
         const lvl = GS.LEVELS[this.game.realtime.levelIndex] || GS.LEVELS[0];
-        const text = `【GRAVITY SHIFT · 实时同屏竞速】快来和我一起飙车！\n房间号：${code}（关卡：${lvl.code} · ${lvl.name}）\n点击直达加入：${url}`;
+        const trackLabel = cm ? `工坊赛道 · ${cm.title}` : `${lvl.code} · ${lvl.name}`;
+        const text = `【GRAVITY SHIFT · 实时同屏竞速】快来和我一起飙车！\n房间号：${code}（关卡：${trackLabel}）\n点击直达加入：${url}`;
         if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(text).catch(() => {});
         this.showToast(`房间号 ${code} 与直达邀请链接已复制！`);
       });
@@ -444,7 +450,12 @@
       if (this.els.liveLobbyLevelSelect) {
         this.els.liveLobbyLevelSelect.addEventListener('change', () => {
           if (this.game.realtime && this.game.realtime.isHost) {
-            this.game.realtime.setLevelIndex(Number(this.els.liveLobbyLevelSelect.value) || 0);
+            const picked = this._resolveLiveTrackSelection(this.els.liveLobbyLevelSelect.value);
+            if (picked.customMap) {
+              this.game.realtime.setCustomMap(picked.customMap);
+            } else {
+              this.game.realtime.setLevelIndex(picked.levelIndex);
+            }
           }
         });
       }
@@ -512,6 +523,25 @@
           this._loadWorkshopPlaza();
         } catch (err) {
           this.showToast(err.message || '发布失败，请检查网络连接', 'danger');
+        }
+      });
+      click('btn-editor-undo', () => {
+        if (this.editor.undo()) this.showToast('已撤销上一步绘制');
+      });
+      click('btn-editor-redo', () => {
+        if (this.editor.redo()) this.showToast('已重做绘制');
+      });
+      window.addEventListener('keydown', (e) => {
+        if (!this.els.modalEditor || !this.els.modalEditor.classList.contains('is-open')) return;
+        if (!this.els.paneWorkshopEditor || this.els.paneWorkshopEditor.style.display === 'none') return;
+        if (document.activeElement && (document.activeElement.tagName === 'INPUT' || document.activeElement.tagName === 'TEXTAREA')) return;
+        if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'z') {
+          e.preventDefault();
+          if (e.shiftKey) this.editor.redo();
+          else this.editor.undo();
+        } else if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'y') {
+          e.preventDefault();
+          this.editor.redo();
         }
       });
       click('btn-editor-starter', () => this.editor.resetStarter());
@@ -1057,6 +1087,8 @@
       this.els.workshopList.innerHTML = '<div class="empty-inbox">正在拉取全服创意工坊地图…</div>';
       try {
         const levels = await this.game.account.fetchWorkshopLevelsAsync(sort);
+        this.workshopLevelsCache = levels.slice();
+        this._populateLiveWorkshopOptions();
         if (!levels.length) {
           this.els.workshopList.innerHTML =
             '<div class="empty-inbox">工坊广场还没有地图！点击上方「⚒ 绘制与发布新图」成为全服第一位架构师吧！</div>';
@@ -1066,24 +1098,36 @@
         levels.forEach((lv) => {
           const rate = lv.plays > 0 ? Math.round((lv.clears / lv.plays) * 100) : 100;
           const card = document.createElement('div');
-          card.className = 'workshop-card';
+          card.className = 'workshop-card' + (lv.featured ? ' is-featured' : '');
           card.innerHTML = `
+            <canvas class="workshop-thumb" width="240" height="90"></canvas>
             <div class="workshop-card-top">
               <strong class="workshop-title">${lv.title}</strong>
-              <span class="char-tag">通关率 ${rate}%</span>
+              ${lv.featured ? '<span class="workshop-featured-badge">★ 官方精选</span>' : `<span class="char-tag">通关率 ${rate}%</span>`}
             </div>
             <div class="workshop-meta">
-              <span>作者：${lv.author_name}</span>
+              <span>作者：${lv.author_name}${lv.featured ? ` · 通关率 ${rate}%` : ''}</span>
               <span>最速：${lv.best_time != null ? lv.best_time + 's (' + (lv.best_player || '-') + ')' : '--'}</span>
             </div>
             <div class="workshop-foot">
-              <span class="workshop-stats">▶ ${lv.plays} 游玩 · ♥ <em data-like-cnt>${lv.likes}</em></span>
-              <div style="display:flex;gap:6px">
-                <button class="btn btn-ghost btn-sm" type="button" data-like-id="${lv.id}">♥ 赞</button>
+              <span class="workshop-stats">▶ ${lv.plays} · ♥ <em data-like-cnt>${lv.likes}</em></span>
+              <div class="workshop-actions">
+                <button class="btn btn-ghost btn-sm" type="button" data-like-id="${lv.id}" title="点赞">♥</button>
+                <button class="btn btn-ghost btn-sm" type="button" data-remix-id="${lv.id}" title="导入编辑器二次创作">⚒ 二创</button>
+                <button class="btn btn-secondary btn-sm" type="button" data-race-id="${lv.id}" title="以本图创建好友联机竞速房">⚡ 联机</button>
                 <button class="btn btn-primary btn-sm" type="button" data-play-id="${lv.id}">▶ 试玩</button>
               </div>
             </div>
           `;
+          try {
+            const parsedThumb = GS.CustomLevelCodec.decodeShareCode(lv.share_code);
+            const thumbCanvas = card.querySelector('.workshop-thumb');
+            if (thumbCanvas && GS.CustomLevelCodec.renderThumbnail) {
+              GS.CustomLevelCodec.renderThumbnail(thumbCanvas, parsedThumb.matrix);
+            }
+          } catch (_thumbErr) {
+            // fallback dark canvas
+          }
           card.querySelector('[data-play-id]').addEventListener('click', () => {
             try {
               this.game.audio.playUiClick();
@@ -1095,6 +1139,35 @@
               this.showToast('地图解析失败：' + err.message, 'danger');
             }
           });
+          card.querySelector('[data-remix-id]').addEventListener('click', () => {
+            try {
+              this.game.audio.playUiClick();
+              const parsed = this.editor.importCode(lv.share_code);
+              const remixTitle = (lv.title || parsed.title || '工坊地图').slice(0, 15) + '·改';
+              this.editor.setTitle(remixTitle);
+              if (this.els.editorTitle) this.els.editorTitle.value = remixTitle;
+              this._switchWorkshopTab('editor');
+              this.showToast(`已导入「${lv.title}」，现在可以自由修改并二创发布！`);
+            } catch (err) {
+              this.showToast('导入失败：' + err.message, 'danger');
+            }
+          });
+          card.querySelector('[data-race-id]').addEventListener('click', async () => {
+            this.game.audio.playUiClick();
+            try {
+              this.showToast(`正在以「${lv.title}」创建实时联机竞速房…`);
+              const snap = await this.game.createLiveRoomAsync(-1, {
+                id: lv.id,
+                title: lv.title,
+                shareCode: lv.share_code,
+              });
+              this.openLiveRoomModal();
+              this.onRealtimeState(snap);
+              this.showToast(`联机房 ${snap.roomCode} 已创建！赛道：${lv.title}`);
+            } catch (err) {
+              this.showToast(err.message || '创建联机房失败', 'danger');
+            }
+          });
           const likeBtn = card.querySelector('[data-like-id]');
           likeBtn.addEventListener('click', async () => {
             if (likeBtn.disabled) return;
@@ -1104,7 +1177,7 @@
               const newLikes = await this.game.account.likeWorkshopLevelAsync(lv.id);
               const cntEl = card.querySelector('[data-like-cnt]');
               if (cntEl) cntEl.textContent = String(newLikes);
-              likeBtn.textContent = '♥ 已赞';
+              likeBtn.textContent = '♥✓';
             } catch (_e) {
               likeBtn.disabled = false;
             }
@@ -1389,16 +1462,78 @@
       if (this.els.screenMenu) this.els.screenMenu.classList.add('is-open');
     }
 
+    _resolveLiveTrackSelection(rawVal) {
+      const str = String(rawVal || '0');
+      if (str.startsWith('ws:')) {
+        const wsId = Number(str.slice(3));
+        const list = this.workshopLevelsCache || [];
+        const found = list.find((lv) => Number(lv.id) === wsId);
+        if (found) {
+          return {
+            levelIndex: -1,
+            customMap: { id: found.id, title: found.title, shareCode: found.share_code },
+          };
+        }
+        if (this.game.realtime && this.game.realtime.customMap) {
+          return { levelIndex: -1, customMap: this.game.realtime.customMap };
+        }
+      }
+      return { levelIndex: Math.max(0, Number(str) || 0), customMap: null };
+    }
+
+    _populateLiveWorkshopOptions() {
+      const list = this.workshopLevelsCache || [];
+      [this.els.liveLevelSelect, this.els.liveLobbyLevelSelect].forEach((sel) => {
+        if (!sel) return;
+        const prev = sel.value;
+        let grp = sel.querySelector('optgroup[data-ws-group]');
+        if (grp) grp.remove();
+        if (!list.length) return;
+        grp = document.createElement('optgroup');
+        grp.label = '🌐 云端创意工坊赛道';
+        grp.dataset.wsGroup = '1';
+        list.slice(0, 25).forEach((lv) => {
+          const opt = document.createElement('option');
+          opt.value = `ws:${lv.id}`;
+          opt.textContent = `${lv.featured ? '★ ' : ''}[工坊] ${lv.title}`;
+          grp.appendChild(opt);
+        });
+        sel.appendChild(grp);
+        if (prev) sel.value = prev;
+      });
+    }
+
     _ensureLiveLevelOptions() {
       [this.els.liveLevelSelect, this.els.liveLobbyLevelSelect].forEach((sel) => {
         if (!sel || sel.options.length > 0) return;
+        const grp = document.createElement('optgroup');
+        grp.label = '官方主线区域';
         GS.LEVELS.forEach((lvl, idx) => {
           const opt = document.createElement('option');
           opt.value = String(idx);
           opt.textContent = `${lvl.code} · ${lvl.name}`;
-          sel.appendChild(opt);
+          grp.appendChild(opt);
         });
+        sel.appendChild(grp);
       });
+      if (this.workshopLevelsCache && this.workshopLevelsCache.length) {
+        this._populateLiveWorkshopOptions();
+      } else if (!this._loadingLiveWorkshop && this.game.account) {
+        this._loadingLiveWorkshop = true;
+        this.game.account
+          .fetchWorkshopLevelsAsync('hot')
+          .then((list) => {
+            this.workshopLevelsCache = list || [];
+            this._populateLiveWorkshopOptions();
+            if (this.game.realtime && this.game.realtime.isActiveInRoom()) {
+              this.onRealtimeState(this.game.realtime.getSnapshot());
+            }
+          })
+          .catch(() => {})
+          .finally(() => {
+            this._loadingLiveWorkshop = false;
+          });
+      }
     }
 
     openLiveRoomModal(autoJoinCode) {
@@ -1441,8 +1576,36 @@
       if (inRoom) {
         if (this.els.liveRoomCodeDisplay) this.els.liveRoomCodeDisplay.textContent = snap.roomCode || '0000';
         if (this.els.liveLobbyLevelSelect) {
-          this.els.liveLobbyLevelSelect.value = String(snap.levelIndex || 0);
+          if (snap.customMap && snap.customMap.shareCode) {
+            const wsVal = snap.customMap.id ? `ws:${snap.customMap.id}` : 'ws:custom';
+            let opt = Array.from(this.els.liveLobbyLevelSelect.options).find((o) => o.value === wsVal);
+            if (!opt) {
+              opt = document.createElement('option');
+              opt.value = wsVal;
+              opt.textContent = `🌐 [工坊] ${snap.customMap.title || '自定义赛道'}`;
+              this.els.liveLobbyLevelSelect.appendChild(opt);
+            }
+            this.els.liveLobbyLevelSelect.value = wsVal;
+          } else {
+            this.els.liveLobbyLevelSelect.value = String(Math.max(0, snap.levelIndex || 0));
+          }
           this.els.liveLobbyLevelSelect.disabled = !snap.isHost;
+        }
+        if (this.els.liveCustomPreview) {
+          if (snap.customMap && snap.customMap.shareCode && GS.CustomLevelCodec) {
+            this.els.liveCustomPreview.style.display = 'flex';
+            if (this.els.liveCustomTitle) this.els.liveCustomTitle.textContent = snap.customMap.title || '创意工坊赛道';
+            try {
+              const parsed = GS.CustomLevelCodec.decodeShareCode(snap.customMap.shareCode);
+              if (this.els.liveCustomThumb && GS.CustomLevelCodec.renderThumbnail) {
+                GS.CustomLevelCodec.renderThumbnail(this.els.liveCustomThumb, parsed.matrix);
+              }
+            } catch (_e) {
+              // ignore preview failure
+            }
+          } else {
+            this.els.liveCustomPreview.style.display = 'none';
+          }
         }
         if (this.els.btnLiveStart) {
           this.els.btnLiveStart.style.display = snap.isHost ? 'inline-flex' : 'none';

@@ -178,4 +178,28 @@
       },
     ],
   };
+
+  GS.APP_VERSION = '2.1.0';
+  GS.RELEASE_NOTES = [
+    {
+      version: '2.1.0',
+      tag: 'WORKSHOP 2.0 + LIVE FEED',
+      highlights: [
+        '主菜单新增实时更新检测、一键热更新与云端新推送动态栏',
+        '创意工坊 2.0：卡片微缩地形预览、官方精选标识、一键复制二创',
+        '地图编辑器新增虫洞(W)、脉冲激光(T)、反重力场(V)、撤销重做与右键擦除',
+        '实时同屏竞速房现已支持直接选用全服创意工坊地图开赛',
+      ],
+    },
+    {
+      version: '2.0.1',
+      tag: 'CAMERA SMOOTH',
+      highlights: ['优化左右换向镜头：死区 + 阻尼前瞻，彻底消除急转晃动'],
+    },
+    {
+      version: '2.0.0',
+      tag: 'OMEGA CHAPTER 3',
+      highlights: ['新增第 9 关引力潮汐、第 10 关零界核心 Boss 战与全服创意工坊'],
+    },
+  ];
 })(typeof window !== 'undefined' ? window : globalThis);

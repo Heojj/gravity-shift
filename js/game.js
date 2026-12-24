@@ -66,7 +66,7 @@
       if (this.realtime) {
         this.realtime.setListeners({
           onStateChange: (snap) => this.ui.onRealtimeState(snap),
-          onRaceStart: ({ levelIndex, countdownSec }) => this._startLiveRace(levelIndex, countdownSec),
+          onRaceStart: ({ levelIndex, customMap, countdownSec }) => this._startLiveRace(levelIndex, countdownSec, customMap),
           onPeerEvent: (ev) => {
             if (!this.world || this.mode !== 'LIVE_RACE') return;
             if (ev.kind === 'flip') this.particles.spawnGravityFlip(ev.x, ev.y, ev.g || 1, 'classic', '#38bdf8');
@@ -383,9 +383,9 @@
       };
     }
 
-    async createLiveRoomAsync(levelIndex) {
+    async createLiveRoomAsync(levelIndex, customMap) {
       if (!this.realtime) throw new Error('当前环境不支持实时联机');
-      return this.realtime.createRoom(this.getRealtimeProfile(), levelIndex || 0);
+      return this.realtime.createRoom(this.getRealtimeProfile(), levelIndex || 0, customMap || null);
     }
 
     async joinLiveRoomAsync(rawCode) {
@@ -414,14 +414,26 @@
       this._applyTouchControlsVisibility();
     }
 
-    _startLiveRace(levelIndex, countdownSec) {
+    _startLiveRace(levelIndex, countdownSec, customMap) {
+      let targetDef = null;
+      if (customMap && customMap.shareCode && GS.CustomLevelCodec) {
+        try {
+          const parsed = GS.CustomLevelCodec.decodeShareCode(customMap.shareCode);
+          targetDef = GS.CustomLevelCodec.matrixToLevelDef(customMap.title || parsed.title, parsed.matrix);
+          targetDef.code = 'WORKSHOP';
+          targetDef.subtitle = 'Live Workshop Race';
+        } catch (_e) {
+          targetDef = null;
+        }
+      }
       const idx = Math.max(0, Math.min(GS.LEVELS.length - 1, Number(levelIndex) || 0));
+      if (!targetDef) targetDef = GS.LEVELS[idx];
       this.mode = 'LIVE_RACE';
       this.currentLevelIndex = idx;
       this.raceCountdown = Number(countdownSec) || 3;
       this._lastCountdownBeep = Math.ceil(this.raceCountdown) + 1;
       this.racePoseTimer = 0;
-      this._launchWorld(GS.LEVELS[idx], GS.PhysicsEngine.createWorld(GS.LEVELS[idx], this._getPhysicsOptions(true)));
+      this._launchWorld(targetDef, GS.PhysicsEngine.createWorld(targetDef, this._getPhysicsOptions(true)));
       if (this.realtime) this.realtime.broadcastPose(this.world);
       this.ui.showRaceCountdown(Math.ceil(this.raceCountdown));
     }

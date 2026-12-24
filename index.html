@@ -576,6 +576,15 @@
             <select id="live-lobby-level-select" class="select-input"></select>
           </div>
 
+          <div id="live-custom-preview" class="live-custom-preview" style="display:none">
+            <canvas id="live-custom-thumb" class="workshop-thumb" width="240" height="90"></canvas>
+            <div class="live-custom-meta">
+              <span class="workshop-featured-badge">🌐 工坊联机赛道</span>
+              <strong id="live-custom-title">创意工坊赛道</strong>
+              <small>全员自动同步地形数据，标准公平物理（禁用角色战术特权）</small>
+            </div>
+          </div>
+
           <div id="live-roster-list" class="live-roster-grid"></div>
 
           <div class="modal-footer space-between" style="margin-top:14px">
@@ -661,6 +670,8 @@
           <div class="editor-topbar">
             <input id="editor-title" class="text-input" type="text" maxlength="18" value="零界自制关" placeholder="输入自定义关卡名称" />
             <div class="editor-top-btns">
+              <button id="btn-editor-undo" class="btn btn-ghost btn-sm" type="button" title="撤销 (Ctrl+Z)">↶ 撤销</button>
+              <button id="btn-editor-redo" class="btn btn-ghost btn-sm" type="button" title="重做 (Ctrl+Y)">↷ 重做</button>
               <button id="btn-editor-starter" class="btn btn-ghost btn-sm" type="button">基础模板</button>
               <button id="btn-editor-clear" class="btn btn-ghost btn-sm" type="button">清空画布</button>
               <button id="btn-editor-play" class="btn btn-primary btn-sm" type="button">▶ 自验试玩</button>
@@ -674,13 +685,17 @@
             <button class="brush-btn" type="button" data-brush="S">起点 S</button>
             <button class="brush-btn" type="button" data-brush="P">终点 P</button>
             <button class="brush-btn" type="button" data-brush="C">晶体 C</button>
-            <button class="brush-btn" type="button" data-brush="L">激光 L</button>
+            <button class="brush-btn" type="button" data-brush="L">常亮激光 L</button>
+            <button class="brush-btn" type="button" data-brush="T">脉冲激光 T</button>
             <button class="brush-btn" type="button" data-brush="D">无人机 D</button>
             <button class="brush-btn" type="button" data-brush="K">碎裂台 K</button>
             <button class="brush-btn" type="button" data-brush="F">充能环 F</button>
             <button class="brush-btn" type="button" data-brush="B">推进垫 B</button>
             <button class="brush-btn" type="button" data-brush="G">失重区 G</button>
+            <button class="brush-btn" type="button" data-brush="V">反重场 V</button>
+            <button class="brush-btn" type="button" data-brush="W">虫洞 W(成对)</button>
           </div>
+          <div class="editor-hint-bar">提示：左键拖拽连续绘制 · 右键快速擦除 · Ctrl+Z / Ctrl+Y 撤销重做 · 虫洞 W 按顺序两两自动配对</div>
 
           <div class="editor-canvas-wrap">
             <canvas id="editor-canvas"></canvas>

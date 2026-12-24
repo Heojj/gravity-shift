@@ -7,8 +7,24 @@
 
   // Compact brush legend stored directly in a single 40x15 char matrix
   // '#' solid, '.' empty, 'S' spawn, 'P' portal, 'C' crystal, 'L' laser,
-  // 'K' crumble platform, 'F' flux ring, 'B' boost pad, 'G' low-g zone, 'D' drone
-  const VALID_CHARS = new Set(['#', '.', 'S', 'P', 'C', 'L', 'K', 'F', 'B', 'G', 'D']);
+  // 'T' timed laser, 'K' crumble platform, 'F' flux ring, 'B' boost pad,
+  // 'G' low-g zone, 'V' invert-g field, 'D' drone, 'W' paired wormhole
+  const VALID_CHARS = new Set(['#', '.', 'S', 'P', 'C', 'L', 'T', 'K', 'F', 'B', 'G', 'V', 'D', 'W']);
+  const MAX_HISTORY = 40;
+
+  function cloneMatrix(m) {
+    return m.map((row) => row.slice());
+  }
+
+  function matricesEqual(a, b) {
+    if (!a || !b || a.length !== b.length) return false;
+    for (let r = 0; r < a.length; r++) {
+      for (let c = 0; c < a[r].length; c++) {
+        if (a[r][c] !== b[r][c]) return false;
+      }
+    }
+    return true;
+  }
 
   function createStarterMatrix() {
     const m = [];
@@ -143,6 +159,7 @@
     const fluxRings = [];
     const boostPads = [];
     const gravityZones = [];
+    const wormholeCoords = [];
 
     for (let r = 0; r < ROWS; r++) {
       let line = '';
@@ -153,10 +170,13 @@
         else if (ch === 'P') portal = { x: c, y: Math.max(1, r - 1) };
         else if (ch === 'C') crystals.push({ x: c, y: r });
         else if (ch === 'L') lasers.push({ x: c + 0.1, y: r + 0.3, w: 0.8, h: 0.4, period: 0 });
+        else if (ch === 'T') lasers.push({ x: c + 0.1, y: r + 0.3, w: 0.8, h: 0.4, period: 2.8, duty: 0.52, phase: (c % 3) * 0.45 });
         else if (ch === 'K') crumblePlatforms.push({ x: c, y: r + 0.25, w: 1, h: 0.48, shakeDur: 0.68, respawnDur: 2.5 });
         else if (ch === 'F') fluxRings.push({ x: c, y: r, boostX: 280 });
         else if (ch === 'B') boostPads.push({ x: c, y: r + 0.55, w: 1, h: 0.45, vx: 160, vy: -680 });
         else if (ch === 'G') gravityZones.push({ x: c, y: r, w: 1, h: 1, mode: 'lowg' });
+        else if (ch === 'V') gravityZones.push({ x: c, y: r, w: 1, h: 1, mode: 'invert' });
+        else if (ch === 'W') wormholeCoords.push({ x: c, y: r });
         else if (ch === 'D') {
           drones.push({
             x: c,
@@ -171,6 +191,15 @@
         }
       }
       grid.push(line);
+    }
+
+    const wormholes = [];
+    for (let i = 0; i + 1 < wormholeCoords.length; i += 2) {
+      const pairId = 'wh_pair_' + (i >> 1);
+      const a = wormholeCoords[i];
+      const b = wormholeCoords[i + 1];
+      wormholes.push({ id: pairId + '_a', pairId, slot: 'A', x: a.x, y: a.y });
+      wormholes.push({ id: pairId + '_b', pairId, slot: 'B', x: b.x, y: b.y });
     }
 
     return {
@@ -188,7 +217,7 @@
       hints: [],
       platforms: [],
       crumblePlatforms,
-      wormholes: [],
+      wormholes,
       gravityZones,
       lasers,
       drones,
@@ -202,6 +231,65 @@
     };
   }
 
+  const THUMB_COLORS = {
+    '#': '#1a3154',
+    S: '#38bdf8',
+    P: '#c084fc',
+    C: '#00e5ff',
+    L: '#ff2a6d',
+    T: '#fb7185',
+    K: '#fb923c',
+    F: '#a855f7',
+    B: '#2dd4bf',
+    G: 'rgba(52, 211, 153, 0.42)',
+    V: 'rgba(232, 121, 249, 0.42)',
+    D: '#f43f5e',
+    W: '#f59e0b',
+  };
+
+  function renderThumbnail(canvas, matrix) {
+    if (!canvas || !matrix || !matrix.length) return;
+    const ctx = canvas.getContext('2d');
+    if (!ctx) return;
+    const cw = canvas.width || 240;
+    const ch = canvas.height || 90;
+    const sx = cw / COLS;
+    const sy = ch / ROWS;
+
+    const grad = ctx.createLinearGradient(0, 0, 0, ch);
+    grad.addColorStop(0, '#040915');
+    grad.addColorStop(1, '#0c1830');
+    ctx.fillStyle = grad;
+    ctx.fillRect(0, 0, cw, ch);
+
+    for (let r = 0; r < ROWS; r++) {
+      for (let c = 0; c < COLS; c++) {
+        const cell = matrix[r][c];
+        if (cell === '.') continue;
+        const x = c * sx;
+        const y = r * sy;
+        ctx.fillStyle = THUMB_COLORS[cell] || '#334155';
+        if (cell === '#') {
+          ctx.fillRect(x, y, Math.ceil(sx), Math.ceil(sy));
+          if (r > 0 && matrix[r - 1][c] !== '#') {
+            ctx.fillStyle = 'rgba(0, 229, 255, 0.45)';
+            ctx.fillRect(x, y, Math.ceil(sx), 1);
+          }
+        } else if (cell === 'L' || cell === 'T') {
+          ctx.fillRect(x + 0.5, y + sy * 0.3, Math.max(1, sx - 1), Math.max(1.5, sy * 0.4));
+        } else if (cell === 'P') {
+          ctx.fillRect(x, Math.max(0, y - sy), Math.ceil(sx * 1.2), Math.ceil(sy * 2));
+        } else if (cell === 'G' || cell === 'V') {
+          ctx.fillRect(x, y, Math.ceil(sx), Math.ceil(sy));
+        } else {
+          ctx.beginPath();
+          ctx.arc(x + sx * 0.5, y + sy * 0.5, Math.max(1.8, Math.min(sx, sy) * 0.42), 0, Math.PI * 2);
+          ctx.fill();
+        }
+      }
+    }
+  }
+
   class LevelEditor {
     constructor(canvas, onPlayCustom) {
       this.canvas = canvas;
@@ -211,12 +299,47 @@
       this.title = '零界自制关';
       this.brush = '#';
       this.painting = false;
+      this._erasingRightClick = false;
+      this._strokeSnapshot = null;
+      this.history = [];
+      this.future = [];
       this.cellSize = 18;
 
       if (this.canvas) {
         this._bindCanvas();
         this.render();
       }
+    }
+
+    _commitHistory(prevMatrix) {
+      if (!prevMatrix || matricesEqual(prevMatrix, this.matrix)) return;
+      this.history.push(prevMatrix);
+      if (this.history.length > MAX_HISTORY) this.history.shift();
+      this.future.length = 0;
+    }
+
+    undo() {
+      if (!this.history.length) return false;
+      this.future.push(cloneMatrix(this.matrix));
+      this.matrix = this.history.pop();
+      this.render();
+      return true;
+    }
+
+    redo() {
+      if (!this.future.length) return false;
+      this.history.push(cloneMatrix(this.matrix));
+      this.matrix = this.future.pop();
+      this.render();
+      return true;
+    }
+
+    canUndo() {
+      return this.history.length > 0;
+    }
+
+    canRedo() {
+      return this.future.length > 0;
     }
 
     setBrush(ch) {
@@ -228,12 +351,16 @@
     }
 
     resetStarter() {
+      const prev = cloneMatrix(this.matrix);
       this.matrix = createStarterMatrix();
+      this._commitHistory(prev);
       this.render();
     }
 
     clearBlank() {
+      const prev = cloneMatrix(this.matrix);
       this.matrix = createBlankMatrix();
+      this._commitHistory(prev);
       this.render();
     }
 
@@ -243,8 +370,10 @@
 
     importCode(code) {
       const parsed = decodeShareCode(code);
+      const prev = cloneMatrix(this.matrix);
       this.title = parsed.title;
       this.matrix = parsed.matrix;
+      this._commitHistory(prev);
       this.render();
       return parsed;
     }
@@ -265,21 +394,27 @@
         const r = Math.floor(((e.clientY - rect.top) * scaleY) / this.cellSize);
         if (c <= 0 || c >= COLS - 1 || r <= 0 || r >= ROWS - 1) return;
 
+        const activeBrush = this._erasingRightClick ? '.' : this.brush;
         // Unique spawn & portal placement
-        if (this.brush === 'S' || this.brush === 'P') {
+        if (activeBrush === 'S' || activeBrush === 'P') {
           for (let rr = 0; rr < ROWS; rr++) {
             for (let cc = 0; cc < COLS; cc++) {
-              if (this.matrix[rr][cc] === this.brush) this.matrix[rr][cc] = '.';
+              if (this.matrix[rr][cc] === activeBrush) this.matrix[rr][cc] = '.';
             }
           }
         }
-        this.matrix[r][c] = this.brush;
-        this.render();
+        if (this.matrix[r][c] !== activeBrush) {
+          this.matrix[r][c] = activeBrush;
+          this.render();
+        }
       };
 
+      this.canvas.addEventListener('contextmenu', (e) => e.preventDefault());
       this.canvas.addEventListener('pointerdown', (e) => {
         e.preventDefault();
         this.painting = true;
+        this._erasingRightClick = e.button === 2;
+        this._strokeSnapshot = cloneMatrix(this.matrix);
         paintAt(e);
       });
       this.canvas.addEventListener('pointermove', (e) => {
@@ -287,7 +422,12 @@
         paintAt(e);
       });
       window.addEventListener('pointerup', () => {
+        if (this.painting && this._strokeSnapshot) {
+          this._commitHistory(this._strokeSnapshot);
+        }
         this.painting = false;
+        this._erasingRightClick = false;
+        this._strokeSnapshot = null;
       });
     }
 
@@ -304,11 +444,14 @@
         P: '#c084fc',
         C: '#00e5ff',
         L: '#ff2a6d',
+        T: '#fb7185',
         K: '#fb923c',
         F: '#a855f7',
         B: '#2dd4bf',
         G: 'rgba(52, 211, 153, 0.4)',
+        V: 'rgba(232, 121, 249, 0.42)',
         D: '#f43f5e',
+        W: '#f59e0b',
       };
 
       for (let r = 0; r < ROWS; r++) {
@@ -340,5 +483,5 @@
   }
 
   GS.LevelEditor = LevelEditor;
-  GS.CustomLevelCodec = { encodeShareCode, decodeShareCode, matrixToLevelDef, createStarterMatrix };
+  GS.CustomLevelCodec = { encodeShareCode, decodeShareCode, matrixToLevelDef, createStarterMatrix, renderThumbnail };
 })(typeof window !== 'undefined' ? window : globalThis);

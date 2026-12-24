@@ -50,6 +50,7 @@
       this.status = 'IDLE'; // 'IDLE' | 'CONNECTING' | 'LOBBY' | 'COUNTDOWN' | 'RACING' | 'FINISHED'
       this.isHost = false;
       this.levelIndex = 0;
+      this.customMap = null; // optional { id, title, shareCode } for Workshop track racing
       this.selfProfile = null;
 
       // Map<peerId, { peerId, name, avatar, characterId, paintId, isHost, ready, joinedAt, pose, targetPose, finished, finishData, pct, deaths, lastSeen }>
@@ -84,6 +85,7 @@
         roomCode: this.roomCode,
         isHost: this.isHost,
         levelIndex: this.levelIndex,
+        customMap: this.customMap ? Object.assign({}, this.customMap) : null,
         peerId: this.peerId,
         players: list,
         results: this.raceResults.slice(),
@@ -133,17 +135,18 @@
             ready: Boolean(this.selfProfile.ready),
             joinedAt: this.selfProfile.joinedAt,
             levelIndex: this.levelIndex,
+            customMap: this.customMap || null,
           },
         },
       });
     }
 
-    createRoom(profile, levelIndex) {
+    createRoom(profile, levelIndex, customMap) {
       const code = randomRoomCode();
-      return this.joinRoom(code, profile, true, levelIndex || 0);
+      return this.joinRoom(code, profile, true, levelIndex || 0, customMap || null);
     }
 
-    joinRoom(rawCode, profile, asHost, initialLevelIndex) {
+    joinRoom(rawCode, profile, asHost, initialLevelIndex, initialCustomMap) {
       const code = asHost ? String(rawCode) : normalizeRoomCode(rawCode);
       if (!this.WebSocketCtor) {
         return Promise.reject(new Error('当前运行环境不支持 WebSocket 实时联机'));
@@ -153,7 +156,12 @@
       this.roomCode = code;
       this.topic = `realtime:gs_race_room_${code}`;
       this.isHost = Boolean(asHost);
-      this.levelIndex = Number(initialLevelIndex) || 0;
+      this.customMap = initialCustomMap && initialCustomMap.shareCode ? {
+        id: initialCustomMap.id || null,
+        title: String(initialCustomMap.title || '创意工坊赛道').slice(0, 24),
+        shareCode: String(initialCustomMap.shareCode),
+      } : null;
+      this.levelIndex = this.customMap ? -1 : (Number(initialLevelIndex) || 0);
       this.status = 'CONNECTING';
       this.raceResults = [];
       this.selfProfile = {
@@ -217,6 +225,7 @@
               this._sendBroadcast('hello', {
                 profile: this.selfProfile,
                 levelIndex: this.levelIndex,
+                customMap: this.customMap || null,
               });
               this._emitState();
               if (!settled) {
@@ -325,8 +334,10 @@
           }
         )
       );
-      if (meta.isHost && typeof meta.levelIndex === 'number' && !this.isHost) {
-        this.levelIndex = meta.levelIndex;
+      if (meta.isHost && !this.isHost) {
+        if (typeof meta.levelIndex === 'number') this.levelIndex = meta.levelIndex;
+        if (meta.customMap && meta.customMap.shareCode) this.customMap = meta.customMap;
+        else if (typeof meta.levelIndex === 'number' && meta.levelIndex >= 0) this.customMap = null;
       }
     }
 
@@ -378,17 +389,19 @@
       if (evName === 'hello' && data.profile) {
         this._upsertPeer(data.profile);
         if (this.isHost) {
-          // Host syncs room level & own profile back to newcomer
+          // Host syncs room level / workshop map & own profile back to newcomer
           this._sendBroadcast('room_sync', {
             levelIndex: this.levelIndex,
+            customMap: this.customMap || null,
             profile: this.selfProfile,
           });
         }
         this._emitState();
       } else if (evName === 'room_sync') {
         if (data.profile) this._upsertPeer(data.profile);
-        if (typeof data.levelIndex === 'number' && !this.isHost) {
-          this.levelIndex = data.levelIndex;
+        if (!this.isHost) {
+          if (typeof data.levelIndex === 'number') this.levelIndex = data.levelIndex;
+          this.customMap = data.customMap && data.customMap.shareCode ? data.customMap : null;
         }
         this._emitState();
       } else if (evName === 'ready_toggle') {
@@ -400,10 +413,12 @@
       } else if (evName === 'level_change') {
         if (typeof data.levelIndex === 'number') {
           this.levelIndex = data.levelIndex;
-          this._emitState();
         }
+        this.customMap = data.customMap && data.customMap.shareCode ? data.customMap : null;
+        this._emitState();
       } else if (evName === 'race_start') {
-        this.levelIndex = Number(data.levelIndex) || 0;
+        this.levelIndex = typeof data.levelIndex === 'number' ? data.levelIndex : 0;
+        this.customMap = data.customMap && data.customMap.shareCode ? data.customMap : null;
         if (Array.isArray(data.roster)) {
           for (const pl of data.roster) this._upsertPeer(pl);
         }
@@ -411,6 +426,7 @@
         if (this.listeners.onRaceStart) {
           this.listeners.onRaceStart({
             levelIndex: this.levelIndex,
+            customMap: this.customMap,
             countdownSec: Number(data.countdownSec) || 3,
           });
         }
@@ -510,8 +526,22 @@
     setLevelIndex(idx) {
       if (!this.isHost) return;
       this.levelIndex = Math.max(0, Number(idx) || 0);
+      this.customMap = null;
       this._trackPresence();
-      this._sendBroadcast('level_change', { levelIndex: this.levelIndex });
+      this._sendBroadcast('level_change', { levelIndex: this.levelIndex, customMap: null });
+      this._emitState();
+    }
+
+    setCustomMap(customMap) {
+      if (!this.isHost || !customMap || !customMap.shareCode) return;
+      this.levelIndex = -1;
+      this.customMap = {
+        id: customMap.id || null,
+        title: String(customMap.title || '创意工坊赛道').slice(0, 24),
+        shareCode: String(customMap.shareCode),
+      };
+      this._trackPresence();
+      this._sendBroadcast('level_change', { levelIndex: -1, customMap: this.customMap });
       this._emitState();
     }
 
@@ -554,12 +584,14 @@
       }));
       this._sendBroadcast('race_start', {
         levelIndex: this.levelIndex,
+        customMap: this.customMap || null,
         countdownSec: 3,
         roster,
       });
       if (this.listeners.onRaceStart) {
         this.listeners.onRaceStart({
           levelIndex: this.levelIndex,
+          customMap: this.customMap || null,
           countdownSec: 3,
         });
       }
@@ -750,6 +782,7 @@
       this.roomCode = null;
       this.topic = null;
       this.isHost = false;
+      this.customMap = null;
       this.status = 'IDLE';
       this.peers.clear();
       this.raceResults = [];
@@ -757,10 +790,127 @@
     }
   }
 
+  /**
+   * Lightweight global broadcast subscriber on Supabase Realtime (`realtime:gs_global_broadcast`)
+   * so new announcements, version pushes, and workshop launches appear on Main Menu in real time.
+   */
+  class LivePushSubscriber {
+    constructor(options) {
+      const opts = options || {};
+      this.wsUrl = opts.wsUrl || REALTIME_WS_URL;
+      this.WebSocketCtor = opts.WebSocket || (typeof WebSocket !== 'undefined' ? WebSocket : null);
+      this.topic = 'realtime:gs_global_broadcast';
+      this.ws = null;
+      this.refCounter = 1;
+      this.heartbeatTimer = null;
+      this.reconnectTimer = null;
+      this.stopped = false;
+      this.onPush = opts.onPush || null;
+    }
+
+    _nextRef() {
+      return String(this.refCounter++);
+    }
+
+    _sendRaw(obj) {
+      if (!this.ws || this.ws.readyState !== 1) return false;
+      try {
+        this.ws.send(JSON.stringify(obj));
+        return true;
+      } catch (_err) {
+        return false;
+      }
+    }
+
+    start() {
+      if (!this.WebSocketCtor || this.ws) return;
+      this.stopped = false;
+      try {
+        const ws = new this.WebSocketCtor(this.wsUrl);
+        this.ws = ws;
+        ws.addEventListener('open', () => {
+          this._sendRaw({
+            topic: this.topic,
+            event: 'phx_join',
+            ref: this._nextRef(),
+            payload: {
+              config: {
+                broadcast: { self: false, ack: false },
+              },
+            },
+          });
+          this._startHeartbeat();
+        });
+        ws.addEventListener('message', (ev) => {
+          let msg;
+          try {
+            msg = JSON.parse(ev.data);
+          } catch (_e) {
+            return;
+          }
+          if (msg && msg.event === 'broadcast' && msg.payload && this.onPush) {
+            this.onPush(msg.payload.event, msg.payload.payload || {});
+          }
+        });
+        ws.addEventListener('close', () => {
+          this._stopHeartbeat();
+          if (this.ws === ws) this.ws = null;
+          if (!this.stopped) this._scheduleReconnect();
+        });
+        ws.addEventListener('error', () => {
+          // close event will handle reconnect
+        });
+      } catch (_err) {
+        this._scheduleReconnect();
+      }
+    }
+
+    _startHeartbeat() {
+      this._stopHeartbeat();
+      this.heartbeatTimer = setInterval(() => {
+        this._sendRaw({ topic: 'phoenix', event: 'heartbeat', payload: {}, ref: this._nextRef() });
+      }, 22000);
+    }
+
+    _stopHeartbeat() {
+      if (this.heartbeatTimer) {
+        clearInterval(this.heartbeatTimer);
+        this.heartbeatTimer = null;
+      }
+    }
+
+    _scheduleReconnect() {
+      if (this.reconnectTimer || this.stopped) return;
+      this.reconnectTimer = setTimeout(() => {
+        this.reconnectTimer = null;
+        if (!this.stopped) this.start();
+      }, 8000);
+    }
+
+    stop() {
+      this.stopped = true;
+      this._stopHeartbeat();
+      if (this.reconnectTimer) {
+        clearTimeout(this.reconnectTimer);
+        this.reconnectTimer = null;
+      }
+      if (this.ws) {
+        try {
+          this.ws.close();
+        } catch (_e) {
+          // ignore
+        }
+        this.ws = null;
+      }
+    }
+  }
+
   GS.RealtimeRaceManager = RealtimeRaceManager;
+  GS.LivePushSubscriber = LivePushSubscriber;
   GS.RealtimeCodec = {
     normalizeRoomCode,
     buildRoomUrl,
     MAX_ROOM_PLAYERS,
+    REALTIME_WS_URL,
   };
 })(typeof window !== 'undefined' ? window : globalThis);

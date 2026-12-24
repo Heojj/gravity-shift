@@ -438,7 +438,7 @@
           p_level_id: typeof m.levelId === 'number' ? m.levelId : null,
           p_character_id: m.characterId || 'explorer',
           p_room_code: m.roomCode || null,
-          p_app_version: '2.0.0',
+          p_app_version: '2.1.0',
         });
         return true;
       } catch (_err) {
