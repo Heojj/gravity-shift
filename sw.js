@@ -1,4 +1,4 @@
-const CACHE_NAME = 'gravity-shift-v2.5.1';
+const CACHE_NAME = 'gravity-shift-v2.6.1';
 const CORE_ASSETS = [
   './',
   './index.html',

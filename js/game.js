@@ -111,9 +111,12 @@
       this._initCloudSession();
       this._lastAnnSig = null;
       this._lastNotifiedVersion = null;
+      const initPlat = GS.getClientPlatform ? GS.getClientPlatform() : 'desktop';
+      const initLocalVer = GS.getLocalChannelVersion ? GS.getLocalChannelVersion(initPlat) : (GS.APP_VERSION || '2.5.2');
       this._latestFeedState = {
-        localVersion: GS.APP_VERSION || '2.1.0',
-        remoteVersion: GS.APP_VERSION || '2.1.0',
+        platform: initPlat,
+        localVersion: initLocalVer,
+        remoteVersion: initLocalVer,
         hasUpdate: false,
         summary: '',
         highlights: [],
@@ -134,6 +137,11 @@
       if (GS.LivePushSubscriber) {
         this.livePush = new GS.LivePushSubscriber({
           onPush: (eventName, payload) => {
+            const myPlat = GS.getClientPlatform ? GS.getClientPlatform() : 'desktop';
+            const target = payload && payload.target ? String(payload.target) : 'all';
+            if (GS.matchesTargetPlatform && !GS.matchesTargetPlatform(target, myPlat)) {
+              return;
+            }
             if (eventName === 'announcement_push') {
               if (payload && payload.title) {
                 const ann = {
@@ -141,13 +149,37 @@
                   title: payload.title,
                   body: payload.body || '',
                   tone: payload.tone || 'info',
+                  target_platform: target,
                   created_at: payload.created_at || new Date().toISOString(),
                 };
                 this._applyLiveAnnouncement(ann, true);
               } else {
                 this._applyLiveAnnouncement(null, false);
               }
-            } else if (eventName === 'version_push' || eventName === 'workshop_push') {
+            } else if (eventName === 'version_push') {
+              if (payload && payload.version) {
+                const localVer = GS.getLocalChannelVersion ? GS.getLocalChannelVersion(myPlat) : (GS.APP_VERSION || '2.5.2');
+                const pushedVer = String(payload.version).trim();
+                if (pushedVer && pushedVer !== String(localVer).trim()) {
+                  this._lastNotifiedVersion = pushedVer;
+                  this._latestFeedState = Object.assign({}, this._latestFeedState, {
+                    platform: myPlat,
+                    localVersion: localVer,
+                    remoteVersion: pushedVer,
+                    hasUpdate: true,
+                    summary: payload.summary || this._latestFeedState.summary || '',
+                    updatedAt: payload.updatedAt || new Date().toISOString(),
+                    highlightPulse: true,
+                  });
+                  if (this.ui && this.ui.updateMenuLiveFeed) this.ui.updateMenuLiveFeed(this._latestFeedState);
+                  if (this.state === GS.CONFIG.STATE.MENU && this.ui && this.ui.showToast) {
+                    const pLabel = myPlat === 'mobile' ? '手机端' : '电脑端';
+                    this.ui.showToast(`🚀 收到${pLabel}新版本 v${pushedVer}，点击主菜单立即热更新！`);
+                  }
+                }
+              }
+              this.pollLiveUpdatesAsync(false);
+            } else if (eventName === 'workshop_push') {
               this.pollLiveUpdatesAsync(false);
             }
           },
@@ -203,32 +235,43 @@
     async pollLiveUpdatesAsync(isInitial) {
       if (!this.account) return this._latestFeedState;
       try {
+        const myPlat = GS.getClientPlatform ? GS.getClientPlatform() : 'desktop';
         const [ann, remoteVer, latestMaps] = await Promise.all([
-          this.account.fetchActiveAnnouncementAsync ? this.account.fetchActiveAnnouncementAsync() : null,
+          this.account.fetchActiveAnnouncementAsync ? this.account.fetchActiveAnnouncementAsync(myPlat) : null,
           this.account.fetchRemoteVersionAsync ? this.account.fetchRemoteVersionAsync() : null,
           this.account.fetchWorkshopLevelsAsync ? this.account.fetchWorkshopLevelsAsync('new').catch(() => []) : [],
         ]);
 
-        // Announcement diff check
-        const nextSig = ann && ann.title ? `${ann.id || ''}|${ann.title}|${ann.body || ''}|${ann.tone || ''}|${ann.created_at || ''}` : null;
+        // Announcement diff check (already filtered by platform)
+        const nextSig = ann && ann.title ? `${ann.id || ''}|${ann.title}|${ann.body || ''}|${ann.tone || ''}|${ann.target_platform || 'all'}|${ann.created_at || ''}` : null;
         if (nextSig !== this._lastAnnSig) {
           this._applyLiveAnnouncement(ann && ann.title ? ann : null, !isInitial && Boolean(nextSig));
         }
 
-        // Version update diff check
-        const localVer = GS.APP_VERSION || '2.1.0';
-        const remoteVersion = remoteVer && remoteVer.version ? String(remoteVer.version).trim() : localVer;
+        // Split-channel Version update diff check (Desktop vs Mobile isolated)
+        const localVer = GS.getLocalChannelVersion ? GS.getLocalChannelVersion(myPlat) : (GS.APP_VERSION || '2.5.2');
+        const chInfo = GS.resolveRemoteChannelInfo
+          ? GS.resolveRemoteChannelInfo(remoteVer, myPlat)
+          : {
+              platform: myPlat,
+              version: remoteVer && remoteVer.version ? String(remoteVer.version).trim() : localVer,
+              summary: (remoteVer && remoteVer.summary) || '',
+              highlights: (remoteVer && Array.isArray(remoteVer.highlights) ? remoteVer.highlights : []),
+              updatedAt: (remoteVer && remoteVer.updatedAt) || null,
+            };
+        const remoteVersion = chInfo.version || localVer;
         const hasUpdate = remoteVersion !== String(localVer).trim();
         const isNewlyDetected = hasUpdate && this._lastNotifiedVersion !== remoteVersion;
         if (hasUpdate) this._lastNotifiedVersion = remoteVersion;
 
         this._latestFeedState = {
+          platform: myPlat,
           localVersion: localVer,
           remoteVersion,
           hasUpdate,
-          summary: (remoteVer && remoteVer.summary) || '',
-          highlights: (remoteVer && Array.isArray(remoteVer.highlights) ? remoteVer.highlights : []),
-          updatedAt: (remoteVer && remoteVer.updatedAt) || null,
+          summary: chInfo.summary || '',
+          highlights: chInfo.highlights || [],
+          updatedAt: chInfo.updatedAt || null,
           announcement: ann && ann.title ? ann : null,
           latestMaps: Array.isArray(latestMaps) ? latestMaps.slice(0, 6) : [],
           lastCheckedAt: new Date().toISOString(),
@@ -240,7 +283,8 @@
         }
         if (isNewlyDetected && !isInitial && this.state === GS.CONFIG.STATE.MENU) {
           if (this.audio && this.audio.playCrystal) this.audio.playCrystal();
-          if (this.ui && this.ui.showToast) this.ui.showToast(`🚀 检测到新版本 v${remoteVersion}，主菜单可一键热更新！`);
+          const pLabel = myPlat === 'mobile' ? '手机端' : '电脑端';
+          if (this.ui && this.ui.showToast) this.ui.showToast(`🚀 检测到${pLabel}新版本 v${remoteVersion}，主菜单可一键热更新！`);
         }
       } catch (_err) {
         // silent offline fallback

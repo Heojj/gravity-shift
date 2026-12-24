@@ -215,8 +215,71 @@
     ],
   };
 
-  GS.APP_VERSION = '2.6.0';
+  GS.APP_VERSION = '2.6.1';
+  GS.APP_VERSIONS = {
+    desktop: '2.6.1',
+    mobile: '2.6.1',
+  };
+
+  GS.getClientPlatform = function (env) {
+    const nav = (env && env.navigator) || (typeof navigator !== 'undefined' ? navigator : null);
+    const win = (env && env.window) || (typeof window !== 'undefined' ? window : null);
+    const ua = nav && nav.userAgent ? String(nav.userAgent) : '';
+    if (/Android|iPhone|iPad|iPod|Mobile|HarmonyOS|MicroMessenger/i.test(ua)) return 'mobile';
+    if (win) {
+      const coarse = Boolean(win.matchMedia && win.matchMedia('(pointer: coarse)').matches);
+      const hasTouch = 'ontouchstart' in win || Boolean(nav && nav.maxTouchPoints > 0);
+      const minDim = Math.min(Number(win.innerWidth) || 1280, Number(win.innerHeight) || 720);
+      if (coarse || (hasTouch && minDim <= 920)) return 'mobile';
+    }
+    return 'desktop';
+  };
+
+  GS.getLocalChannelVersion = function (platform) {
+    const p = platform === 'mobile' || platform === 'desktop' ? platform : GS.getClientPlatform();
+    return (GS.APP_VERSIONS && GS.APP_VERSIONS[p]) || GS.APP_VERSION;
+  };
+
+  GS.matchesTargetPlatform = function (target, platform) {
+    if (!target || target === 'all') return true;
+    const p = platform === 'mobile' || platform === 'desktop' ? platform : GS.getClientPlatform();
+    return target === p;
+  };
+
+  GS.resolveRemoteChannelInfo = function (remoteVer, platform) {
+    const p = platform === 'mobile' || platform === 'desktop' ? platform : GS.getClientPlatform();
+    const fallbackVer = GS.getLocalChannelVersion(p);
+    if (!remoteVer || typeof remoteVer !== 'object') {
+      return { platform: p, version: fallbackVer, summary: '', highlights: [], updatedAt: null };
+    }
+    const ch = remoteVer.channels && remoteVer.channels[p];
+    if (ch && ch.version) {
+      return {
+        platform: p,
+        version: String(ch.version).trim(),
+        summary: ch.summary || remoteVer.summary || '',
+        highlights: Array.isArray(ch.highlights) ? ch.highlights : (Array.isArray(remoteVer.highlights) ? remoteVer.highlights : []),
+        updatedAt: ch.updatedAt || remoteVer.updatedAt || null,
+      };
+    }
+    return {
+      platform: p,
+      version: remoteVer.version ? String(remoteVer.version).trim() : fallbackVer,
+      summary: remoteVer.summary || '',
+      highlights: Array.isArray(remoteVer.highlights) ? remoteVer.highlights : [],
+      updatedAt: remoteVer.updatedAt || null,
+    };
+  };
+
   GS.RELEASE_NOTES = [
+    {
+      version: '2.6.1',
+      tag: 'SPLIT MOBILE / DESKTOP CHANNELS',
+      highlights: [
+        '手机端与电脑端更新彻底分离：两端各自独立校验版本号、接收定向热更新与分端实时公告，互不打扰',
+        '支持命令行 --target=mobile / desktop / all 定向发版，及管理员控制台按端推送公告与热更提醒',
+      ],
+    },
     {
       version: '2.6.0',
       tag: 'CHAPTER 4 · PHASE RIFT (LV 11-13)',

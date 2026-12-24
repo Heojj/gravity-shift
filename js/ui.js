@@ -1470,16 +1470,18 @@
     updateMenuLiveFeed(feed) {
       if (!feed) return;
       this._lastLiveFeed = feed;
-      const localVer = feed.localVersion || GS.APP_VERSION || '2.1.1';
+      const localVer = feed.localVersion || (GS.getLocalChannelVersion ? GS.getLocalChannelVersion() : GS.APP_VERSION) || '2.5.2';
+      const plat = feed.platform || (GS.getClientPlatform ? GS.getClientPlatform() : 'desktop');
+      const platTag = plat === 'mobile' ? '📱 手机端' : '💻 电脑端';
       if (this.els.menuBrandBadge) {
-        this.els.menuBrandBadge.textContent = `EXPERIMENTAL FACILITY // NODE-09 · v${localVer}`;
+        this.els.menuBrandBadge.textContent = `EXPERIMENTAL FACILITY // ${plat === 'mobile' ? 'MOBILE' : 'DESKTOP'} · v${localVer}`;
       }
 
       // 1. Hot-Update Banner on Main Menu
       if (this.els.menuUpdateBanner) {
         if (feed.hasUpdate) {
           if (this.els.menuUpdateTitle) {
-            this.els.menuUpdateTitle.textContent = `🚀 发现新版本 v${feed.remoteVersion}（当前 v${localVer}）`;
+            this.els.menuUpdateTitle.textContent = `🚀 ${platTag}发现新版本 v${feed.remoteVersion}（当前 v${localVer}）`;
           }
           if (this.els.menuUpdateSummary) {
             this.els.menuUpdateSummary.textContent =
@@ -1528,7 +1530,7 @@
           this.els.menuLiveTag.className = 'live-strip-tag';
           this.els.menuLiveText.textContent = `${feed.announcement.title} · ${feed.announcement.body || ''}`.slice(0, 46);
         } else {
-          this.els.menuLiveTag.textContent = `v${localVer} 最新`;
+          this.els.menuLiveTag.textContent = `${platTag} v${localVer}`;
           this.els.menuLiveTag.className = 'live-strip-tag';
           const latestRelease = GS.RELEASE_NOTES && GS.RELEASE_NOTES[0];
           this.els.menuLiveText.textContent =

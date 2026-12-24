@@ -443,7 +443,10 @@
           p_level_id: typeof m.levelId === 'number' ? m.levelId : null,
           p_character_id: m.characterId || 'explorer',
           p_room_code: m.roomCode || null,
-          p_app_version: '2.6.0',
+          p_app_version:
+            (GS.getLocalChannelVersion ? GS.getLocalChannelVersion() : GS.APP_VERSION || '2.6.1') +
+            '-' +
+            (GS.getClientPlatform && GS.getClientPlatform() === 'mobile' ? 'm' : 'pc'),
         });
         return true;
       } catch (_err) {
@@ -520,9 +523,10 @@
       return res && typeof res.likes === 'number' ? res.likes : 0;
     }
 
-    async fetchActiveAnnouncementAsync() {
+    async fetchActiveAnnouncementAsync(platform) {
       try {
-        const res = await callRpc('gs_get_active_announcement', {});
+        const plat = platform || (GS.getClientPlatform ? GS.getClientPlatform() : 'all');
+        const res = await callRpc('gs_get_active_announcement', { p_platform: plat });
         return res && res.announcement ? res.announcement : null;
       } catch (_err) {
         return null;
