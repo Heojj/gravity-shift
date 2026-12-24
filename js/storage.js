@@ -20,6 +20,7 @@
       levels: {}, // { [levelId]: { bestScore, bestTime, minDeaths, bestRank, relicCollected, clears } }
       records: [], // [{ levelId, levelName, score, time, deaths, rank, date }]
       ghosts: {}, // { [levelId]: { time, samples: [[t10, x, y, f, gv], ...] } }
+      endless: { bestScore: 0, bestMeters: 0, bestChunks: 0 },
     };
   }
 
@@ -42,6 +43,13 @@
           levels: parsed.levels && typeof parsed.levels === 'object' ? parsed.levels : {},
           records: Array.isArray(parsed.records) ? parsed.records.slice(0, 25) : [],
           ghosts: parsed.ghosts && typeof parsed.ghosts === 'object' ? parsed.ghosts : {},
+          endless: parsed.endless && typeof parsed.endless === 'object'
+            ? {
+                bestScore: Number(parsed.endless.bestScore) || 0,
+                bestMeters: Number(parsed.endless.bestMeters) || 0,
+                bestChunks: Number(parsed.endless.bestChunks) || 0,
+              }
+            : { bestScore: 0, bestMeters: 0, bestChunks: 0 },
         };
       } catch (_err) {
         return createEmptySave();
@@ -143,6 +151,22 @@
 
     getGhost(levelId) {
       return this.data.ghosts[String(levelId)] || null;
+    }
+
+    getEndlessStats() {
+      return this.data.endless || { bestScore: 0, bestMeters: 0, bestChunks: 0 };
+    }
+
+    recordEndlessRun(score, meters, chunks) {
+      const cur = this.getEndlessStats();
+      const isNewBest = score > cur.bestScore;
+      this.data.endless = {
+        bestScore: Math.max(cur.bestScore, score),
+        bestMeters: Math.max(cur.bestMeters, meters),
+        bestChunks: Math.max(cur.bestChunks, chunks),
+      };
+      this.save();
+      return { isNewBest, stats: this.data.endless };
     }
 
     saveGhostIfFaster(levelId, clearTime, samples) {

@@ -13,7 +13,10 @@
       this.renderer = new GS.Renderer(canvas);
 
       this.state = GS.CONFIG.STATE.MENU;
+      this.mode = 'CAMPAIGN'; // 'CAMPAIGN' | 'ENDLESS' | 'CUSTOM'
       this.currentLevelIndex = 0;
+      this.customLevelDef = null;
+      this.endless = new GS.EndlessManager();
       this.world = null;
 
       this.camera = {
@@ -94,9 +97,24 @@
 
     startLevel(levelIndex) {
       const idx = Math.max(0, Math.min(GS.LEVELS.length - 1, levelIndex));
+      this.mode = 'CAMPAIGN';
       this.currentLevelIndex = idx;
-      const levelDef = GS.LEVELS[idx];
+      this._launchWorld(GS.LEVELS[idx], GS.PhysicsEngine.createWorld(GS.LEVELS[idx]));
+    }
 
+    startEndless() {
+      this.mode = 'ENDLESS';
+      const world = this.endless.createWorld();
+      this._launchWorld(world.levelDef, world);
+    }
+
+    startCustomLevel(levelDef) {
+      this.mode = 'CUSTOM';
+      this.customLevelDef = levelDef;
+      this._launchWorld(levelDef, GS.PhysicsEngine.createWorld(levelDef));
+    }
+
+    _launchWorld(levelDef, world) {
       // Clean teardown of prior level state
       this.particles.clear();
       this.input.clearAll();
@@ -108,10 +126,10 @@
       this.hitStopTimer = 0;
       this.camera.shakeTime = 0;
 
-      this.world = GS.PhysicsEngine.createWorld(levelDef);
+      this.world = world;
       this.ghostRecording = [];
       this.ghostSampleTimer = 0;
-      this.activeGhost = this.storage.getGhost(levelDef.id);
+      this.activeGhost = this.mode === 'CAMPAIGN' ? this.storage.getGhost(levelDef.id) : null;
       this.ghostPose = null;
       this._recordGhostSample(true);
 
@@ -127,7 +145,13 @@
     }
 
     restartLevel() {
-      this.startLevel(this.currentLevelIndex);
+      if (this.mode === 'ENDLESS') {
+        this.startEndless();
+      } else if (this.mode === 'CUSTOM' && this.customLevelDef) {
+        this.startCustomLevel(this.customLevelDef);
+      } else {
+        this.startLevel(this.currentLevelIndex);
+      }
     }
 
     respawnFromCheckpoint(isInstant) {
@@ -337,10 +361,14 @@
             this.chromaticFlash = 1.0;
             this._triggerShake(9, 0.28);
             this._pendingFail = true;
-            this._deathDelayTimer = this.storage.getSettings().instantRespawn ? 0.44 : 0.52;
-            if (this.storage.getSettings().instantRespawn) {
-              const hasCp = this.world.checkpoints.some((c) => c.activated);
-              this.ui.showToast(hasCp ? '信号重连中 · 检查点极速恢复' : '信号重连中 · 起点极速恢复', 'danger');
+            if (this.mode === 'ENDLESS') {
+              this._deathDelayTimer = 0.55;
+            } else {
+              this._deathDelayTimer = this.storage.getSettings().instantRespawn ? 0.44 : 0.52;
+              if (this.storage.getSettings().instantRespawn) {
+                const hasCp = this.world.checkpoints.some((c) => c.activated);
+                this.ui.showToast(hasCp ? '信号重连中 · 检查点极速恢复' : '信号重连中 · 起点极速恢复', 'danger');
+              }
             }
             break;
           case 'portal':
@@ -428,9 +456,13 @@
       this._applyTouchControlsVisibility();
 
       const result = GS.PhysicsEngine.evaluateClear(this.world);
+      if (this.mode === 'CUSTOM') {
+        this.ui.showLevelComplete(result, false, false, true);
+        return;
+      }
       const { isNewBest } = this.storage.recordLevelClear(result, GS.LEVELS.length);
       this.storage.saveGhostIfFaster(this.world.levelId, result.time, this.ghostRecording);
-      this.ui.showLevelComplete(result, isNewBest, this.currentLevelIndex + 1 < GS.LEVELS.length);
+      this.ui.showLevelComplete(result, isNewBest, this.currentLevelIndex + 1 < GS.LEVELS.length, false);
     }
 
     _loop(timestamp) {
@@ -456,6 +488,10 @@
             while (this.accumulator >= fixedDt) {
               if (!this._pendingFail) {
                 const events = GS.PhysicsEngine.step(this.world, this.input, fixedDt);
+                if (this.mode === 'ENDLESS') {
+                  const purgeEv = this.endless.update(this.world, fixedDt);
+                  if (purgeEv) events.push(purgeEv);
+                }
                 this._handlePhysicsEvents(events);
                 this.ghostSampleTimer += fixedDt;
                 this._recordGhostSample(false);
@@ -464,7 +500,16 @@
                 this._deathDelayTimer -= fixedDt;
                 if (this._deathDelayTimer <= 0) {
                   this._pendingFail = false;
-                  if (this.storage.getSettings().instantRespawn) {
+                  if (this.mode === 'ENDLESS') {
+                    this.state = GS.CONFIG.STATE.FAILED;
+                    this._applyTouchControlsVisibility();
+                    const endRes = this.storage.recordEndlessRun(
+                      this.world.score,
+                      this.world.endlessMeters || 0,
+                      this.world.endlessChunks || 0
+                    );
+                    this.ui.showEndlessFailed(this.world, endRes.isNewBest, endRes.stats);
+                  } else if (this.storage.getSettings().instantRespawn) {
                     this.respawnFromCheckpoint(true);
                   } else {
                     this.state = GS.CONFIG.STATE.FAILED;

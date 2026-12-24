@@ -1,0 +1,344 @@
+(function (root) {
+  'use strict';
+  const GS = (root.GS = root.GS || {});
+
+  const COLS = 40;
+  const ROWS = 15;
+
+  // Compact brush legend stored directly in a single 40x15 char matrix
+  // '#' solid, '.' empty, 'S' spawn, 'P' portal, 'C' crystal, 'L' laser,
+  // 'K' crumble platform, 'F' flux ring, 'B' boost pad, 'G' low-g zone, 'D' drone
+  const VALID_CHARS = new Set(['#', '.', 'S', 'P', 'C', 'L', 'K', 'F', 'B', 'G', 'D']);
+
+  function createStarterMatrix() {
+    const m = [];
+    for (let r = 0; r < ROWS; r++) {
+      const row = new Array(COLS).fill('.');
+      if (r === 0 || r === 1 || r === ROWS - 2 || r === ROWS - 1) row.fill('#');
+      row[0] = '#';
+      row[COLS - 1] = '#';
+      m.push(row);
+    }
+    // Starter gap + obstacle + elements so users immediately see how editing works
+    for (let c = 12; c <= 18; c++) {
+      m[13][c] = '.';
+      m[14][c] = '.';
+    }
+    m[12][2] = 'S';
+    m[11][36] = 'P';
+    m[11][7] = 'C';
+    m[2][15] = 'C';
+    m[11][23] = 'K';
+    m[11][24] = 'K';
+    m[8][29] = 'F';
+    m[12][22] = 'L';
+    m[12][23] = 'L';
+    m[12][24] = 'L';
+    m[12][25] = 'L';
+    return m;
+  }
+
+  function createBlankMatrix() {
+    const m = [];
+    for (let r = 0; r < ROWS; r++) {
+      const row = new Array(COLS).fill('.');
+      if (r === 0 || r === ROWS - 1) row.fill('#');
+      row[0] = '#';
+      row[COLS - 1] = '#';
+      m.push(row);
+    }
+    m[ROWS - 2][2] = 'S';
+    m[ROWS - 3][COLS - 4] = 'P';
+    return m;
+  }
+
+  function rleEncode(str) {
+    let out = '';
+    let i = 0;
+    while (i < str.length) {
+      const ch = str[i];
+      let run = 1;
+      while (i + run < str.length && str[i + run] === ch && run < 99) run++;
+      out += run > 2 ? `${run}${ch}` : ch.repeat(run);
+      i += run;
+    }
+    return out;
+  }
+
+  function rleDecode(rle) {
+    let out = '';
+    let i = 0;
+    while (i < rle.length) {
+      if (rle[i] >= '0' && rle[i] <= '9') {
+        let numStr = '';
+        while (i < rle.length && rle[i] >= '0' && rle[i] <= '9') {
+          numStr += rle[i++];
+        }
+        const count = Math.min(99, parseInt(numStr, 10) || 1);
+        const ch = rle[i++] || '.';
+        out += ch.repeat(count);
+      } else {
+        out += rle[i++];
+      }
+    }
+    return out;
+  }
+
+  function encodeShareCode(title, matrix) {
+    const flat = matrix.map((row) => row.join('')).join('');
+    const payload = JSON.stringify({
+      t: String(title || '自定义关卡').slice(0, 18),
+      c: COLS,
+      r: ROWS,
+      d: rleEncode(flat),
+    });
+    const bytes = new TextEncoder().encode(payload);
+    let bin = '';
+    for (let i = 0; i < bytes.length; i++) bin += String.fromCharCode(bytes[i]);
+    const b64 = btoa(bin).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
+    return 'GS1:' + b64;
+  }
+
+  function decodeShareCode(rawCode) {
+    const clean = String(rawCode || '').trim();
+    if (!clean.startsWith('GS1:')) {
+      throw new Error('分享码格式无效（应以 GS1: 开头）');
+    }
+    let b64 = clean.slice(4).replace(/-/g, '+').replace(/_/g, '/');
+    while (b64.length % 4) b64 += '=';
+    const bin = atob(b64);
+    const bytes = new Uint8Array(bin.length);
+    for (let i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
+    const payload = JSON.parse(new TextDecoder().decode(bytes));
+    if (payload.c !== COLS || payload.r !== ROWS || typeof payload.d !== 'string') {
+      throw new Error('分享码尺寸不受支持');
+    }
+    const flat = rleDecode(payload.d);
+    if (flat.length !== COLS * ROWS) {
+      throw new Error('分享码数据已损坏');
+    }
+    const matrix = [];
+    for (let r = 0; r < ROWS; r++) {
+      const row = [];
+      for (let c = 0; c < COLS; c++) {
+        const ch = flat[r * COLS + c];
+        row.push(VALID_CHARS.has(ch) ? ch : '.');
+      }
+      matrix.push(row);
+    }
+    return {
+      title: String(payload.t || '好友自定义关卡').slice(0, 18),
+      matrix,
+    };
+  }
+
+  function matrixToLevelDef(title, matrix) {
+    const grid = [];
+    let spawn = { x: 2, y: ROWS - 3, gravityDir: 1 };
+    let portal = { x: COLS - 4, y: ROWS - 4 };
+    const crystals = [];
+    const lasers = [];
+    const drones = [];
+    const crumblePlatforms = [];
+    const fluxRings = [];
+    const boostPads = [];
+    const gravityZones = [];
+
+    for (let r = 0; r < ROWS; r++) {
+      let line = '';
+      for (let c = 0; c < COLS; c++) {
+        const ch = matrix[r][c];
+        line += ch === '#' ? '#' : '.';
+        if (ch === 'S') spawn = { x: c, y: r, gravityDir: 1 };
+        else if (ch === 'P') portal = { x: c, y: Math.max(1, r - 1) };
+        else if (ch === 'C') crystals.push({ x: c, y: r });
+        else if (ch === 'L') lasers.push({ x: c + 0.1, y: r + 0.3, w: 0.8, h: 0.4, period: 0 });
+        else if (ch === 'K') crumblePlatforms.push({ x: c, y: r + 0.25, w: 1, h: 0.48, shakeDur: 0.68, respawnDur: 2.5 });
+        else if (ch === 'F') fluxRings.push({ x: c, y: r, boostX: 280 });
+        else if (ch === 'B') boostPads.push({ x: c, y: r + 0.55, w: 1, h: 0.45, vx: 160, vy: -680 });
+        else if (ch === 'G') gravityZones.push({ x: c, y: r, w: 1, h: 1, mode: 'lowg' });
+        else if (ch === 'D') {
+          drones.push({
+            x: c,
+            y: r,
+            endX: c,
+            endY: Math.max(2, r - 3),
+            w: 0.75,
+            h: 0.75,
+            speed: 1.4,
+            phase: 0,
+          });
+        }
+      }
+      grid.push(line);
+    }
+
+    return {
+      id: 900,
+      code: 'CUSTOM',
+      name: title || '自定义关卡',
+      subtitle: 'Custom Sector',
+      description: '玩家自制反重力实验关卡。',
+      themeIndex: 2,
+      parTime: 40,
+      isCustom: true,
+      spawn,
+      portal,
+      grid,
+      hints: [],
+      platforms: [],
+      crumblePlatforms,
+      wormholes: [],
+      gravityZones,
+      lasers,
+      drones,
+      switches: [],
+      gates: [],
+      fluxRings,
+      boostPads,
+      checkpoints: [],
+      crystals,
+      relics: [],
+    };
+  }
+
+  class LevelEditor {
+    constructor(canvas, onPlayCustom) {
+      this.canvas = canvas;
+      this.ctx = canvas ? canvas.getContext('2d') : null;
+      this.onPlayCustom = onPlayCustom;
+      this.matrix = createStarterMatrix();
+      this.title = '零界自制关';
+      this.brush = '#';
+      this.painting = false;
+      this.cellSize = 18;
+
+      if (this.canvas) {
+        this._bindCanvas();
+        this.render();
+      }
+    }
+
+    setBrush(ch) {
+      if (VALID_CHARS.has(ch)) this.brush = ch;
+    }
+
+    setTitle(t) {
+      this.title = String(t || '零界自制关').slice(0, 18);
+    }
+
+    resetStarter() {
+      this.matrix = createStarterMatrix();
+      this.render();
+    }
+
+    clearBlank() {
+      this.matrix = createBlankMatrix();
+      this.render();
+    }
+
+    exportCode() {
+      return encodeShareCode(this.title, this.matrix);
+    }
+
+    importCode(code) {
+      const parsed = decodeShareCode(code);
+      this.title = parsed.title;
+      this.matrix = parsed.matrix;
+      this.render();
+      return parsed;
+    }
+
+    buildLevelDef() {
+      return matrixToLevelDef(this.title, this.matrix);
+    }
+
+    _bindCanvas() {
+      this.canvas.width = COLS * this.cellSize;
+      this.canvas.height = ROWS * this.cellSize;
+
+      const paintAt = (e) => {
+        const rect = this.canvas.getBoundingClientRect();
+        const scaleX = this.canvas.width / rect.width;
+        const scaleY = this.canvas.height / rect.height;
+        const c = Math.floor(((e.clientX - rect.left) * scaleX) / this.cellSize);
+        const r = Math.floor(((e.clientY - rect.top) * scaleY) / this.cellSize);
+        if (c <= 0 || c >= COLS - 1 || r <= 0 || r >= ROWS - 1) return;
+
+        // Unique spawn & portal placement
+        if (this.brush === 'S' || this.brush === 'P') {
+          for (let rr = 0; rr < ROWS; rr++) {
+            for (let cc = 0; cc < COLS; cc++) {
+              if (this.matrix[rr][cc] === this.brush) this.matrix[rr][cc] = '.';
+            }
+          }
+        }
+        this.matrix[r][c] = this.brush;
+        this.render();
+      };
+
+      this.canvas.addEventListener('pointerdown', (e) => {
+        e.preventDefault();
+        this.painting = true;
+        paintAt(e);
+      });
+      this.canvas.addEventListener('pointermove', (e) => {
+        if (!this.painting) return;
+        paintAt(e);
+      });
+      window.addEventListener('pointerup', () => {
+        this.painting = false;
+      });
+    }
+
+    render() {
+      if (!this.ctx) return;
+      const ctx = this.ctx;
+      const s = this.cellSize;
+      ctx.fillStyle = '#060c1b';
+      ctx.fillRect(0, 0, COLS * s, ROWS * s);
+
+      const colors = {
+        '#': '#1b2e4d',
+        S: '#38bdf8',
+        P: '#c084fc',
+        C: '#00e5ff',
+        L: '#ff2a6d',
+        K: '#fb923c',
+        F: '#a855f7',
+        B: '#2dd4bf',
+        G: 'rgba(52, 211, 153, 0.4)',
+        D: '#f43f5e',
+      };
+
+      for (let r = 0; r < ROWS; r++) {
+        for (let c = 0; c < COLS; c++) {
+          const ch = this.matrix[r][c];
+          const x = c * s;
+          const y = r * s;
+          if (ch !== '.') {
+            ctx.fillStyle = colors[ch] || '#334155';
+            ctx.fillRect(x + 1, y + 1, s - 2, s - 2);
+            if (ch === '#') {
+              ctx.strokeStyle = 'rgba(0, 229, 255, 0.35)';
+              ctx.lineWidth = 1;
+              ctx.strokeRect(x + 1.5, y + 1.5, s - 3, s - 3);
+            } else {
+              ctx.fillStyle = '#ffffff';
+              ctx.font = '700 10px monospace';
+              ctx.textAlign = 'center';
+              ctx.textBaseline = 'middle';
+              ctx.fillText(ch, x + s * 0.5, y + s * 0.5 + 0.5);
+            }
+          }
+          ctx.strokeStyle = 'rgba(148, 163, 184, 0.1)';
+          ctx.lineWidth = 1;
+          ctx.strokeRect(x + 0.5, y + 0.5, s, s);
+        }
+      }
+    }
+  }
+
+  GS.LevelEditor = LevelEditor;
+  GS.CustomLevelCodec = { encodeShareCode, decodeShareCode, matrixToLevelDef, createStarterMatrix };
+})(typeof window !== 'undefined' ? window : globalThis);

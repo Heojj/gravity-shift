@@ -28,7 +28,7 @@
       <div class="hud-group hud-center">
         <div class="hud-progress-wrap">
           <div class="hud-progress-meta">
-            <span>区域进度</span>
+            <span id="hud-progress-label">区域进度</span>
             <span id="hud-progress-text">0%</span>
           </div>
           <div class="hud-progress-track">
@@ -85,7 +85,7 @@
     <section id="screen-menu" class="overlay menu-overlay is-open" aria-label="游戏主菜单">
       <div class="menu-layout">
         <div class="menu-brand">
-          <div class="brand-badge">EXPERIMENTAL FACILITY // NODE-09 · v1.2</div>
+          <div class="brand-badge">EXPERIMENTAL FACILITY // NODE-09 · v1.3</div>
           <h1 class="game-logo">
             <span class="logo-top">GRAVITY</span>
             <span class="logo-bottom">SHIFT</span>
@@ -101,10 +101,12 @@
               <span>开始探索</span>
             </button>
             <div class="menu-actions-grid">
+              <button id="btn-endless" class="btn btn-accent" type="button">∞ 无尽奔袭</button>
+              <button id="btn-editor" class="btn btn-accent" type="button">✦ 关卡工坊</button>
               <button id="btn-levels" class="btn btn-secondary" type="button">关卡选择</button>
+              <button id="btn-records" class="btn btn-secondary" type="button">最高纪录</button>
               <button id="btn-help" class="btn btn-secondary" type="button">游戏说明</button>
               <button id="btn-settings" class="btn btn-secondary" type="button">系统设置</button>
-              <button id="btn-records" class="btn btn-secondary" type="button">最高纪录</button>
             </div>
           </div>
 
@@ -264,6 +266,52 @@
       </div>
     </div>
 
+    <!-- Level Editor & Share Code Modal -->
+    <div id="modal-editor" class="overlay modal-overlay" role="dialog" aria-modal="true" aria-labelledby="editor-modal-title">
+      <div class="modal-card modal-editor-card">
+        <div class="modal-header">
+          <div>
+            <div class="modal-eyebrow">SECTOR ARCHITECT</div>
+            <h2 id="editor-modal-title">关卡工坊 · 好友分享码</h2>
+          </div>
+          <button class="btn-close" type="button" data-close-modal aria-label="关闭">✕</button>
+        </div>
+
+        <div class="editor-topbar">
+          <input id="editor-title" class="text-input" type="text" maxlength="18" value="零界自制关" placeholder="输入自定义关卡名称" />
+          <div class="editor-top-btns">
+            <button id="btn-editor-starter" class="btn btn-ghost btn-sm" type="button">基础模板</button>
+            <button id="btn-editor-clear" class="btn btn-ghost btn-sm" type="button">清空画布</button>
+            <button id="btn-editor-play" class="btn btn-primary btn-sm" type="button">▶ 一键试玩</button>
+          </div>
+        </div>
+
+        <div class="editor-palette">
+          <button class="brush-btn is-active" type="button" data-brush="#">墙体 #</button>
+          <button class="brush-btn" type="button" data-brush=".">擦除 .</button>
+          <button class="brush-btn" type="button" data-brush="S">起点 S</button>
+          <button class="brush-btn" type="button" data-brush="P">终点 P</button>
+          <button class="brush-btn" type="button" data-brush="C">晶体 C</button>
+          <button class="brush-btn" type="button" data-brush="L">激光 L</button>
+          <button class="brush-btn" type="button" data-brush="D">无人机 D</button>
+          <button class="brush-btn" type="button" data-brush="K">碎裂台 K</button>
+          <button class="brush-btn" type="button" data-brush="F">充能环 F</button>
+          <button class="brush-btn" type="button" data-brush="B">推进垫 B</button>
+          <button class="brush-btn" type="button" data-brush="G">失重区 G</button>
+        </div>
+
+        <div class="editor-canvas-wrap">
+          <canvas id="editor-canvas"></canvas>
+        </div>
+
+        <div class="editor-share-bar">
+          <input id="editor-code-input" class="text-input code-input" type="text" placeholder="粘贴好友分享码 (GS1:...) 或点击右侧生成" />
+          <button id="btn-editor-export" class="btn btn-secondary btn-sm" type="button">生成并复制分享码</button>
+          <button id="btn-editor-import" class="btn btn-secondary btn-sm" type="button">导入分享码</button>
+        </div>
+      </div>
+    </div>
+
     <!-- Pause Overlay -->
     <div id="modal-pause" class="overlay modal-overlay" role="dialog" aria-modal="true" aria-labelledby="pause-title">
       <div class="modal-card modal-compact">
@@ -386,6 +434,8 @@
   <script defer src="js/particles.js"></script>
   <script defer src="js/physics.js"></script>
   <script defer src="js/levels.js"></script>
+  <script defer src="js/endless.js"></script>
+  <script defer src="js/editor.js"></script>
   <script defer src="js/renderer.js"></script>
   <script defer src="js/ui.js"></script>
   <script defer src="js/game.js"></script>

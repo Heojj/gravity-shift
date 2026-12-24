@@ -240,8 +240,15 @@
       this._drawCrystals(ctx, world, time);
       this._drawRelics(ctx, world, time);
 
-      // Energy Portal
-      this._drawPortal(ctx, world, theme, time);
+      // Energy Portal (skip in Endless mode)
+      if (!world.isEndless) {
+        this._drawPortal(ctx, world, theme, time);
+      }
+
+      // Endless Purge Laser Wall
+      if (world.isEndless && typeof world.endlessPurgeX === 'number') {
+        this._drawPurgeWall(ctx, world, time);
+      }
 
       // Historical best-time Ghost Explorer (behind active player)
       if (ghostPose) {
@@ -1242,6 +1249,27 @@
       ctx.restore();
     }
 
+    _drawPurgeWall(ctx, world, time) {
+      const x = world.endlessPurgeX;
+      const h = world.height;
+      ctx.save();
+      // Left purged crimson danger wash
+      const grad = ctx.createLinearGradient(x - 180, 0, x + 28, 0);
+      grad.addColorStop(0, 'rgba(255, 42, 109, 0.52)');
+      grad.addColorStop(0.75, 'rgba(255, 42, 109, 0.22)');
+      grad.addColorStop(1, 'rgba(255, 42, 109, 0)');
+      ctx.fillStyle = grad;
+      ctx.fillRect(x - 180, 0, 208, h);
+
+      // Razor laser front edge
+      const flicker = 0.78 + 0.22 * Math.sin(time * 28);
+      ctx.fillStyle = `rgba(255, 42, 109, ${flicker.toFixed(2)})`;
+      ctx.fillRect(x - 4, 0, 8, h);
+      ctx.fillStyle = '#fff1f2';
+      ctx.fillRect(x - 1.5, 0, 3, h);
+      ctx.restore();
+    }
+
     _drawGhost(ctx, g, time) {
       const cx = g.x + g.w * 0.5;
       const cy = g.y + g.h * 0.5;
@@ -1336,8 +1364,10 @@
       }
 
       // Portal bloom
-      const po = world.portal;
-      radialGlow(po.x + po.w * 0.5, po.y + po.h * 0.5, 76, 'rgba(0, 229, 255, 0.28)');
+      if (!world.isEndless) {
+        const po = world.portal;
+        radialGlow(po.x + po.w * 0.5, po.y + po.h * 0.5, 76, 'rgba(0, 229, 255, 0.28)');
+      }
 
       // Active robot core glow
       if (!world.player.dead) {

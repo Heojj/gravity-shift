@@ -28,6 +28,7 @@
         hudAirCharge: id('hud-air-charge'),
         hudProgressBar: id('hud-progress-bar'),
         hudProgressText: id('hud-progress-text'),
+        hudProgressLabel: id('hud-progress-label'),
         hudTime: id('hud-time'),
         hudRelic: id('hud-relic'),
         hudDeathsWrap: id('hud-deaths-wrap'),
@@ -45,6 +46,10 @@
         modalHelp: id('modal-help'),
         modalSettings: id('modal-settings'),
         modalRecords: id('modal-records'),
+        modalEditor: id('modal-editor'),
+        editorCanvas: id('editor-canvas'),
+        editorTitle: id('editor-title'),
+        editorCodeInput: id('editor-code-input'),
         recordsBody: id('records-body'),
         recordsSummary: id('records-summary'),
 
@@ -89,6 +94,7 @@
 
     attachGame(game) {
       this.game = game;
+      this.editor = new GS.LevelEditor(this.els.editorCanvas, (def) => this.game.startCustomLevel(def));
       this._bindEvents();
       this._syncSettingsUI();
     }
@@ -113,12 +119,51 @@
         this.game.startLevel(Math.min(unlocked - 1, GS.LEVELS.length - 1));
       });
       click('btn-levels', () => this.openLevelSelect());
+      click('btn-endless', () => this.game.startEndless());
+      click('btn-editor', () => this.openEditor());
       click('btn-help', () => this.openModal(this.els.modalHelp));
       click('btn-settings', () => {
         this._syncSettingsUI();
         this.openModal(this.els.modalSettings);
       });
       click('btn-records', () => this.openRecords());
+
+      // Editor controls
+      document.querySelectorAll('[data-brush]').forEach((btn) => {
+        btn.addEventListener('click', () => {
+          this.game.audio.playUiClick();
+          document.querySelectorAll('[data-brush]').forEach((b) => b.classList.remove('is-active'));
+          btn.classList.add('is-active');
+          this.editor.setBrush(btn.dataset.brush);
+        });
+      });
+
+      click('btn-editor-play', () => {
+        if (this.els.editorTitle) this.editor.setTitle(this.els.editorTitle.value);
+        const def = this.editor.buildLevelDef();
+        this.game.startCustomLevel(def);
+      });
+      click('btn-editor-starter', () => this.editor.resetStarter());
+      click('btn-editor-clear', () => this.editor.clearBlank());
+      click('btn-editor-export', () => {
+        if (this.els.editorTitle) this.editor.setTitle(this.els.editorTitle.value);
+        const code = this.editor.exportCode();
+        if (this.els.editorCodeInput) this.els.editorCodeInput.value = code;
+        if (navigator.clipboard && navigator.clipboard.writeText) {
+          navigator.clipboard.writeText(code).catch(() => {});
+        }
+        this.showToast('分享码已生成并复制！可发给好友导入试玩');
+      });
+      click('btn-editor-import', () => {
+        const raw = this.els.editorCodeInput ? this.els.editorCodeInput.value : '';
+        try {
+          const parsed = this.editor.importCode(raw);
+          if (this.els.editorTitle) this.els.editorTitle.value = parsed.title;
+          this.showToast(`已导入关卡「${parsed.title}」，点击一键试玩即可挑战！`);
+        } catch (err) {
+          this.showToast(err.message || '分享码无效', 'danger');
+        }
+      });
 
       // HUD buttons
       click('btn-hud-pause', () => this.game.togglePause());
@@ -138,7 +183,14 @@
       click('btn-pause-menu', () => this.game.returnToMenu());
 
       // Complete actions
-      click('btn-next-level', () => this.game.nextLevel());
+      click('btn-next-level', () => {
+        if (this.game.mode === 'CUSTOM') {
+          this.game.returnToMenu();
+          this.openEditor();
+        } else {
+          this.game.nextLevel();
+        }
+      });
       click('btn-complete-retry', () => this.game.restartLevel());
       click('btn-complete-menu', () => this.game.returnToMenu());
 
@@ -221,6 +273,7 @@
         this.els.modalHelp,
         this.els.modalSettings,
         this.els.modalRecords,
+        this.els.modalEditor,
         this.els.modalPause,
         this.els.modalComplete,
         this.els.modalFailed,
@@ -230,9 +283,15 @@
     }
 
     closeSubModals() {
-      [this.els.modalLevels, this.els.modalHelp, this.els.modalSettings, this.els.modalRecords].forEach((el) => {
+      [this.els.modalLevels, this.els.modalHelp, this.els.modalSettings, this.els.modalRecords, this.els.modalEditor].forEach((el) => {
         if (el) el.classList.remove('is-open');
       });
+    }
+
+    openEditor() {
+      if (this.els.editorTitle) this.els.editorTitle.value = this.editor.title;
+      this.editor.render();
+      this.openModal(this.els.modalEditor);
     }
 
     openModal(modalEl) {
@@ -322,11 +381,12 @@
       const records = this.game.storage.getRecords();
       const bestTotal = this.game.storage.getTotalBestScore();
       const relics = this.game.storage.getTotalRelics();
+      const endless = this.game.storage.getEndlessStats();
       if (this.els.recordsSummary) {
         this.els.recordsSummary.innerHTML = `
-          <div class="stat-chip"><span>总最佳得分</span><strong>${bestTotal}</strong></div>
+          <div class="stat-chip"><span>剧情总最高分</span><strong>${bestTotal}</strong></div>
           <div class="stat-chip"><span>隐藏数据核心</span><strong>${relics} / ${GS.LEVELS.length}</strong></div>
-          <div class="stat-chip"><span>已解锁区域</span><strong>${this.game.storage.getUnlockedLevel()} / ${GS.LEVELS.length}</strong></div>
+          <div class="stat-chip"><span>无尽奔袭纪录</span><strong>${endless.bestScore} (${endless.bestMeters}m)</strong></div>
         `;
       }
       if (this.els.recordsBody) {
@@ -381,12 +441,23 @@
         this.els.hudDeathsWrap.style.display = world.deaths > 0 ? 'inline-flex' : 'none';
       }
 
-      // Level horizontal progress towards portal
-      const startX = world.spawn.x;
-      const endX = world.portal.x;
-      const pct = Math.max(0, Math.min(100, Math.round(((p.x - startX) / Math.max(1, endX - startX)) * 100)));
-      if (this.els.hudProgressBar) this.els.hudProgressBar.style.width = pct + '%';
-      if (this.els.hudProgressText) this.els.hudProgressText.textContent = pct + '%';
+      // Level horizontal progress towards portal (or Endless distance telemetry)
+      if (world.isEndless) {
+        if (this.els.hudProgressLabel) this.els.hudProgressLabel.textContent = `无尽突破 · 舱段 ${world.endlessChunks || 0}`;
+        if (this.els.hudProgressText) this.els.hudProgressText.textContent = `${world.endlessMeters || 0} m`;
+        if (this.els.hudProgressBar) {
+          const cyclePct = ((world.endlessMeters || 0) % 18) / 18 * 100;
+          this.els.hudProgressBar.style.width = Math.max(8, Math.round(cyclePct)) + '%';
+        }
+        if (this.els.hudCrystals) this.els.hudCrystals.textContent = String(world.crystalsCollected);
+      } else {
+        if (this.els.hudProgressLabel) this.els.hudProgressLabel.textContent = '区域进度';
+        const startX = world.spawn.x;
+        const endX = world.portal.x;
+        const pct = Math.max(0, Math.min(100, Math.round(((p.x - startX) / Math.max(1, endX - startX)) * 100)));
+        if (this.els.hudProgressBar) this.els.hudProgressBar.style.width = pct + '%';
+        if (this.els.hudProgressText) this.els.hudProgressText.textContent = pct + '%';
+      }
     }
 
     showToast(message, tone) {
@@ -405,11 +476,13 @@
       if (this.els.modalPause) this.els.modalPause.classList.add('is-open');
     }
 
-    showLevelComplete(result, isNewBest, hasNext) {
+    showLevelComplete(result, isNewBest, hasNext, isCustom) {
       if (this.els.compTitle) {
-        this.els.compTitle.textContent = hasNext
+        this.els.compTitle.textContent = isCustom
+          ? `自制关卡突破 · ${result.levelName}`
+          : hasNext
           ? `区域突破 · ${result.levelName}`
-          : `核心突破完成 · 设施已稳定`;
+          : `终极奇点突破 · 全设施已稳定`;
       }
       if (this.els.compRank) {
         this.els.compRank.textContent = result.rank;
@@ -425,13 +498,27 @@
         this.els.compCrystals.textContent = `${result.crystalsCollected} / ${result.totalCrystals}`;
       }
       if (this.els.compRelic) {
-        this.els.compRelic.textContent = result.relicCollected ? '已回收 (+500)' : '未发现';
+        this.els.compRelic.textContent = isCustom ? '自定义地图' : result.relicCollected ? '已回收 (+500)' : '未发现';
         this.els.compRelic.className = result.relicCollected ? 'val-gold' : 'val-muted';
       }
       if (this.els.btnNextLevel) {
-        this.els.btnNextLevel.textContent = hasNext ? '进入下一关' : '返回主菜单';
+        this.els.btnNextLevel.textContent = isCustom ? '返回关卡工坊' : hasNext ? '进入下一关' : '返回主菜单';
       }
       if (this.els.modalComplete) this.els.modalComplete.classList.add('is-open');
+    }
+
+    showEndlessFailed(world, isNewBest, stats) {
+      if (this.els.failTitle) {
+        this.els.failTitle.textContent = isNewBest
+          ? '★ 刷新无尽纪录 · 奔袭结束'
+          : '无尽引力奔袭 · 信号中断';
+      }
+      if (this.els.failScore) this.els.failScore.textContent = `${world.score} (最高 ${stats.bestScore})`;
+      if (this.els.failCrystals) this.els.failCrystals.textContent = `${world.crystalsCollected} 晶体 · ${world.endlessChunks || 0} 舱段`;
+      if (this.els.failTime) this.els.failTime.textContent = `${world.endlessMeters || 0} m (最远 ${stats.bestMeters}m)`;
+      if (this.els.failDeaths) this.els.failDeaths.textContent = formatTime(world.levelElapsed);
+      if (this.els.btnRespawnCp) this.els.btnRespawnCp.style.display = 'none';
+      if (this.els.modalFailed) this.els.modalFailed.classList.add('is-open');
     }
 
     showFailed(world) {
