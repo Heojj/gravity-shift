@@ -158,9 +158,12 @@
               }
             } else if (eventName === 'version_push') {
               if (payload && payload.version) {
-                const localVer = GS.getLocalChannelVersion ? GS.getLocalChannelVersion(myPlat) : (GS.APP_VERSION || '2.5.2');
+                const localVer = GS.getLocalChannelVersion ? GS.getLocalChannelVersion(myPlat) : (GS.APP_VERSION || '2.8.1');
                 const pushedVer = String(payload.version).trim();
-                if (pushedVer && pushedVer !== String(localVer).trim()) {
+                const isNewer = GS.isNewerVersion
+                  ? GS.isNewerVersion(pushedVer, localVer)
+                  : pushedVer && pushedVer !== String(localVer).trim();
+                if (isNewer) {
                   this._lastNotifiedVersion = pushedVer;
                   this._latestFeedState = Object.assign({}, this._latestFeedState, {
                     platform: myPlat,
@@ -260,7 +263,9 @@
               updatedAt: (remoteVer && remoteVer.updatedAt) || null,
             };
         const remoteVersion = chInfo.version || localVer;
-        const hasUpdate = remoteVersion !== String(localVer).trim();
+        const hasUpdate = GS.isNewerVersion
+          ? GS.isNewerVersion(remoteVersion, localVer)
+          : remoteVersion !== String(localVer).trim();
         const isNewlyDetected = hasUpdate && this._lastNotifiedVersion !== remoteVersion;
         if (hasUpdate) this._lastNotifiedVersion = remoteVersion;
 
@@ -340,6 +345,10 @@
         }
       } catch (_err) {
         if (typeof location !== 'undefined') location.reload();
+      } finally {
+        setTimeout(() => {
+          this._applyingHotUpdate = false;
+        }, 4000);
       }
     }
 

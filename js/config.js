@@ -215,10 +215,33 @@
     ],
   };
 
-  GS.APP_VERSION = '2.8.0';
+  GS.APP_VERSION = '2.8.1';
   GS.APP_VERSIONS = {
-    desktop: '2.8.0',
-    mobile: '2.8.0',
+    desktop: '2.8.1',
+    mobile: '2.8.1',
+  };
+
+  // Strict semantic version comparison: returns >0 if a > b, 0 if equal, <0 if a < b
+  GS.compareVersions = function (a, b) {
+    const pa = String(a || '0')
+      .replace(/^v/i, '')
+      .split('.')
+      .map((n) => parseInt(n, 10) || 0);
+    const pb = String(b || '0')
+      .replace(/^v/i, '')
+      .split('.')
+      .map((n) => parseInt(n, 10) || 0);
+    const len = Math.max(pa.length, pb.length, 3);
+    for (let i = 0; i < len; i++) {
+      const diff = (pa[i] || 0) - (pb[i] || 0);
+      if (diff !== 0) return diff;
+    }
+    return 0;
+  };
+
+  GS.isNewerVersion = function (remoteVer, localVer) {
+    if (!remoteVer) return false;
+    return GS.compareVersions(remoteVer, localVer) > 0;
   };
 
   GS.getClientPlatform = function (env) {
@@ -272,6 +295,14 @@
   };
 
   GS.RELEASE_NOTES = [
+    {
+      version: '2.8.1',
+      tag: 'SEMVER HOT-UPDATE FIX & UNIFIED RELEASE',
+      highlights: [
+        '修复热更新版本判定为严格语义化比较（SemVer）：彻底杜绝旧版本推送或 CDN 缓存短暂回退导致的「无法更新 / 提示更新至更旧版本」死循环',
+        '统一融合 v2.8.0 全 13 关扩充、量子弹射球/等离子旋刃机关 与 v2.7.4 极简赛博毛玻璃主菜单、扫光主按钮、悬浮 Dock 动效',
+      ],
+    },
     {
       version: '2.8.0',
       tag: 'LEVELS EXPANDED · BUMPERS & PLASMA SAWS',
