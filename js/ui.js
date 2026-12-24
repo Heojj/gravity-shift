@@ -93,7 +93,11 @@
         liveEntryPane: id('live-entry-pane'),
         liveLobbyPane: id('live-lobby-pane'),
         liveLevelSelect: id('live-level-select'),
+        liveModeSelect: id('live-mode-select'),
         liveLobbyLevelSelect: id('live-lobby-level-select'),
+        liveLobbyModeSelect: id('live-lobby-mode-select'),
+        liveEmoteBar: id('live-emote-bar'),
+        btnLiveSabotage: id('btn-live-sabotage'),
         liveCustomPreview: id('live-custom-preview'),
         liveCustomThumb: id('live-custom-thumb'),
         liveCustomTitle: id('live-custom-title'),
@@ -443,9 +447,10 @@
       click('btn-live-create', async () => {
         try {
           const selVal = this.els.liveLevelSelect ? this.els.liveLevelSelect.value : '0';
+          const raceMode = this.els.liveModeSelect ? this.els.liveModeSelect.value : 'CLASSIC';
           const picked = this._resolveLiveTrackSelection(selVal);
           this.showToast('正在连接云端实时房间…');
-          const snap = await this.game.createLiveRoomAsync(picked.levelIndex, picked.customMap);
+          const snap = await this.game.createLiveRoomAsync(picked.levelIndex, picked.customMap, raceMode);
           this.showToast(`实时房间 ${snap.roomCode} 创建成功！快发给好友加入`);
           this.onRealtimeState(snap);
         } catch (err) {
@@ -506,6 +511,29 @@
           }
         });
       }
+      if (this.els.liveLobbyModeSelect) {
+        this.els.liveLobbyModeSelect.addEventListener('change', () => {
+          if (this.game.realtime && this.game.realtime.isHost) {
+            this.game.realtime.setRaceMode(this.els.liveLobbyModeSelect.value);
+          }
+        });
+      }
+
+      // Live Race quick emote buttons & keyboard shortcuts (1/2/3/4 & E)
+      document.querySelectorAll('[data-emote]').forEach((btn) => {
+        btn.addEventListener('click', () => this.game.sendLiveEmote(btn.dataset.emote));
+      });
+      click('btn-live-sabotage', () => this.game.triggerSabotagePulse());
+      window.addEventListener('keydown', (e) => {
+        if (!this.game || this.game.state !== GS.CONFIG.STATE.PLAYING || this.game.mode !== 'LIVE_RACE') return;
+        const tag = e.target && e.target.tagName;
+        if (tag === 'INPUT' || tag === 'TEXTAREA') return;
+        if (e.code === 'Digit1') this.game.sendLiveEmote('fire');
+        else if (e.code === 'Digit2') this.game.sendLiveEmote('zap');
+        else if (e.code === 'Digit3') this.game.sendLiveEmote('oof');
+        else if (e.code === 'Digit4') this.game.sendLiveEmote('crown');
+        else if (e.code === 'KeyE') this.game.triggerSabotagePulse();
+      });
 
       click('btn-live-rematch', () => this.game.returnToLiveLobby());
       click('btn-live-exit', () => this.game.returnToMenu());
@@ -796,10 +824,17 @@
       }
       if (this.els.setGraphicsQuality) {
         this.els.setGraphicsQuality.addEventListener('change', () => {
-          const q = this.els.setGraphicsQuality.value === 'standard' ? 'standard' : 'high';
+          const v = this.els.setGraphicsQuality.value;
+          const q = v === 'standard' || v === 'high' ? v : 'auto';
           this.game.updateSettings({ graphicsQuality: q });
           this.game.audio.playUiClick();
-          this.showToast(q === 'high' ? '已切换至高光效霓虹画质' : '已切换至标准流畅画质');
+          const msg =
+            q === 'auto'
+              ? '已切换至智能自适应画质（手机端自动流畅省电）'
+              : q === 'high'
+              ? '已切换至高光效霓虹画质'
+              : '已切换至标准流畅画质';
+          this.showToast(msg);
         });
       }
       bindRange(this.els.setTouchScale, 'touchScale');
@@ -868,7 +903,7 @@
       if (this.els.setBgmVol) this.els.setBgmVol.value = String(s.bgmVolume);
       if (this.els.setSfxVol) this.els.setSfxVol.value = String(s.sfxVolume);
       if (this.els.setTouchMode) this.els.setTouchMode.value = s.touchControls;
-      if (this.els.setGraphicsQuality) this.els.setGraphicsQuality.value = s.graphicsQuality || 'high';
+      if (this.els.setGraphicsQuality) this.els.setGraphicsQuality.value = s.graphicsQuality || 'auto';
       if (this.els.setTouchScale) this.els.setTouchScale.value = String(s.touchScale ?? 1.0);
       if (this.els.setTouchScaleVal) this.els.setTouchScaleVal.textContent = `${Math.round((s.touchScale ?? 1.0) * 100)}%`;
       if (this.els.setTouchOpacity) this.els.setTouchOpacity.value = String(s.touchOpacity ?? 0.85);
@@ -1310,14 +1345,19 @@
               </div>
             </div>
           `;
-          try {
-            const parsedThumb = GS.CustomLevelCodec.decodeShareCode(lv.share_code);
-            const thumbCanvas = card.querySelector('.workshop-thumb');
-            if (thumbCanvas && GS.CustomLevelCodec.renderThumbnail) {
-              GS.CustomLevelCodec.renderThumbnail(thumbCanvas, parsedThumb.matrix);
-            }
-          } catch (_thumbErr) {
-            // fallback dark canvas
+          const thumbCanvas = card.querySelector('.workshop-thumb');
+          if (thumbCanvas && GS.CustomLevelCodec && GS.CustomLevelCodec.renderThumbnail) {
+            const shareCode = lv.share_code;
+            const paintThumb = () => {
+              try {
+                const parsedThumb = GS.CustomLevelCodec.decodeShareCode(shareCode);
+                GS.CustomLevelCodec.renderThumbnail(thumbCanvas, parsedThumb.matrix);
+              } catch (_thumbErr) {
+                // fallback dark canvas
+              }
+            };
+            if (typeof requestAnimationFrame === 'function') requestAnimationFrame(paintThumb);
+            else paintThumb();
           }
           card.querySelector('[data-play-id]').addEventListener('click', () => {
             try {
@@ -1614,9 +1654,36 @@
       }
     }
 
+    hasOpenModal() {
+      const modals = [
+        this.els.modalLevels,
+        this.els.modalHelp,
+        this.els.modalSettings,
+        this.els.modalRecords,
+        this.els.modalEditor,
+        this.els.modalAchievements,
+        this.els.modalSocialHub,
+        this.els.modalPkResult,
+        this.els.modalCharacters,
+        this.els.modalLiveRoom,
+        this.els.modalLiveResult,
+        this.els.modalUpdates,
+        this.els.modalPoster,
+        this.els.modalPause,
+        this.els.modalComplete,
+        this.els.modalFailed,
+      ];
+      return modals.some((m) => m && m.classList.contains('is-open'));
+    }
+
     openModal(modalEl) {
       this.closeSubModals();
-      if (modalEl) modalEl.classList.add('is-open');
+      if (modalEl) {
+        modalEl.classList.add('is-open');
+        modalEl.scrollTop = 0;
+        const card = modalEl.querySelector('.modal-card');
+        if (card) card.scrollTop = 0;
+      }
     }
 
     _refreshMenuStats() {
@@ -1886,6 +1953,7 @@
       this._refreshMenuStats();
       if (this.els.hud) this.els.hud.classList.remove('is-visible');
       if (this.els.hudRaceStandings) this.els.hudRaceStandings.style.display = 'none';
+      this.updateLiveEmoteBar(false, false, 0);
       this.hideRaceCountdown();
       if (this.els.screenMenu) this.els.screenMenu.classList.add('is-open');
     }
@@ -2019,6 +2087,10 @@
           }
           this.els.liveLobbyLevelSelect.disabled = !snap.isHost;
         }
+        if (this.els.liveLobbyModeSelect) {
+          this.els.liveLobbyModeSelect.value = snap.raceMode === 'PURGE_ROYALE' ? 'PURGE_ROYALE' : 'CLASSIC';
+          this.els.liveLobbyModeSelect.disabled = !snap.isHost;
+        }
         if (this.els.liveCustomPreview) {
           if (snap.customMap && snap.customMap.shareCode && GS.CustomLevelCodec) {
             this.els.liveCustomPreview.style.display = 'flex';
@@ -2090,31 +2162,49 @@
     }
 
     showLiveRaceResult(myResult, snap) {
+      this.updateLiveEmoteBar(false, false, 0);
       this._renderLivePodium(snap, myResult);
       if (this.els.modalLiveResult) this.els.modalLiveResult.classList.add('is-open');
+    }
+
+    updateLiveEmoteBar(visible, isRoyale, charge) {
+      if (this.els.liveEmoteBar) {
+        this.els.liveEmoteBar.style.display = visible ? 'flex' : 'none';
+      }
+      if (this.els.btnLiveSabotage) {
+        this.els.btnLiveSabotage.style.display = visible && isRoyale ? 'inline-flex' : 'none';
+        const c = Math.max(0, Math.min(3, Number(charge) || 0));
+        this.els.btnLiveSabotage.textContent = c >= 3 ? '⚡ 发射引力干扰波! [E]' : `⚡ 干扰波 (${c}/3) [E]`;
+        this.els.btnLiveSabotage.classList.toggle('is-ready', c >= 3);
+      }
     }
 
     _renderLivePodium(snap) {
       if (!snap || !this.els.livePodiumList) return;
       const results = snap.results || [];
       const myIdx = results.findIndex((r) => r.peerId === snap.peerId);
+      const myRow = myIdx >= 0 ? results[myIdx] : null;
       const place = myIdx >= 0 ? myIdx + 1 : 1;
       const medals = ['🥇', '🥈', '🥉', '#4'];
       if (this.els.liveResultPlace) {
-        this.els.liveResultPlace.textContent = `#${place}`;
-        this.els.liveResultPlace.className = 'complete-rank ' + (place === 1 ? 'rank-S' : place === 2 ? 'rank-A' : 'rank-B');
+        this.els.liveResultPlace.textContent = myRow && myRow.eliminated ? '☠' : `#${place}`;
+        this.els.liveResultPlace.className = 'complete-rank ' + (place === 1 && !(myRow && myRow.eliminated) ? 'rank-S' : place === 2 ? 'rank-A' : 'rank-B');
       }
       if (this.els.liveResultTitle) {
         this.els.liveResultTitle.textContent =
-          place === 1 ? '🏆 同屏竞速夺冠！' : `⚡ 实时竞速第 ${place} 名完赛`;
+          myRow && myRow.eliminated
+            ? `☠ 光墙大逃杀第 ${place} 名（被净化光墙淘汰）`
+            : place === 1
+            ? (snap.raceMode === 'PURGE_ROYALE' ? '🏆 净化大逃杀成功吃鸡！' : '🏆 同屏竞速夺冠！')
+            : `⚡ 实时竞速第 ${place} 名完赛`;
       }
 
       const finishedIds = new Set(results.map((r) => r.peerId));
       const rows = results.map((r, i) => `
         <div class="live-podium-row ${r.isSelf ? 'is-self' : ''}">
-          <span class="podium-medal">${medals[i] || '#' + (i + 1)}</span>
+          <span class="podium-medal">${r.eliminated ? '☠' : (medals[i] || '#' + (i + 1))}</span>
           <strong class="podium-name">${r.name}${r.isSelf ? ' (我)' : ''}</strong>
-          <span class="podium-time">${formatTime(r.time)}</span>
+          <span class="podium-time">${r.eliminated ? `淘汰 · ${r.pct || 0}%` : formatTime(r.time)}</span>
           <span class="podium-score">${r.score} 分 · ${r.deaths} 死</span>
         </div>
       `);

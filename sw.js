@@ -1,4 +1,4 @@
-const CACHE_NAME = 'gravity-shift-v2.3.0';
+const CACHE_NAME = 'gravity-shift-v2.4.1';
 const CORE_ASSETS = [
   './',
   './index.html',
@@ -20,11 +20,39 @@ const CORE_ASSETS = [
   './js/editor.js',
   './js/characters.js',
   './js/realtime.js',
+  './js/poster.js',
   './js/renderer.js',
   './js/ui.js',
   './js/game.js',
   './js/main.js',
 ];
+
+function fetchWithTimeout(req, timeoutMs) {
+  return new Promise((resolve, reject) => {
+    let settled = false;
+    const timer = setTimeout(() => {
+      if (!settled) {
+        settled = true;
+        reject(new Error('SW_FETCH_TIMEOUT'));
+      }
+    }, timeoutMs);
+    fetch(req)
+      .then((res) => {
+        if (!settled) {
+          settled = true;
+          clearTimeout(timer);
+          resolve(res);
+        }
+      })
+      .catch((err) => {
+        if (!settled) {
+          settled = true;
+          clearTimeout(timer);
+          reject(err);
+        }
+      });
+  });
+}
 
 self.addEventListener('install', (event) => {
   event.waitUntil(
@@ -41,22 +69,47 @@ self.addEventListener('activate', (event) => {
   );
 });
 
-// Network-first for game assets (always hot-update when online; instant offline fallback)
+// Fast mobile-friendly strategy:
+// - version.json: Network-first with 3s timeout (fresh update checks without hanging on slow mobile networks)
+// - Static assets: Stale-While-Revalidate (instant 0ms paint from cache + silent background refresh)
 self.addEventListener('fetch', (event) => {
   const req = event.request;
   if (req.method !== 'GET') return;
   const url = new URL(req.url);
   if (url.origin !== self.location.origin) return;
 
+  if (url.pathname.endsWith('/version.json') || url.pathname === '/version.json') {
+    event.respondWith(
+      fetchWithTimeout(req, 3000)
+        .then((res) => {
+          if (res && res.status === 200) {
+            const copy = res.clone();
+            caches.open(CACHE_NAME).then((cache) => cache.put(req, copy)).catch(() => {});
+          }
+          return res;
+        })
+        .catch(() => caches.match(req))
+    );
+    return;
+  }
+
   event.respondWith(
-    fetch(req)
-      .then((res) => {
-        if (res && res.status === 200 && res.type === 'basic') {
-          const copy = res.clone();
-          caches.open(CACHE_NAME).then((cache) => cache.put(req, copy)).catch(() => {});
-        }
-        return res;
-      })
-      .catch(() => caches.match(req).then((hit) => hit || caches.match('./index.html')))
+    caches.match(req).then((cached) => {
+      const networkFetch = fetchWithTimeout(req, 5000)
+        .then((res) => {
+          if (res && res.status === 200 && res.type === 'basic') {
+            const copy = res.clone();
+            caches.open(CACHE_NAME).then((cache) => cache.put(req, copy)).catch(() => {});
+          }
+          return res;
+        })
+        .catch(() => null);
+
+      if (cached) {
+        event.waitUntil(networkFetch);
+        return cached;
+      }
+      return networkFetch.then((res) => res || caches.match('./index.html'));
+    })
   );
 });

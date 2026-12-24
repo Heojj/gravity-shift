@@ -179,8 +179,25 @@
     ],
   };
 
-  GS.APP_VERSION = '2.4.0';
+  GS.APP_VERSION = '2.5.0';
   GS.RELEASE_NOTES = [
+    {
+      version: '2.5.0',
+      tag: 'PURGE ROYALE & LIVE EMOTES',
+      highlights: [
+        '实时联机房新增「☠ 净化光墙大逃杀」模式：步步紧逼的死亡光墙 + 吃满 3 晶体按 E 发射全房强制引力干扰波',
+        '联机同屏新增快捷表情气泡（1🔥冲啊 / 2⚡极限 / 3😱翻车 / 4👑承让），开黑互动氛围拉满',
+      ],
+    },
+    {
+      version: '2.4.1',
+      tag: 'MOBILE PERFORMANCE & DISPLAY FIX',
+      highlights: [
+        '手机端深度性能提速：自动限制高屏 DPR、离屏缓存霓虹辉光贴图、弹窗打开时自动停绘后台画布，帧率飙升且不发烫',
+        '彻底修复手机端界面显示慢、按钮/弹窗被裁切或画面消失：移除常驻 GPU 磨砂层、释放 13 个闲置合成层并全面恢复手指顺滑滚动',
+        '重构 PWA 缓存策略（Stale-While-Revalidate + 超时保护）与竖屏/横屏安全区排版，弱网也能瞬间秒开',
+      ],
+    },
     {
       version: '2.4.0',
       tag: 'WORLD RECORD GHOST & CYBER POSTER',

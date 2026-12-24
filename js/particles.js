@@ -7,7 +7,10 @@
       this.particles = [];
       this.rings = [];
       this.popups = [];
-      this.maxParticles = GS.CONFIG.MAX_PARTICLES;
+      const isMobile =
+        typeof window !== 'undefined' &&
+        ((window.matchMedia && window.matchMedia('(pointer: coarse)').matches) || window.innerWidth <= 900);
+      this.maxParticles = isMobile ? Math.min(GS.CONFIG.MAX_PARTICLES, 95) : GS.CONFIG.MAX_PARTICLES;
     }
 
     clear() {

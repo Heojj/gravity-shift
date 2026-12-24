@@ -39,7 +39,7 @@ body {
   -webkit-font-smoothing: antialiased;
   user-select: none;
   -webkit-user-select: none;
-  touch-action: none;
+  touch-action: manipulation;
 }
 
 .app-shell {
@@ -55,6 +55,7 @@ body {
   display: block;
   width: 100%;
   height: 100%;
+  touch-action: none;
 }
 
 /* ============================================================
@@ -1017,18 +1018,20 @@ body {
   position: absolute;
   inset: 0;
   z-index: 30;
-  display: flex;
+  display: none;
+  visibility: hidden;
   align-items: center;
   justify-content: center;
   padding: 24px;
-  opacity: 0;
-  pointer-events: none;
-  transition: opacity 0.25s ease;
+  overflow-y: auto;
+  -webkit-overflow-scrolling: touch;
+  overscroll-behavior: contain;
+  touch-action: pan-y;
 }
 
 .overlay.is-open {
-  opacity: 1;
-  pointer-events: auto;
+  display: flex;
+  visibility: visible;
 }
 
 /* Main Menu */
@@ -1143,26 +1146,28 @@ body {
 /* Modal Backdrop & Cards */
 .modal-overlay {
   z-index: 40;
-  background: rgba(2, 6, 16, 0.72);
+  background: rgba(2, 6, 16, 0.78);
   backdrop-filter: blur(8px);
 }
 
 .modal-card {
   width: 100%;
   max-width: 480px;
-  max-height: 90vh;
+  max-height: calc(100dvh - 32px);
+  margin: auto;
   overflow-y: auto;
+  -webkit-overflow-scrolling: touch;
+  overscroll-behavior: contain;
+  touch-action: pan-y;
   padding: 26px;
   border-radius: var(--radius-lg);
   background: var(--bg-panel);
   border: 1px solid rgba(0, 229, 255, 0.28);
   box-shadow: var(--shadow-panel);
-  transform: translateY(12px) scale(0.98);
-  transition: transform 0.25s cubic-bezier(0.22, 1, 0.36, 1);
 }
 
 .overlay.is-open .modal-card {
-  transform: translateY(0) scale(1);
+  transform: none;
 }
 
 .modal-wide {
@@ -2760,6 +2765,57 @@ kbd {
   display: block;
 }
 
+.live-emote-bar {
+  position: fixed;
+  left: 50%;
+  bottom: 16px;
+  transform: translateX(-50%);
+  z-index: 42;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 6px 10px;
+  border-radius: 999px;
+  background: rgba(6, 13, 28, 0.84);
+  border: 1px solid rgba(56, 189, 248, 0.36);
+  backdrop-filter: blur(8px);
+}
+
+.emote-btn {
+  padding: 5px 10px;
+  border-radius: 999px;
+  border: 1px solid rgba(148, 163, 184, 0.25);
+  background: rgba(15, 23, 42, 0.8);
+  color: #f8fafc;
+  font-size: 12px;
+  font-weight: 700;
+  cursor: pointer;
+  transition: transform 0.1s ease, border-color 0.15s ease;
+}
+
+.emote-btn:hover {
+  border-color: var(--cyan);
+  transform: translateY(-1px);
+}
+
+.sabotage-btn {
+  padding: 5px 12px;
+  border-radius: 999px;
+  border: 1px solid rgba(148, 163, 184, 0.3);
+  background: rgba(30, 20, 48, 0.8);
+  color: #94a3b8;
+  font-size: 12px;
+  font-weight: 800;
+  cursor: pointer;
+}
+
+.sabotage-btn.is-ready {
+  border-color: #e879f9;
+  background: linear-gradient(135deg, rgba(168, 85, 247, 0.45), rgba(232, 121, 249, 0.42));
+  color: #fae8ff;
+  box-shadow: 0 0 16px rgba(232, 121, 249, 0.48);
+}
+
 .touch-btn small {
   font-size: 10px;
   font-weight: 700;
@@ -2774,15 +2830,43 @@ kbd {
 }
 
 /* ============================================================
-   RESPONSIVE BREAKPOINTS
+   RESPONSIVE BREAKPOINTS & MOBILE GPU / LAYOUT OPTIMIZATION
    ============================================================ */
-@media (max-width: 900px) {
+@media (max-width: 900px), (hover: none) and (pointer: coarse) {
+  /* Kill expensive mobile backdrop-filter blur layers over 60fps canvas to prevent GPU drops & blank screens */
+  .hud-chip,
+  .hud-toast,
+  .hud-race-standings,
+  .ach-banner,
+  .menu-telemetry,
+  .modal-overlay,
+  .account-pill,
+  .touch-btn,
+  .replay-bar {
+    backdrop-filter: none !important;
+    -webkit-backdrop-filter: none !important;
+  }
+
+  .modal-overlay {
+    background: rgba(2, 6, 16, 0.88);
+    padding: max(10px, env(safe-area-inset-top)) 10px max(12px, env(safe-area-inset-bottom));
+    align-items: flex-start;
+  }
+
+  .modal-card {
+    padding: 16px;
+    border-radius: 16px;
+    background: rgba(8, 16, 34, 0.96);
+    box-shadow: 0 12px 32px rgba(0, 0, 0, 0.65);
+    max-height: calc(100dvh - 22px);
+  }
+
   .hud {
-    top: 8px;
-    left: 10px;
-    right: 10px;
-    gap: 6px;
-    flex-wrap: wrap;
+    top: max(6px, env(safe-area-inset-top));
+    left: max(8px, env(safe-area-inset-left));
+    right: max(8px, env(safe-area-inset-right));
+    gap: 5px;
+    flex-wrap: nowrap;
   }
 
   .hud-center {
@@ -2790,25 +2874,192 @@ kbd {
   }
 
   .hud-chip {
-    padding: 5px 9px;
-    font-size: 12px;
+    padding: 4px 8px;
+    font-size: 11px;
+    background: rgba(6, 13, 28, 0.88);
+    box-shadow: none;
+  }
+
+  .hud-level-chip {
+    max-width: 135px;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
   }
 
   .hud-time-chip {
     display: none;
   }
 
+  /* Main Menu: full scrollable flex column so nothing ever gets clipped off-screen on phone portrait/landscape */
   .menu-overlay {
-    justify-content: center;
-    padding: 20px;
-    background: rgba(4, 8, 20, 0.78);
+    flex-direction: column;
+    align-items: center;
+    justify-content: flex-start;
+    padding: max(12px, env(safe-area-inset-top)) 14px max(22px, env(safe-area-inset-bottom));
+    background: rgba(4, 8, 20, 0.86);
   }
 
-  .help-grid {
+  .account-pill {
+    position: static;
+    width: 100%;
+    max-width: 480px;
+    margin-bottom: 10px;
+    justify-content: flex-start;
+    background: rgba(8, 16, 36, 0.94);
+  }
+
+  .menu-layout {
+    max-width: 480px;
+    width: 100%;
+  }
+
+  .brand-badge {
+    font-size: 10px;
+    margin-bottom: 10px;
+  }
+
+  .game-logo {
+    font-size: clamp(32px, 10vw, 48px);
+    margin-bottom: 6px;
+  }
+
+  .game-subtitle {
+    font-size: 14px;
+    letter-spacing: 0.4em;
+    margin-bottom: 10px;
+  }
+
+  .game-tagline {
+    font-size: 12px;
+    line-height: 1.5;
+    margin-bottom: 14px;
+  }
+
+  .menu-actions {
+    max-width: 100%;
+    gap: 8px;
+    margin-bottom: 14px;
+  }
+
+  .menu-actions-grid {
+    gap: 8px;
+  }
+
+  .menu-telemetry {
+    max-width: 100%;
+    padding: 10px 12px;
+    background: rgba(8, 16, 34, 0.92);
+  }
+
+  /* Modal inner grids adapt cleanly to narrow phone viewports */
+  .help-grid,
+  .records-summary,
+  .live-entry-grid,
+  .workshop-grid,
+  .char-grid,
+  .result-grid {
     grid-template-columns: 1fr;
   }
 
-  .records-summary {
-    grid-template-columns: 1fr;
+  .levels-grid {
+    grid-template-columns: repeat(auto-fill, minmax(140px, 1fr));
+  }
+
+  .editor-canvas-wrap {
+    overflow-x: auto;
+    -webkit-overflow-scrolling: touch;
+  }
+
+  .editor-canvas-wrap canvas {
+    max-width: 100%;
+    height: auto;
+  }
+
+  .editor-topbar,
+  .editor-share-bar,
+  .live-code-banner,
+  .live-custom-preview {
+    flex-direction: column;
+    align-items: stretch;
+  }
+
+  .live-custom-preview .workshop-thumb {
+    width: 100%;
+  }
+
+  .table-wrap {
+    overflow-x: auto;
+    -webkit-overflow-scrolling: touch;
+  }
+
+  .touch-controls {
+    left: max(12px, env(safe-area-inset-left));
+    right: max(12px, env(safe-area-inset-right));
+    bottom: max(12px, env(safe-area-inset-bottom));
+  }
+
+  .touch-btn {
+    background: rgba(8, 16, 36, 0.84);
+  }
+}
+
+/* Narrow phone portrait (<= 600px): keep HUD compact single-row so Restart & Pause never clip offscreen */
+@media (max-width: 600px) {
+  .hud {
+    flex-wrap: wrap;
+    row-gap: 4px;
+  }
+
+  .hud-level-chip,
+  .hud-chip .hud-label,
+  .hud-perk-chip {
+    display: none !important;
+  }
+
+  .hud-group {
+    gap: 5px;
+  }
+
+  .hud-chip {
+    padding: 4px 7px;
+    font-size: 11px;
+    gap: 4px;
+  }
+
+  .hud-icon-btn {
+    width: 32px;
+    height: 32px;
+    font-size: 13px;
+  }
+}
+
+/* Compact phone landscape tuning (e.g. 844x390) */
+@media (max-height: 520px) {
+  .game-tagline {
+    display: none;
+  }
+
+  .modal-header {
+    margin-bottom: 12px;
+  }
+
+  .modal-card {
+    padding: 12px 14px;
+  }
+
+  .touch-dir {
+    width: calc(54px * var(--touch-scale));
+    height: calc(54px * var(--touch-scale));
+  }
+
+  .touch-jump {
+    width: calc(58px * var(--touch-scale));
+    height: calc(58px * var(--touch-scale));
+  }
+
+  .touch-flip {
+    width: calc(68px * var(--touch-scale));
+    height: calc(68px * var(--touch-scale));
   }
 }

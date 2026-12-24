@@ -22,7 +22,7 @@
     touchScale: 1.0,
     touchOpacity: 0.85,
     touchSwap: false,
-    graphicsQuality: 'high', // 'high' | 'standard'
+    graphicsQuality: 'auto', // 'auto' | 'high' | 'standard'
     keybinds: Object.assign({}, DEFAULT_KEYBINDS),
     playerName: '探索者',
     characterId: 'explorer',
@@ -39,7 +39,8 @@
     merged.touchScale = Math.max(0.75, Math.min(1.35, Number(merged.touchScale) || 1.0));
     merged.touchOpacity = Math.max(0.35, Math.min(1.0, Number(merged.touchOpacity) || 0.85));
     merged.touchSwap = Boolean(merged.touchSwap);
-    merged.graphicsQuality = merged.graphicsQuality === 'standard' ? 'standard' : 'high';
+    merged.graphicsQuality =
+      merged.graphicsQuality === 'standard' || merged.graphicsQuality === 'high' ? merged.graphicsQuality : 'auto';
     return merged;
   }
 
@@ -136,7 +137,7 @@
       if (typeof blob.touchScale === 'number') this.data.settings.touchScale = blob.touchScale;
       if (typeof blob.touchOpacity === 'number') this.data.settings.touchOpacity = blob.touchOpacity;
       if (typeof blob.touchSwap === 'boolean') this.data.settings.touchSwap = blob.touchSwap;
-      if (blob.graphicsQuality === 'standard' || blob.graphicsQuality === 'high') {
+      if (blob.graphicsQuality === 'standard' || blob.graphicsQuality === 'high' || blob.graphicsQuality === 'auto') {
         this.data.settings.graphicsQuality = blob.graphicsQuality;
       }
       this.data.settings = normalizeSettings(this.data.settings);

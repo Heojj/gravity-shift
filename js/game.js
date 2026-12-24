@@ -66,11 +66,17 @@
       if (this.realtime) {
         this.realtime.setListeners({
           onStateChange: (snap) => this.ui.onRealtimeState(snap),
-          onRaceStart: ({ levelIndex, customMap, countdownSec }) => this._startLiveRace(levelIndex, countdownSec, customMap),
+          onRaceStart: ({ levelIndex, customMap, raceMode, countdownSec }) =>
+            this._startLiveRace(levelIndex, countdownSec, customMap, raceMode),
           onPeerEvent: (ev) => {
             if (!this.world || this.mode !== 'LIVE_RACE') return;
             if (ev.kind === 'flip') this.particles.spawnGravityFlip(ev.x, ev.y, ev.g || 1, 'classic', '#38bdf8');
             else if (ev.kind === 'death') this.particles.spawnDeath(ev.x, ev.y);
+            else if (ev.kind === 'sabotage_pulse') {
+              this.incomingSabotage = { fromName: ev.fromName || '对手', timer: 1.4 };
+              this.audio.playPulseWave();
+              this.ui.showToast(`⚠ ${ev.fromName || '对手'} 向你发射了引力干扰波！1.4s 后强制反转！`, 'danger');
+            }
           },
           onError: (msg) => this.ui.showToast(msg, 'danger'),
         });
@@ -93,6 +99,12 @@
       if (touchEl) this.input.bindTouchButtons(touchEl);
 
       window.addEventListener('resize', this._onResize);
+      window.addEventListener('orientationchange', () => setTimeout(this._onResize, 120));
+      if (window.visualViewport) {
+        window.visualViewport.addEventListener('resize', this._onResize);
+      }
+      this._menuRenderAccum = 0;
+      this._pausedFrameRendered = false;
       this._applyTouchControlsVisibility();
       this.ui.showMenu();
       this._checkUrlDeepLinks();
@@ -503,7 +515,10 @@
       this.hitStopTimer = 0;
       this.camera.shakeTime = 0;
       this.replayState = null;
+      this.sabotageCharge = 0;
+      this.incomingSabotage = null;
       if (this.ui && this.ui.hideReplayBar) this.ui.hideReplayBar();
+      if (this.ui && this.ui.updateLiveEmoteBar) this.ui.updateLiveEmoteBar(false, false, 0);
 
       this.world = world;
       this.ghostRecording = [];
@@ -588,9 +603,9 @@
       };
     }
 
-    async createLiveRoomAsync(levelIndex, customMap) {
+    async createLiveRoomAsync(levelIndex, customMap, raceMode) {
       if (!this.realtime) throw new Error('当前环境不支持实时联机');
-      return this.realtime.createRoom(this.getRealtimeProfile(), levelIndex || 0, customMap || null);
+      return this.realtime.createRoom(this.getRealtimeProfile(), levelIndex || 0, customMap || null, raceMode || 'CLASSIC');
     }
 
     async joinLiveRoomAsync(rawCode) {
@@ -619,7 +634,7 @@
       this._applyTouchControlsVisibility();
     }
 
-    _startLiveRace(levelIndex, countdownSec, customMap) {
+    _startLiveRace(levelIndex, countdownSec, customMap, raceMode) {
       let targetDef = null;
       if (customMap && customMap.shareCode && GS.CustomLevelCodec) {
         try {
@@ -634,13 +649,42 @@
       const idx = Math.max(0, Math.min(GS.LEVELS.length - 1, Number(levelIndex) || 0));
       if (!targetDef) targetDef = GS.LEVELS[idx];
       this.mode = 'LIVE_RACE';
+      this.liveRaceMode = raceMode === 'PURGE_ROYALE' ? 'PURGE_ROYALE' : 'CLASSIC';
       this.currentLevelIndex = idx;
       this.raceCountdown = Number(countdownSec) || 3;
       this._lastCountdownBeep = Math.ceil(this.raceCountdown) + 1;
       this.racePoseTimer = 0;
-      this._launchWorld(targetDef, GS.PhysicsEngine.createWorld(targetDef, this._getPhysicsOptions(true)));
+      const world = GS.PhysicsEngine.createWorld(targetDef, this._getPhysicsOptions(true));
+      if (this.liveRaceMode === 'PURGE_ROYALE') {
+        world.hasPurgeWall = true;
+        world.endlessPurgeX = world.spawn.x - 240;
+      }
+      this._launchWorld(targetDef, world);
+      if (this.ui && this.ui.updateLiveEmoteBar) {
+        this.ui.updateLiveEmoteBar(true, this.liveRaceMode === 'PURGE_ROYALE', 0);
+      }
       if (this.realtime) this.realtime.broadcastPose(this.world);
       this.ui.showRaceCountdown(Math.ceil(this.raceCountdown));
+    }
+
+    sendLiveEmote(emoteId) {
+      if (this.mode !== 'LIVE_RACE' || !this.realtime || !this.realtime.isActiveInRoom()) return;
+      const text = this.realtime.sendEmote(emoteId);
+      if (text) this.audio.playUiClick();
+    }
+
+    triggerSabotagePulse() {
+      if (this.mode !== 'LIVE_RACE' || this.liveRaceMode !== 'PURGE_ROYALE' || !this.realtime) return;
+      if ((this.sabotageCharge || 0) < 3) {
+        this.ui.showToast(`干扰波充能中 (${this.sabotageCharge || 0}/3 晶体)`);
+        return;
+      }
+      this.sabotageCharge = 0;
+      this.realtime.sendSabotagePulse();
+      this.audio.playPulseWave();
+      this.screenFlash = 0.65;
+      this.ui.showToast('⚡ 已向全房对手发射强制引力干扰波！');
+      if (this.ui && this.ui.updateLiveEmoteBar) this.ui.updateLiveEmoteBar(true, true, 0);
     }
 
     restartLevel() {
@@ -952,6 +996,15 @@
           case 'crystal':
             this.particles.spawnCrystal(ev.x, ev.y, ev.points);
             this.audio.playCrystal(ev.count);
+            if (this.mode === 'LIVE_RACE' && this.liveRaceMode === 'PURGE_ROYALE') {
+              this.sabotageCharge = Math.min(3, (this.sabotageCharge || 0) + 1);
+              if (this.ui && this.ui.updateLiveEmoteBar) {
+                this.ui.updateLiveEmoteBar(true, true, this.sabotageCharge);
+              }
+              if (this.sabotageCharge === 3) {
+                this.ui.showToast('⚡ 引力干扰波已满！按 E 键或点击按钮干扰全房对手！');
+              }
+            }
             break;
           case 'relic':
             this.particles.spawnRelic(ev.x, ev.y, ev.points);
@@ -1401,9 +1454,28 @@
       const charId = this.getSelectedCharacterId();
       const paintId = this.getSelectedPaintId();
       if (this.state === GS.CONFIG.STATE.MENU) {
-        this.menuTime += dt;
-        this.renderer.renderMenuScene(this.menuTime, charId, paintId);
+        this._pausedFrameRendered = false;
+        const modalOpen = this.ui && typeof this.ui.hasOpenModal === 'function' && this.ui.hasOpenModal();
+        if (!modalOpen) {
+          this.menuTime += dt;
+          // Throttle menu background canvas to ~30fps on mobile to free GPU/CPU for instant UI responsiveness
+          this._menuRenderAccum = (this._menuRenderAccum || 0) + dt;
+          const minInterval = this.renderer && this.renderer.isMobile ? 1 / 30 : 0;
+          if (this._menuRenderAccum >= minInterval) {
+            this._menuRenderAccum = 0;
+            this.renderer.renderMenuScene(this.menuTime, charId, paintId);
+          }
+        }
       } else if (this.world) {
+        const isStaticPaused =
+          this.state === GS.CONFIG.STATE.PAUSED &&
+          !(this.mode === 'LIVE_RACE' && this.realtime) &&
+          !(this.replayState && this.replayState.active);
+        if (isStaticPaused && this._pausedFrameRendered) {
+          this.rafId = requestAnimationFrame(this._loop);
+          return;
+        }
+        this._pausedFrameRendered = isStaticPaused;
         // Strictly freeze ALL simulation, timers, particles & camera shake while PAUSED
         if (this.mode === 'LIVE_RACE' && this.realtime) {
           this.realtime.interpolateRemotePeers(dt);
@@ -1450,6 +1522,42 @@
                 this._recordGhostSample(false);
                 this._updateGhostPose();
                 if (this.mode === 'LIVE_RACE' && this.realtime) {
+                  if (this.world.hasPurgeWall && typeof this.world.endlessPurgeX === 'number') {
+                    const wallSpeed = 120 + this.world.levelElapsed * 3.8;
+                    this.world.endlessPurgeX += wallSpeed * fixedDt;
+                    const p = this.world.player;
+                    if (!p.dead && p.x + p.w * 0.5 < this.world.endlessPurgeX) {
+                      p.dead = true;
+                      this.particles.spawnDeath(p.x + p.w * 0.5, p.y + p.h * 0.5);
+                      this.audio.playDeath();
+                      this.state = GS.CONFIG.STATE.LEVEL_COMPLETE;
+                      this.input.clearAll();
+                      this._applyTouchControlsVisibility();
+                      if (this.ui && this.ui.updateLiveEmoteBar) this.ui.updateLiveEmoteBar(false, false, 0);
+                      const pct = Math.max(0, Math.min(99, Math.round(((p.x - this.world.spawn.x) / Math.max(1, this.world.portal.x - this.world.spawn.x)) * 100)));
+                      const results = this.realtime.broadcastEliminated(pct, this.world.levelElapsed, this.world.score, this.world.deaths);
+                      this.ui.showToast('☠ 你已被净化光墙淘汰！', 'danger');
+                      this.ui.showLiveRaceResult({ time: this.world.levelElapsed, score: this.world.score, deaths: this.world.deaths, rank: '☠' }, this.realtime.getSnapshot(), results);
+                      break;
+                    }
+                  }
+                  if (this.incomingSabotage) {
+                    this.incomingSabotage.timer -= fixedDt;
+                    if (this.incomingSabotage.timer <= 0) {
+                      this.incomingSabotage = null;
+                      const p = this.world.player;
+                      if (!p.dead) {
+                        p.gravityDir = -p.gravityDir;
+                        p.grounded = false;
+                        p.vy = p.gravityDir * GS.CONFIG.FLIP_LAUNCH_SPEED;
+                        p.flipFlash = 1.0;
+                        this.particles.spawnGravityFlip(p.x + p.w * 0.5, p.y + p.h * 0.5, p.gravityDir, 'nova_vortex', '#e879f9');
+                        this.audio.playFlip(p.gravityDir === -1);
+                        this.screenFlash = 0.85;
+                        this._triggerShake(6, 0.2);
+                      }
+                    }
+                  }
                   this.racePoseTimer += fixedDt;
                   if (this.racePoseTimer >= 0.05) {
                     this.racePoseTimer = 0;
@@ -1538,6 +1646,13 @@
 
         const remoteRacers =
           this.mode === 'LIVE_RACE' && this.realtime ? this.realtime.getRemoteRacersForRender() : null;
+        const liveFx =
+          this.mode === 'LIVE_RACE' && this.realtime
+            ? {
+                selfEmote: this.realtime.getSelfEmoteText(),
+                sabotageWarn: this.incomingSabotage,
+              }
+            : null;
         this.currentScale = this.renderer.renderWorld(
           this.world,
           this.camera,
@@ -1548,7 +1663,8 @@
           this.replayState && this.replayState.active ? this.replayState.characterId : charId,
           this.replayState && this.replayState.active ? this.replayState.paintId : paintId,
           remoteRacers,
-          this.wrGhostPose
+          this.wrGhostPose,
+          liveFx
         );
       }
 

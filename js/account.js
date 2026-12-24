@@ -443,7 +443,7 @@
           p_level_id: typeof m.levelId === 'number' ? m.levelId : null,
           p_character_id: m.characterId || 'explorer',
           p_room_code: m.roomCode || null,
-          p_app_version: '2.4.0',
+          p_app_version: '2.5.0',
         });
         return true;
       } catch (_err) {

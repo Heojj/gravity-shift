@@ -6,6 +6,12 @@
     'wss://jxzctbkabhtxiyzmkfhs.supabase.co/realtime/v1/websocket?apikey=sb_publishable_82RG41itBuTypvuTY7gjzg_lWS05oh-&vsn=1.0.0';
   const PUBLIC_BASE_URL = 'https://heojj.github.io/gravity-shift/';
   const MAX_ROOM_PLAYERS = 4;
+  const EMOTES = [
+    { id: 'fire', key: '1', text: '🔥 冲啊!' },
+    { id: 'zap', key: '2', text: '⚡ 极限!' },
+    { id: 'oof', key: '3', text: '😱 翻车了' },
+    { id: 'crown', key: '4', text: '👑 承让' },
+  ];
 
   function randomRoomCode() {
     return String(1000 + Math.floor(Math.random() * 9000));
@@ -51,6 +57,7 @@
       this.isHost = false;
       this.levelIndex = 0;
       this.customMap = null; // optional { id, title, shareCode } for Workshop track racing
+      this.raceMode = 'CLASSIC'; // 'CLASSIC' | 'PURGE_ROYALE'
       this.selfProfile = null;
 
       // Map<peerId, { peerId, name, avatar, characterId, paintId, isHost, ready, joinedAt, pose, targetPose, finished, finishData, pct, deaths, lastSeen }>
@@ -86,6 +93,7 @@
         isHost: this.isHost,
         levelIndex: this.levelIndex,
         customMap: this.customMap ? Object.assign({}, this.customMap) : null,
+        raceMode: this.raceMode || 'CLASSIC',
         peerId: this.peerId,
         players: list,
         results: this.raceResults.slice(),
@@ -139,17 +147,18 @@
             joinedAt: this.selfProfile.joinedAt,
             levelIndex: this.levelIndex,
             customMap: this.customMap || null,
+            raceMode: this.raceMode || 'CLASSIC',
           },
         },
       });
     }
 
-    createRoom(profile, levelIndex, customMap) {
+    createRoom(profile, levelIndex, customMap, raceMode) {
       const code = randomRoomCode();
-      return this.joinRoom(code, profile, true, levelIndex || 0, customMap || null);
+      return this.joinRoom(code, profile, true, levelIndex || 0, customMap || null, raceMode || 'CLASSIC');
     }
 
-    joinRoom(rawCode, profile, asHost, initialLevelIndex, initialCustomMap) {
+    joinRoom(rawCode, profile, asHost, initialLevelIndex, initialCustomMap, initialRaceMode) {
       const code = asHost ? String(rawCode) : normalizeRoomCode(rawCode);
       if (!this.WebSocketCtor) {
         return Promise.reject(new Error('当前运行环境不支持 WebSocket 实时联机'));
@@ -159,6 +168,7 @@
       this.roomCode = code;
       this.topic = `realtime:gs_race_room_${code}`;
       this.isHost = Boolean(asHost);
+      this.raceMode = initialRaceMode === 'PURGE_ROYALE' ? 'PURGE_ROYALE' : 'CLASSIC';
       this.customMap = initialCustomMap && initialCustomMap.shareCode ? {
         id: initialCustomMap.id || null,
         title: String(initialCustomMap.title || '创意工坊赛道').slice(0, 24),
@@ -232,6 +242,7 @@
                 profile: this.selfProfile,
                 levelIndex: this.levelIndex,
                 customMap: this.customMap || null,
+                raceMode: this.raceMode,
               });
               this._emitState();
               if (!settled) {
@@ -347,6 +358,7 @@
         if (typeof meta.levelIndex === 'number') this.levelIndex = meta.levelIndex;
         if (meta.customMap && meta.customMap.shareCode) this.customMap = meta.customMap;
         else if (typeof meta.levelIndex === 'number' && meta.levelIndex >= 0) this.customMap = null;
+        if (meta.raceMode === 'PURGE_ROYALE' || meta.raceMode === 'CLASSIC') this.raceMode = meta.raceMode;
       }
     }
 
@@ -398,10 +410,10 @@
       if (evName === 'hello' && data.profile) {
         this._upsertPeer(data.profile);
         if (this.isHost) {
-          // Host syncs room level / workshop map & own profile back to newcomer
           this._sendBroadcast('room_sync', {
             levelIndex: this.levelIndex,
             customMap: this.customMap || null,
+            raceMode: this.raceMode,
             profile: this.selfProfile,
           });
         }
@@ -411,12 +423,18 @@
         if (!this.isHost) {
           if (typeof data.levelIndex === 'number') this.levelIndex = data.levelIndex;
           this.customMap = data.customMap && data.customMap.shareCode ? data.customMap : null;
+          if (data.raceMode === 'PURGE_ROYALE' || data.raceMode === 'CLASSIC') this.raceMode = data.raceMode;
         }
         this._emitState();
       } else if (evName === 'ready_toggle') {
         const peer = this.peers.get(from);
         if (peer) {
           peer.ready = Boolean(data.ready);
+          this._emitState();
+        }
+      } else if (evName === 'mode_change') {
+        if (data.raceMode === 'PURGE_ROYALE' || data.raceMode === 'CLASSIC') {
+          this.raceMode = data.raceMode;
           this._emitState();
         }
       } else if (evName === 'level_change') {
@@ -428,6 +446,7 @@
       } else if (evName === 'race_start') {
         this.levelIndex = typeof data.levelIndex === 'number' ? data.levelIndex : 0;
         this.customMap = data.customMap && data.customMap.shareCode ? data.customMap : null;
+        if (data.raceMode === 'PURGE_ROYALE' || data.raceMode === 'CLASSIC') this.raceMode = data.raceMode;
         if (Array.isArray(data.roster)) {
           for (const pl of data.roster) this._upsertPeer(pl);
         }
@@ -436,8 +455,42 @@
           this.listeners.onRaceStart({
             levelIndex: this.levelIndex,
             customMap: this.customMap,
+            raceMode: this.raceMode,
             countdownSec: Number(data.countdownSec) || 3,
           });
+        }
+      } else if (evName === 'emote') {
+        const peer = this.peers.get(from);
+        if (peer && data.text) {
+          peer.emote = { text: String(data.text).slice(0, 14), expiresAt: Date.now() + 2600 };
+        }
+      } else if (evName === 'sabotage_pulse') {
+        if (this.listeners.onPeerEvent) {
+          this.listeners.onPeerEvent({
+            kind: 'sabotage_pulse',
+            fromName: String(data.fromName || '对手').slice(0, 14),
+          });
+        }
+      } else if (evName === 'race_eliminated') {
+        const peer = this.peers.get(from);
+        if (peer) {
+          peer.eliminated = true;
+          peer.finished = true;
+          peer.pct = Math.max(0, Math.min(99, Number(data.pct) || peer.pct || 0));
+          peer.finishData = {
+            peerId: from,
+            name: peer.name,
+            characterId: peer.characterId,
+            time: Number(data.surviveTime) || 0,
+            score: Number(data.score) || 0,
+            deaths: Number(data.deaths) || 0,
+            pct: peer.pct,
+            rank: '☠',
+            eliminated: true,
+            isSelf: false,
+          };
+          this._upsertRaceResult(peer.finishData);
+          this._emitState();
         }
       } else if (evName === 'pose') {
         let peer = this.peers.get(from);
@@ -516,6 +569,7 @@
       this.raceResults = [];
       for (const peer of this.peers.values()) {
         peer.finished = false;
+        peer.eliminated = false;
         peer.finishData = null;
         peer.pct = 0;
         peer.deaths = 0;
@@ -529,7 +583,79 @@
       const idx = this.raceResults.findIndex((r) => r.peerId === entry.peerId);
       if (idx >= 0) this.raceResults[idx] = entry;
       else this.raceResults.push(entry);
-      this.raceResults.sort((a, b) => a.time - b.time || b.score - a.score);
+      this.raceResults.sort((a, b) => {
+        const aElim = Boolean(a.eliminated);
+        const bElim = Boolean(b.eliminated);
+        if (aElim !== bElim) return aElim ? 1 : -1;
+        if (!aElim) return a.time - b.time || b.score - a.score;
+        return (b.pct || 0) - (a.pct || 0) || b.time - a.time;
+      });
+    }
+
+    setRaceMode(mode) {
+      if (!this.isHost) return;
+      this.raceMode = mode === 'PURGE_ROYALE' ? 'PURGE_ROYALE' : 'CLASSIC';
+      this._trackPresence();
+      this._sendBroadcast('mode_change', { raceMode: this.raceMode });
+      this._emitState();
+    }
+
+    sendEmote(emoteId) {
+      if (this.status === 'IDLE') return null;
+      const found = EMOTES.find((e) => e.id === emoteId || e.key === String(emoteId)) || EMOTES[0];
+      const selfPeer = this.peers.get(this.peerId);
+      if (selfPeer) {
+        selfPeer.emote = { text: found.text, expiresAt: Date.now() + 2600 };
+      }
+      this._sendBroadcast('emote', { id: found.id, text: found.text });
+      return found.text;
+    }
+
+    getSelfEmoteText() {
+      const selfPeer = this.peers.get(this.peerId);
+      if (selfPeer && selfPeer.emote && selfPeer.emote.expiresAt > Date.now()) {
+        return selfPeer.emote.text;
+      }
+      return '';
+    }
+
+    sendSabotagePulse() {
+      if (this.status !== 'RACING') return false;
+      return this._sendBroadcast('sabotage_pulse', {
+        fromName: this.selfProfile ? this.selfProfile.name : '对手',
+      });
+    }
+
+    broadcastEliminated(pct, surviveTime, score, deaths) {
+      this.status = 'FINISHED';
+      const selfPeer = this.peers.get(this.peerId);
+      const entry = {
+        peerId: this.peerId,
+        name: this.selfProfile ? this.selfProfile.name : '探索者',
+        characterId: this.selfProfile ? this.selfProfile.characterId : 'explorer',
+        time: Number((surviveTime || 0).toFixed(2)),
+        score: score || 0,
+        deaths: deaths || 0,
+        pct: Math.max(0, Math.min(99, Math.round(pct || 0))),
+        rank: '☠',
+        eliminated: true,
+        isSelf: true,
+      };
+      if (selfPeer) {
+        selfPeer.finished = true;
+        selfPeer.eliminated = true;
+        selfPeer.pct = entry.pct;
+        selfPeer.finishData = entry;
+      }
+      this._upsertRaceResult(entry);
+      this._sendBroadcast('race_eliminated', {
+        pct: entry.pct,
+        surviveTime: entry.time,
+        score: entry.score,
+        deaths: entry.deaths,
+      });
+      this._emitState();
+      return this.raceResults.slice();
     }
 
     setLevelIndex(idx) {
@@ -594,6 +720,7 @@
       this._sendBroadcast('race_start', {
         levelIndex: this.levelIndex,
         customMap: this.customMap || null,
+        raceMode: this.raceMode,
         countdownSec: 3,
         roster,
       });
@@ -601,6 +728,7 @@
         this.listeners.onRaceStart({
           levelIndex: this.levelIndex,
           customMap: this.customMap || null,
+          raceMode: this.raceMode,
           countdownSec: 3,
         });
       }
@@ -726,8 +854,10 @@
 
     getRemoteRacersForRender() {
       const out = [];
+      const now = Date.now();
       for (const peer of this.peers.values()) {
         if (peer.peerId === this.peerId || !peer.pose || peer.pose.dead) continue;
+        const emoteText = peer.emote && peer.emote.expiresAt > now ? peer.emote.text : '';
         out.push({
           peerId: peer.peerId,
           name: peer.name,
@@ -735,6 +865,8 @@
           paintId: peer.paintId,
           tierIcon: peer.tierIcon || '',
           tierColor: peer.tierColor || '#38bdf8',
+          emoteText,
+          eliminated: Boolean(peer.eliminated),
           pct: peer.pct || 0,
           finished: Boolean(peer.finished),
           x: peer.pose.x,
@@ -924,5 +1056,6 @@
     buildRoomUrl,
     MAX_ROOM_PLAYERS,
     REALTIME_WS_URL,
+    EMOTES,
   };
 })(typeof window !== 'undefined' ? window : globalThis);

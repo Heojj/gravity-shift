@@ -147,7 +147,7 @@
             <p id="menu-ann-body"></p>
           </div>
 
-          <div id="menu-brand-badge" class="brand-badge">EXPERIMENTAL FACILITY // NODE-09 · v2.3.0</div>
+          <div id="menu-brand-badge" class="brand-badge">EXPERIMENTAL FACILITY // NODE-09 · v2.4.1</div>
           <h1 class="game-logo">
             <span class="logo-top">GRAVITY</span>
             <span class="logo-bottom">SHIFT</span>
@@ -156,7 +156,7 @@
 
           <button id="menu-live-strip" class="menu-live-strip" type="button" title="点击打开实时更新与新推送中心">
             <span class="live-pulse-dot" aria-hidden="true"></span>
-            <span id="menu-live-tag" class="live-strip-tag">v2.3.0 最新</span>
+            <span id="menu-live-tag" class="live-strip-tag">v2.4.1 最新</span>
             <span id="menu-live-text" class="live-strip-text">正在连接云端同步最新更新与推送…</span>
             <span class="live-strip-more">更新与推送 ▸</span>
           </button>
@@ -350,7 +350,8 @@
           <div class="setting-row">
             <label for="set-graphics-quality">视觉光效与远景视差画质</label>
             <select id="set-graphics-quality" class="select-input">
-              <option value="high">✨ 高光效霓虹（推荐）</option>
+              <option value="auto">🚀 智能自适应（推荐·手机自动流畅）</option>
+              <option value="high">✨ 高光效霓虹</option>
               <option value="standard">⚡ 标准流畅模式</option>
             </select>
           </div>
@@ -671,6 +672,13 @@
               <span>选择竞速区域：</span>
               <select id="live-level-select" class="select-input"></select>
             </div>
+            <div class="pk-level-bar" style="margin-top:8px">
+              <span>房间玩法模式：</span>
+              <select id="live-mode-select" class="select-input">
+                <option value="CLASSIC">🏁 经典同屏竞速</option>
+                <option value="PURGE_ROYALE">☠ 净化光墙大逃杀（可放引力干扰波）</option>
+              </select>
+            </div>
             <button id="btn-live-create" class="btn btn-primary" type="button" style="width:100%;margin-top:10px">⚡ 创建实时房间</button>
           </div>
           <div class="live-box">
@@ -693,9 +701,16 @@
             </div>
           </div>
 
-          <div class="pk-level-bar" style="margin-bottom:12px">
+          <div class="pk-level-bar" style="margin-bottom:8px">
             <span>本局竞速关卡（标准公平物理）：</span>
             <select id="live-lobby-level-select" class="select-input"></select>
+          </div>
+          <div class="pk-level-bar" style="margin-bottom:12px">
+            <span>房间玩法模式：</span>
+            <select id="live-lobby-mode-select" class="select-input">
+              <option value="CLASSIC">🏁 经典同屏竞速</option>
+              <option value="PURGE_ROYALE">☠ 净化光墙大逃杀（吃 3 晶体按 E 放干扰波）</option>
+            </select>
           </div>
 
           <div id="live-custom-preview" class="live-custom-preview" style="display:none">
@@ -911,6 +926,15 @@
           <button id="btn-complete-menu" class="btn btn-ghost" type="button">返回主菜单</button>
         </div>
       </div>
+    </div>
+
+    <!-- Live Race Quick Emote & Sabotage Pulse Floating Bar -->
+    <div id="live-emote-bar" class="live-emote-bar" style="display:none">
+      <button class="emote-btn" type="button" data-emote="fire" title="快捷键 1">1 🔥</button>
+      <button class="emote-btn" type="button" data-emote="zap" title="快捷键 2">2 ⚡</button>
+      <button class="emote-btn" type="button" data-emote="oof" title="快捷键 3">3 😱</button>
+      <button class="emote-btn" type="button" data-emote="crown" title="快捷键 4">4 👑</button>
+      <button id="btn-live-sabotage" class="sabotage-btn" type="button" style="display:none" title="快捷键 E">⚡ 干扰波 (0/3) [E]</button>
     </div>
 
     <!-- Floating Highlight Replay Control Bar -->

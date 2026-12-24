@@ -9,7 +9,10 @@
       this.viewW = GS.CONFIG.VIEW_WIDTH;
       this.viewH = GS.CONFIG.VIEW_HEIGHT;
       this.dpr = 1;
-      this.qualityMode = 'high'; // 'high' | 'standard'
+      this.isMobile = this._detectMobile();
+      this.qualityMode = 'auto'; // 'auto' | 'high' | 'standard'
+      this._glowSprites = new Map();
+      this._menuBgCache = null;
 
       // Deterministic distant cyberpunk facility skyline spires (parallax 0.11)
       this.spires = [];
@@ -49,17 +52,62 @@
       this.resize();
     }
 
+    _detectMobile() {
+      if (typeof window === 'undefined') return false;
+      const coarse = window.matchMedia && window.matchMedia('(pointer: coarse)').matches;
+      const touch = 'ontouchstart' in window || (navigator && navigator.maxTouchPoints > 0);
+      return Boolean(coarse || (touch && Math.min(window.innerWidth, window.innerHeight) <= 920) || window.innerWidth <= 900);
+    }
+
+    getEffectiveQuality() {
+      if (this.qualityMode === 'standard') return 'standard';
+      if (this.qualityMode === 'high') return 'high';
+      return this.isMobile ? 'standard' : 'high';
+    }
+
     setQuality(mode) {
-      this.qualityMode = mode === 'standard' ? 'standard' : 'high';
+      if (mode === 'standard' || mode === 'high' || mode === 'auto') {
+        this.qualityMode = mode;
+      } else {
+        this.qualityMode = 'auto';
+      }
+    }
+
+    _getGlowSprite(rgbaCenter) {
+      if (this._glowSprites.has(rgbaCenter)) return this._glowSprites.get(rgbaCenter);
+      if (typeof document === 'undefined' || !document.createElement) return null;
+      const size = 64;
+      const off = document.createElement('canvas');
+      off.width = size;
+      off.height = size;
+      const octx = off.getContext('2d');
+      if (!octx) return null;
+      const half = size * 0.5;
+      const g = octx.createRadialGradient(half, half, 1, half, half, half);
+      g.addColorStop(0, rgbaCenter);
+      g.addColorStop(1, 'rgba(0, 0, 0, 0)');
+      octx.fillStyle = g;
+      octx.fillRect(0, 0, size, size);
+      this._glowSprites.set(rgbaCenter, off);
+      return off;
     }
 
     resize() {
       if (!this.canvas) return;
+      this.isMobile = this._detectMobile();
       const parent = this.canvas.parentElement;
       const rect = parent ? parent.getBoundingClientRect() : { width: window.innerWidth, height: window.innerHeight };
-      const cssW = Math.max(320, Math.floor(rect.width));
-      const cssH = Math.max(240, Math.floor(rect.height));
-      this.dpr = Math.min(window.devicePixelRatio || 1, 2);
+      const vv = typeof window !== 'undefined' && window.visualViewport ? window.visualViewport : null;
+      const cssW = Math.max(320, Math.floor(rect.width || (vv ? vv.width : window.innerWidth)));
+      const cssH = Math.max(240, Math.floor(rect.height || (vv ? vv.height : window.innerHeight)));
+      const rawDpr = (typeof window !== 'undefined' && window.devicePixelRatio) || 1;
+      // Cap mobile DPR to 1.25 (cuts GPU pixel fill by ~65% while staying crisp)
+      const maxDpr = this.isMobile ? 1.25 : 2;
+      let dpr = Math.min(rawDpr, maxDpr);
+      if (this.isMobile && cssW * cssH * dpr * dpr > 1280 * 720 * 1.15) {
+        dpr = Math.max(1, Math.sqrt((1280 * 720 * 1.15) / (cssW * cssH)));
+      }
+      this.dpr = Number(dpr.toFixed(2));
 
       this.canvas.width = Math.floor(cssW * this.dpr);
       this.canvas.height = Math.floor(cssH * this.dpr);
@@ -67,6 +115,7 @@
       this.canvas.style.height = cssH + 'px';
       this.viewW = cssW;
       this.viewH = cssH;
+      this._menuBgCache = null;
     }
 
     /**
@@ -89,28 +138,30 @@
       ctx.fillStyle = grad;
       ctx.fillRect(0, 0, w, h);
 
-      // Drifting nebula bloom
-      const rad1 = ctx.createRadialGradient(w * 0.25, h * 0.35, 10, w * 0.25, h * 0.35, Math.max(w, h) * 0.45);
-      rad1.addColorStop(0, 'rgba(0, 229, 255, 0.13)');
-      rad1.addColorStop(1, 'rgba(0, 229, 255, 0)');
-      ctx.fillStyle = rad1;
-      ctx.fillRect(0, 0, w, h);
+      // Drifting nebula bloom (skip expensive full-screen radial gradients on mobile)
+      if (!this.isMobile) {
+        const rad1 = ctx.createRadialGradient(w * 0.25, h * 0.35, 10, w * 0.25, h * 0.35, Math.max(w, h) * 0.45);
+        rad1.addColorStop(0, 'rgba(0, 229, 255, 0.13)');
+        rad1.addColorStop(1, 'rgba(0, 229, 255, 0)');
+        ctx.fillStyle = rad1;
+        ctx.fillRect(0, 0, w, h);
 
-      const rad2 = ctx.createRadialGradient(w * 0.78, h * 0.65, 10, w * 0.78, h * 0.65, Math.max(w, h) * 0.48);
-      rad2.addColorStop(0, 'rgba(168, 85, 247, 0.15)');
-      rad2.addColorStop(1, 'rgba(168, 85, 247, 0)');
-      ctx.fillStyle = rad2;
-      ctx.fillRect(0, 0, w, h);
+        const rad2 = ctx.createRadialGradient(w * 0.78, h * 0.65, 10, w * 0.78, h * 0.65, Math.max(w, h) * 0.48);
+        rad2.addColorStop(0, 'rgba(168, 85, 247, 0.15)');
+        rad2.addColorStop(1, 'rgba(168, 85, 247, 0)');
+        ctx.fillStyle = rad2;
+        ctx.fillRect(0, 0, w, h);
+      }
 
-      // Stars
-      for (const s of this.stars) {
+      // Stars (halved on mobile for fast canvas paint)
+      const starStep = this.isMobile ? 2 : 1;
+      for (let i = 0; i < this.stars.length; i += starStep) {
+        const s = this.stars[i];
         const sx = (s.x - time * 14 * s.parallax + 3200) % w;
         const sy = s.y % h;
         const twinkle = 0.4 + 0.5 * Math.sin(time * 1.8 + s.phase);
         ctx.fillStyle = `rgba(186, 230, 253, ${twinkle.toFixed(2)})`;
-        ctx.beginPath();
-        ctx.arc(sx, sy, s.r, 0, Math.PI * 2);
-        ctx.fill();
+        ctx.fillRect(sx, sy, s.r * 2, s.r * 2);
       }
 
       // Perspective tech grid (floor & ceiling symmetry)
@@ -199,7 +250,7 @@
     /**
      * Render active gameplay world with camera transform & visual FX.
      */
-    renderWorld(world, camera, particles, screenFlash, chromaticFlash, ghostPose, characterId, paintId, remoteRacers, wrGhostPose) {
+    renderWorld(world, camera, particles, screenFlash, chromaticFlash, ghostPose, characterId, paintId, remoteRacers, wrGhostPose, liveFx) {
       const ctx = this.ctx;
       const w = this.viewW;
       const h = this.viewH;
@@ -265,8 +316,8 @@
         this._drawPortal(ctx, world, theme, time);
       }
 
-      // Endless Purge Laser Wall
-      if (world.isEndless && typeof world.endlessPurgeX === 'number') {
+      // Endless / Royale Purge Laser Wall
+      if ((world.isEndless || world.hasPurgeWall) && typeof world.endlessPurgeX === 'number') {
         this._drawPurgeWall(ctx, world, time);
       }
 
@@ -294,10 +345,13 @@
       if (!world.player.dead) {
         this._drawPlayerTrail(ctx, world.player, characterId, paintId);
         this._drawRobot(ctx, world.player, time, theme, characterId, paintId);
+        if (liveFx && liveFx.selfEmote) {
+          this._drawEmoteBubble(ctx, world.player.x + world.player.w * 0.5, world.player.y - 26, liveFx.selfEmote);
+        }
       }
 
-      // Additive volumetric neon bloom pass (high quality mode)
-      if (this.qualityMode !== 'standard') {
+      // Additive volumetric neon bloom pass (high quality mode; auto-disabled on mobile unless user chooses high)
+      if (this.getEffectiveQuality() === 'high') {
         this._drawAdditiveGlows(ctx, world, time, visLeft, visRight);
       }
 
@@ -346,6 +400,29 @@
       if (world.boss && world.boss.active && !world.boss.defeated) {
         this._drawBossHudBar(ctx, world, w, h);
       }
+      if (liveFx && liveFx.sabotageWarn && liveFx.sabotageWarn.timer > 0) {
+        const sw = liveFx.sabotageWarn;
+        const blink = 0.45 + 0.5 * Math.abs(Math.sin(time * 14));
+        ctx.save();
+        ctx.strokeStyle = `rgba(232, 121, 249, ${blink.toFixed(2)})`;
+        ctx.lineWidth = 6;
+        ctx.strokeRect(3, 3, w - 6, h - 6);
+        const bw = 380;
+        const bx = (w - bw) * 0.5;
+        const by = 68;
+        ctx.fillStyle = 'rgba(26, 6, 38, 0.9)';
+        this._roundRect(ctx, bx, by, bw, 36, 18);
+        ctx.fill();
+        ctx.strokeStyle = '#e879f9';
+        ctx.lineWidth = 1.6;
+        ctx.stroke();
+        ctx.fillStyle = '#fae8ff';
+        ctx.font = '800 13px "Segoe UI", "PingFang SC", sans-serif';
+        ctx.textAlign = 'center';
+        ctx.textBaseline = 'middle';
+        ctx.fillText(`⚠ ${sw.fromName} 发射引力干扰波 · ${sw.timer.toFixed(1)}s 后强制反转！`, w * 0.5, by + 18);
+        ctx.restore();
+      }
 
       ctx.restore();
       return scale;
@@ -358,19 +435,20 @@
       ctx.fillStyle = grad;
       ctx.fillRect(0, 0, w, h);
 
-      // Distant parallax stars
-      for (const s of this.stars) {
+      // Distant parallax stars (use crisp fast rects and halve density on mobile/standard)
+      const effQ = this.getEffectiveQuality();
+      const starStep = effQ === 'standard' ? 2 : 1;
+      for (let i = 0; i < this.stars.length; i += starStep) {
+        const s = this.stars[i];
         const sx = (((s.x - camera.x * s.parallax) % w) + w) % w;
         const sy = (((s.y - camera.y * (s.parallax * 0.5)) % h) + h) % h;
         const alpha = 0.25 + 0.45 * Math.abs(Math.sin(time * 1.4 + s.phase));
         ctx.fillStyle = `rgba(203, 238, 255, ${alpha.toFixed(2)})`;
-        ctx.beginPath();
-        ctx.arc(sx, sy, s.r, 0, Math.PI * 2);
-        ctx.fill();
+        ctx.fillRect(sx, sy, s.r * 2, s.r * 2);
       }
 
       // Far sci-fi skyline towers & pulsing beacons (high quality parallax layer 0.11)
-      if (this.qualityMode !== 'standard' && this.spires && this.spires.length) {
+      if (effQ === 'high' && this.spires && this.spires.length) {
         const span = 18 * 118;
         const sOff = (((camera.x * 0.11) % span) + span) % span;
         ctx.save();
@@ -446,10 +524,12 @@
       }
       ctx.stroke();
 
-      // Gravity-aligned ambient energy motes (move downward in normal gravity, upward in inverted!)
+      // Gravity-aligned ambient energy motes (halved on standard/mobile)
       const gDir = world.player.gravityDir;
       const moteColor = gDir === 1 ? '0, 229, 255' : '168, 85, 247';
-      for (const m of this.motes) {
+      const moteStep = effQ === 'standard' ? 2 : 1;
+      for (let i = 0; i < this.motes.length; i += moteStep) {
+        const m = this.motes[i];
         const mx = (((m.x - camera.x * 0.35) % w) + w) % w;
         const my = (((m.y + time * m.speed * gDir) % h) + h) % h;
         ctx.fillStyle = `rgba(${moteColor}, ${m.alpha.toFixed(2)})`;
@@ -1423,6 +1503,11 @@
 
       const radialGlow = (x, y, r, rgbaCenter) => {
         if (x + r < visLeft || x - r > visRight) return;
+        const sprite = this._getGlowSprite(rgbaCenter);
+        if (sprite) {
+          ctx.drawImage(sprite, x - r, y - r, r * 2, r * 2);
+          return;
+        }
         const g = ctx.createRadialGradient(x, y, 1, x, y, r);
         g.addColorStop(0, rgbaCenter);
         g.addColorStop(1, 'rgba(0, 0, 0, 0)');
@@ -1759,7 +1844,30 @@
         ctx.textBaseline = 'middle';
         ctx.fillText(label, cx, tagY + 0.5);
         ctx.restore();
+
+        if (r.emoteText) {
+          this._drawEmoteBubble(ctx, cx, tagY - 22, r.emoteText);
+        }
       }
+    }
+
+    _drawEmoteBubble(ctx, cx, cy, text) {
+      ctx.save();
+      ctx.font = '800 12px "Segoe UI", "PingFang SC", "Microsoft YaHei", sans-serif';
+      const tw = ctx.measureText(text).width;
+      const bw = tw + 18;
+      const bh = 24;
+      ctx.fillStyle = 'rgba(15, 23, 42, 0.92)';
+      ctx.strokeStyle = '#fbbf24';
+      ctx.lineWidth = 1.4;
+      this._roundRect(ctx, cx - bw * 0.5, cy - bh * 0.5, bw, bh, 12);
+      ctx.fill();
+      ctx.stroke();
+      ctx.fillStyle = '#fef08a';
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+      ctx.fillText(text, cx, cy + 0.5);
+      ctx.restore();
     }
 
     _drawPlayerTrail(ctx, p, characterId, paintId) {
