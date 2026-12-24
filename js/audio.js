@@ -76,7 +76,8 @@
     }
 
     setSectorTheme(themeIndex) {
-      const next = Math.max(0, Number(themeIndex) || 0) % 5;
+      const idx = Math.max(0, Number(themeIndex) || 0);
+      const next = idx === 9 ? 5 : idx % 5;
       if (this.sectorTheme === next) return;
       this.sectorTheme = next;
       if (this.bgmRunning) {
@@ -128,6 +129,12 @@
           perc: true,
           bass: [65.41, 77.78, 87.31, 58.27], // High-energy Singularity Synthwave
           arp: [261.63, 392.0, 311.13, 523.25, 466.16, 392.0, 311.13, 466.16, 261.63, 392.0, 523.25, 622.25, 587.33, 523.25, 466.16, 392.0],
+        },
+        {
+          ms: 142,
+          perc: true,
+          bass: [55.0, 55.0, 61.74, 65.41], // Boss Battle: ZERO-CORE AEGIS-IX (intense Phrygian synth)
+          arp: [220.0, 233.08, 329.63, 440.0, 349.23, 329.63, 233.08, 329.63, 220.0, 293.66, 440.0, 466.16, 440.0, 349.23, 329.63, 233.08],
         },
       ];
 
@@ -310,6 +317,30 @@
     playRespawn() {
       this._playTone({ type: 'sine', freqStart: 280, freqEnd: 680, duration: 0.16, volume: 0.2 });
       this._playTone({ type: 'triangle', freqStart: 520, freqEnd: 920, duration: 0.14, volume: 0.12, delay: 0.04 });
+    }
+
+    playPulseWave() {
+      this._playTone({ type: 'sawtooth', freqStart: 120, freqEnd: 460, duration: 0.28, volume: 0.24 });
+      this._playTone({ type: 'sine', freqStart: 540, freqEnd: 180, duration: 0.34, volume: 0.2, delay: 0.05 });
+    }
+
+    playBossHit() {
+      this._playTone({ type: 'sawtooth', freqStart: 380, freqEnd: 85, duration: 0.32, volume: 0.28 });
+      this._playTone({ type: 'square', freqStart: 640, freqEnd: 980, duration: 0.22, volume: 0.2, delay: 0.06 });
+    }
+
+    playBossDefeat() {
+      const notes = [330, 440, 554.37, 659.25, 880, 1108.73];
+      notes.forEach((f, i) => {
+        this._playTone({
+          type: i >= 4 ? 'sine' : 'sawtooth',
+          freqStart: f,
+          freqEnd: f * 1.03,
+          duration: i === notes.length - 1 ? 0.65 : 0.2,
+          volume: 0.22,
+          delay: i * 0.08,
+        });
+      });
     }
 
     playLevelComplete() {

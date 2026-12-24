@@ -438,11 +438,54 @@
           p_level_id: typeof m.levelId === 'number' ? m.levelId : null,
           p_character_id: m.characterId || 'explorer',
           p_room_code: m.roomCode || null,
-          p_app_version: '1.9.1',
+          p_app_version: '2.0.0',
         });
         return true;
       } catch (_err) {
         return false;
+      }
+    }
+
+    async fetchWorkshopLevelsAsync(sort) {
+      const res = await callRpc('gs_workshop_list', { p_sort: sort || 'hot', p_limit: 40 });
+      return res && Array.isArray(res.levels) ? res.levels : [];
+    }
+
+    async publishWorkshopLevelAsync(title, shareCode, clearTime, fallbackName) {
+      return callRpc('gs_workshop_publish', {
+        p_token: this.cloudSession && this.cloudSession.token ? this.cloudSession.token : null,
+        p_author_name: fallbackName || '探索者',
+        p_title: title,
+        p_share_code: shareCode,
+        p_clear_time: Number(clearTime) || 10,
+      });
+    }
+
+    async recordWorkshopRunAsync(levelId, cleared, time, playerName) {
+      if (!levelId) return null;
+      try {
+        return await callRpc('gs_workshop_record_run', {
+          p_level_id: levelId,
+          p_cleared: Boolean(cleared),
+          p_time: typeof time === 'number' ? Number(time.toFixed(2)) : null,
+          p_player_name: playerName || '探索者',
+        });
+      } catch (_err) {
+        return null;
+      }
+    }
+
+    async likeWorkshopLevelAsync(levelId) {
+      const res = await callRpc('gs_workshop_like', { p_level_id: levelId });
+      return res && typeof res.likes === 'number' ? res.likes : 0;
+    }
+
+    async fetchActiveAnnouncementAsync() {
+      try {
+        const res = await callRpc('gs_get_active_announcement', {});
+        return res && res.announcement ? res.announcement : null;
+      } catch (_err) {
+        return null;
       }
     }
 

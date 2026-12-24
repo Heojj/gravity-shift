@@ -18,6 +18,10 @@
       this.mode = 'CAMPAIGN'; // 'CAMPAIGN' | 'ENDLESS' | 'DAILY' | 'CUSTOM' | 'PK_CHALLENGE' | 'PK_ACCEPT' | 'LIVE_RACE'
       this.currentLevelIndex = 0;
       this.customLevelDef = null;
+      this.customShareCode = '';
+      this.activeWorkshopLevelId = null;
+      this.verifiedEditorCode = '';
+      this.verifiedEditorClearTime = 0;
       this.lastChallengeEntry = null;
       this.activePkTargetFriend = null;
       this.activePkChallenge = null;
@@ -87,8 +91,17 @@
       this.ui.showMenu();
       this._checkUrlDeepLinks();
       this._initCloudSession();
+      this._loadServerAnnouncement();
       this._startActivityHeartbeat();
       this.startLoop();
+    }
+
+    async _loadServerAnnouncement() {
+      if (!this.account || !this.account.fetchActiveAnnouncementAsync) return;
+      const ann = await this.account.fetchActiveAnnouncementAsync();
+      if (ann && ann.title && this.ui.showServerAnnouncement) {
+        this.ui.showServerAnnouncement(ann);
+      }
     }
 
     _startActivityHeartbeat() {
@@ -308,9 +321,11 @@
       this._launchWorld(world.levelDef, world);
     }
 
-    startCustomLevel(levelDef) {
+    startCustomLevel(levelDef, meta) {
       this.mode = 'CUSTOM';
       this.customLevelDef = levelDef;
+      this.customShareCode = (meta && meta.shareCode) || '';
+      this.activeWorkshopLevelId = (meta && meta.workshopId) || null;
       this.unlockAchievement('architect');
       this._launchWorld(levelDef, GS.PhysicsEngine.createWorld(levelDef, this._getPhysicsOptions(false)));
     }
@@ -418,7 +433,10 @@
       } else if (this.mode === 'DAILY') {
         this.startDailyChallenge();
       } else if (this.mode === 'CUSTOM' && this.customLevelDef) {
-        this.startCustomLevel(this.customLevelDef);
+        this.startCustomLevel(this.customLevelDef, {
+          shareCode: this.customShareCode,
+          workshopId: this.activeWorkshopLevelId,
+        });
       } else if (this.mode === 'PK_ACCEPT' && this.activePkChallenge) {
         this.acceptPkChallenge(this.activePkChallenge);
       } else if (this.mode === 'PK_CHALLENGE') {
@@ -727,6 +745,41 @@
             this.audio.playCrumble();
             this._triggerShake(2.2, 0.08);
             break;
+          case 'gravity_pulse':
+            this.particles.spawnGravityFlip(ev.x, ev.y, ev.gravityDir, 'nova_vortex', '#fbbf24');
+            this.audio.playPulseWave();
+            this.audio.setGravityMood(ev.gravityDir === -1);
+            this.screenFlash = 1.0;
+            this.chromaticFlash = 1.0;
+            this.hitStopTimer = Math.max(this.hitStopTimer, 0.032);
+            this._triggerShake(6.5, 0.22);
+            this.ui.showToast('≋ 引力潮汐脉冲触发 · 全场重力反转！');
+            break;
+          case 'boss_awaken':
+            this.audio.playPulseWave();
+            this._triggerShake(5.5, 0.25);
+            this.ui.showToast(`☠ 警报：${ev.name} 已苏醒！引爆 3 座金色过载节点！`, 'danger');
+            break;
+          case 'boss_hit':
+            this.particles.spawnBossExplosion(ev.nodeX, ev.nodeY, false);
+            this.particles.spawnBossExplosion(ev.x, ev.y, false);
+            this.audio.playBossHit();
+            this.screenFlash = 0.9;
+            this.chromaticFlash = 0.9;
+            this.hitStopTimer = Math.max(this.hitStopTimer, 0.055);
+            this._triggerShake(8.0, 0.28);
+            this.ui.showToast(`⚡ 过载节点引爆！AEGIS-IX 剩余核心：${ev.hpLeft} / ${ev.maxHp}`);
+            break;
+          case 'boss_defeat':
+            this.particles.spawnBossExplosion(ev.nodeX, ev.nodeY, false);
+            this.particles.spawnBossExplosion(ev.x, ev.y, true);
+            this.audio.playBossDefeat();
+            this.screenFlash = 1.0;
+            this.chromaticFlash = 1.0;
+            this.hitStopTimer = Math.max(this.hitStopTimer, 0.075);
+            this._triggerShake(11.0, 0.42);
+            this.ui.showToast('🏆 AEGIS-IX 已被彻底瓦解！终极能源门已开启！');
+            break;
           case 'death':
             this.world.deaths += 1;
             this.particles.spawnDeath(ev.x, ev.y);
@@ -844,6 +897,24 @@
         return;
       }
       if (this.mode === 'CUSTOM') {
+        const playerName =
+          (this.account && this.account.getCurrentUser() && this.account.getCurrentUser().username) ||
+          this.storage.getSettings().playerName ||
+          '探索者';
+        if (this.activeWorkshopLevelId && this.account) {
+          this.account
+            .recordWorkshopRunAsync(this.activeWorkshopLevelId, true, result.time, playerName)
+            .then((r) => {
+              if (r && r.is_new_record) {
+                this.ui.showToast('🏆 你刷新了该工坊地图的全服最速纪录！');
+              }
+            })
+            .catch(() => {});
+        } else if (this.customShareCode) {
+          this.verifiedEditorCode = this.customShareCode;
+          this.verifiedEditorClearTime = result.time;
+          this.ui.showToast('✓ 自验通关成功！返回工坊即可一键发布到全服广场！');
+        }
         this.ui.showLevelComplete(result, false, false, true);
         return;
       }
@@ -934,6 +1005,8 @@
 
       // Evaluate Campaign Achievements
       if (result.levelId === 1) this.unlockAchievement('sector1_clear');
+      if (result.levelId === 9) this.unlockAchievement('tide_rider');
+      if (result.levelId === 10) this.unlockAchievement('boss_slayer');
       if (result.deaths === 0) this.unlockAchievement('flawless_run');
       if (result.rank === 'S') this.unlockAchievement('s_rank_master');
       const totalRelics = this.storage.getTotalRelics();

@@ -253,6 +253,11 @@
         this._drawPurgeWall(ctx, world, time);
       }
 
+      // v2.0 Chapter 3 Core AI Boss Arena (AEGIS-IX, Overdrive Nodes, Beam & Plasma Orbs)
+      if (world.boss) {
+        this._drawBoss(ctx, world, time);
+      }
+
       // Historical best-time Ghost Explorer (behind active player)
       if (ghostPose) {
         this._drawGhost(ctx, ghostPose, time);
@@ -308,6 +313,14 @@
         rightGrad.addColorStop(1, `rgba(168, 85, 247, ${ca.toFixed(3)})`);
         ctx.fillStyle = rightGrad;
         ctx.fillRect(w - strip, 0, strip, h);
+      }
+
+      // v2.0 Screen-Space Gravity Tide Pulse Countdown & Boss HP Bar
+      if (world.gravityPulse) {
+        this._drawGravityPulseOverlay(ctx, world, w, h, time);
+      }
+      if (world.boss && world.boss.active && !world.boss.defeated) {
+        this._drawBossHudBar(ctx, world, w, h);
       }
 
       ctx.restore();
@@ -1399,6 +1412,235 @@
         radialGlow(p.x + p.w * 0.5, p.y + p.h * 0.5, 36, col);
       }
 
+      ctx.restore();
+    }
+
+    _drawBoss(ctx, world, time) {
+      const b = world.boss;
+      if (!b) return;
+
+      // 1. Overdrive Nodes & energy conduits to Boss Core
+      for (const n of b.nodes) {
+        const nx = n.x + n.w * 0.5;
+        const ny = n.y + n.h * 0.5;
+        if (!n.destroyed && !b.defeated) {
+          ctx.save();
+          ctx.strokeStyle = 'rgba(251, 191, 36, 0.25)';
+          ctx.lineWidth = 2;
+          ctx.setLineDash([8, 6]);
+          ctx.beginPath();
+          ctx.moveTo(nx, ny);
+          ctx.lineTo(b.x, b.y);
+          ctx.stroke();
+          ctx.restore();
+        }
+        ctx.save();
+        ctx.translate(nx, ny);
+        if (n.destroyed) {
+          ctx.fillStyle = '#1e293b';
+          ctx.strokeStyle = '#475569';
+          ctx.lineWidth = 1.5;
+          this._roundRect(ctx, -16, -16, 32, 32, 6);
+          ctx.fill();
+          ctx.stroke();
+          ctx.fillStyle = '#64748b';
+          ctx.font = '700 10px monospace';
+          ctx.textAlign = 'center';
+          ctx.textBaseline = 'middle';
+          ctx.fillText('OFF', 0, 1);
+        } else {
+          const pulse = 1 + Math.sin(time * 6) * 0.14;
+          const glow = ctx.createRadialGradient(0, 0, 4, 0, 0, 34 * pulse);
+          glow.addColorStop(0, 'rgba(251, 191, 36, 0.72)');
+          glow.addColorStop(1, 'rgba(251, 191, 36, 0)');
+          ctx.fillStyle = glow;
+          ctx.beginPath();
+          ctx.arc(0, 0, 34 * pulse, 0, Math.PI * 2);
+          ctx.fill();
+
+          ctx.rotate(time * 1.8);
+          ctx.fillStyle = '#fbbf24';
+          ctx.strokeStyle = '#ffffff';
+          ctx.lineWidth = 2;
+          ctx.beginPath();
+          ctx.moveTo(0, -16);
+          ctx.lineTo(16, 0);
+          ctx.lineTo(0, 16);
+          ctx.lineTo(-16, 0);
+          ctx.closePath();
+          ctx.fill();
+          ctx.stroke();
+        }
+        ctx.restore();
+      }
+
+      if (b.defeated) return;
+
+      // 2. Boss Locked Sweep Beam (warning telegraph -> searing laser)
+      if (b.beam.state === 'warning') {
+        const blink = 0.45 + 0.45 * Math.sin(time * 28);
+        ctx.save();
+        ctx.strokeStyle = `rgba(251, 191, 36, ${blink.toFixed(2)})`;
+        ctx.lineWidth = 2.5;
+        ctx.setLineDash([12, 8]);
+        ctx.beginPath();
+        ctx.moveTo(b.beam.x1, b.beam.y);
+        ctx.lineTo(b.beam.x2, b.beam.y);
+        ctx.stroke();
+        ctx.restore();
+      } else if (b.beam.state === 'firing') {
+        ctx.save();
+        ctx.fillStyle = 'rgba(255, 42, 109, 0.36)';
+        ctx.fillRect(b.beam.x1, b.beam.y - 18, b.beam.x2 - b.beam.x1, 36);
+        ctx.fillStyle = '#ff2a6d';
+        ctx.fillRect(b.beam.x1, b.beam.y - 9, b.beam.x2 - b.beam.x1, 18);
+        ctx.fillStyle = '#ffffff';
+        ctx.fillRect(b.beam.x1, b.beam.y - 3.5, b.beam.x2 - b.beam.x1, 7);
+        ctx.restore();
+      }
+
+      // 3. Aimed Plasma Orbs
+      for (const pr of b.projectiles) {
+        ctx.save();
+        const og = ctx.createRadialGradient(pr.x, pr.y, 2, pr.x, pr.y, 18);
+        og.addColorStop(0, '#ffffff');
+        og.addColorStop(0.45, '#ff2a6d');
+        og.addColorStop(1, 'rgba(255, 42, 109, 0)');
+        ctx.fillStyle = og;
+        ctx.beginPath();
+        ctx.arc(pr.x, pr.y, 18, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.restore();
+      }
+
+      // 4. AEGIS-IX Core AI Body (Multi-ringed Singularity Eye)
+      ctx.save();
+      ctx.translate(b.x, b.y);
+      const hurt = b.hurtFlash > 0.1;
+      const coreCol = hurt ? '#ffffff' : '#ff2a6d';
+
+      const aura = ctx.createRadialGradient(0, 0, 10, 0, 0, 74);
+      aura.addColorStop(0, hurt ? 'rgba(255,255,255,0.65)' : 'rgba(255, 42, 109, 0.42)');
+      aura.addColorStop(1, 'rgba(0,0,0,0)');
+      ctx.fillStyle = aura;
+      ctx.beginPath();
+      ctx.arc(0, 0, 74, 0, Math.PI * 2);
+      ctx.fill();
+
+      // Outer counter-rotating armor rings
+      ctx.save();
+      ctx.rotate(time * 1.4);
+      ctx.strokeStyle = '#fbbf24';
+      ctx.lineWidth = 3;
+      ctx.setLineDash([22, 14]);
+      ctx.beginPath();
+      ctx.arc(0, 0, 44, 0, Math.PI * 2);
+      ctx.stroke();
+      ctx.restore();
+
+      ctx.save();
+      ctx.rotate(-time * 2.1);
+      ctx.strokeStyle = coreCol;
+      ctx.lineWidth = 4;
+      ctx.setLineDash([16, 10]);
+      ctx.beginPath();
+      ctx.arc(0, 0, 32, 0, Math.PI * 2);
+      ctx.stroke();
+      ctx.restore();
+
+      // Core dark sphere + tracking AI iris
+      ctx.fillStyle = '#090414';
+      ctx.strokeStyle = coreCol;
+      ctx.lineWidth = 2.5;
+      ctx.beginPath();
+      ctx.arc(0, 0, 24, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.stroke();
+
+      const p = world.player;
+      const ang = Math.atan2(p.y + p.h * 0.5 - b.y, p.x + p.w * 0.5 - b.x);
+      const ex = Math.cos(ang) * 7;
+      const ey = Math.sin(ang) * 7;
+      ctx.fillStyle = coreCol;
+      ctx.beginPath();
+      ctx.arc(ex, ey, 9, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.fillStyle = '#ffffff';
+      ctx.beginPath();
+      ctx.arc(ex + Math.cos(ang) * 2, ey + Math.sin(ang) * 2, 3.8, 0, Math.PI * 2);
+      ctx.fill();
+
+      ctx.restore();
+    }
+
+    _drawGravityPulseOverlay(ctx, world, w, h, time) {
+      const gp = world.gravityPulse;
+      const pct = Math.max(0, Math.min(1, 1 - gp.timer / gp.period));
+      const bw = 220;
+      const bx = (w - bw) * 0.5;
+      const by = 60;
+
+      ctx.save();
+      if (gp.warning) {
+        const wa = 0.14 + 0.12 * Math.sin(time * 22);
+        ctx.strokeStyle = `rgba(251, 191, 36, ${wa.toFixed(3)})`;
+        ctx.lineWidth = 10;
+        ctx.strokeRect(5, 5, w - 10, h - 10);
+      }
+
+      ctx.fillStyle = 'rgba(6, 13, 28, 0.8)';
+      ctx.strokeStyle = gp.warning ? 'rgba(251, 191, 36, 0.85)' : 'rgba(168, 85, 247, 0.5)';
+      ctx.lineWidth = 1.4;
+      this._roundRect(ctx, bx, by, bw, 28, 10);
+      ctx.fill();
+      ctx.stroke();
+
+      ctx.fillStyle = gp.warning ? '#fde68a' : '#e9d5ff';
+      ctx.font = '700 11px "Segoe UI", "PingFang SC", "Microsoft YaHei", sans-serif';
+      ctx.textAlign = 'center';
+      ctx.fillText(
+        gp.warning ? `⚠ 引力潮汐即将反转 (${gp.timer.toFixed(1)}s)` : `≋ 引力潮汐脉冲 · ${gp.timer.toFixed(1)}s`,
+        w * 0.5,
+        by + 13
+      );
+
+      ctx.fillStyle = 'rgba(148, 163, 184, 0.22)';
+      ctx.fillRect(bx + 12, by + 19, bw - 24, 4);
+      ctx.fillStyle = gp.warning ? '#fbbf24' : '#a855f7';
+      ctx.fillRect(bx + 12, by + 19, (bw - 24) * pct, 4);
+      ctx.restore();
+    }
+
+    _drawBossHudBar(ctx, world, w, h) {
+      const b = world.boss;
+      const bw = Math.min(380, w - 40);
+      const bx = (w - bw) * 0.5;
+      const by = h - 54;
+
+      ctx.save();
+      ctx.fillStyle = 'rgba(10, 6, 18, 0.86)';
+      ctx.strokeStyle = 'rgba(255, 42, 109, 0.72)';
+      ctx.lineWidth = 1.6;
+      this._roundRect(ctx, bx, by, bw, 38, 12);
+      ctx.fill();
+      ctx.stroke();
+
+      ctx.fillStyle = '#fda4af';
+      ctx.font = '800 12px "Segoe UI", "PingFang SC", "Microsoft YaHei", sans-serif';
+      ctx.textAlign = 'left';
+      ctx.fillText(`☠ ${b.name}`, bx + 14, by + 16);
+
+      ctx.textAlign = 'right';
+      ctx.fillStyle = '#fde68a';
+      ctx.fillText(`过载节点 ${b.hp} / ${b.maxHp}`, bx + bw - 14, by + 16);
+
+      // Segmented HP blocks
+      const segW = (bw - 28 - (b.maxHp - 1) * 6) / b.maxHp;
+      for (let i = 0; i < b.maxHp; i++) {
+        const sx = bx + 14 + i * (segW + 6);
+        ctx.fillStyle = i < b.hp ? '#ff2a6d' : 'rgba(148, 163, 184, 0.2)';
+        ctx.fillRect(sx, by + 23, segW, 7);
+      }
       ctx.restore();
     }
 

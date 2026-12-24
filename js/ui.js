@@ -45,6 +45,9 @@
         achBannerDesc: id('ach-banner-desc'),
 
         screenMenu: id('screen-menu'),
+        menuAnnouncement: id('menu-announcement'),
+        menuAnnTitle: id('menu-ann-title'),
+        menuAnnBody: id('menu-ann-body'),
         menuAccountPill: id('menu-account-pill'),
         menuAccountAvatar: id('menu-account-avatar'),
         menuAccountName: id('menu-account-name'),
@@ -123,6 +126,12 @@
         editorCanvas: id('editor-canvas'),
         editorTitle: id('editor-title'),
         editorCodeInput: id('editor-code-input'),
+        tabWorkshopPlaza: id('tab-workshop-plaza'),
+        tabWorkshopEditor: id('tab-workshop-editor'),
+        paneWorkshopPlaza: id('pane-workshop-plaza'),
+        paneWorkshopEditor: id('pane-workshop-editor'),
+        workshopSortSelect: id('workshop-sort-select'),
+        workshopList: id('workshop-list'),
         recordsBody: id('records-body'),
         rivalsBody: id('rivals-body'),
         rivalCodeInput: id('rival-code-input'),
@@ -208,7 +217,16 @@
       click('btn-social-hub', () => this.openSocialHub('friends'));
       click('btn-characters', () => this.openCharacterSelect());
       click('menu-account-pill', () => this.openSocialHub('account'));
-      click('btn-editor', () => this.openEditor());
+      click('btn-editor', () => this.openEditor('plaza'));
+      click('btn-ann-close', () => {
+        if (this.els.menuAnnouncement) this.els.menuAnnouncement.style.display = 'none';
+      });
+      click('tab-workshop-plaza', () => this._switchWorkshopTab('plaza'));
+      click('tab-workshop-editor', () => this._switchWorkshopTab('editor'));
+      click('btn-workshop-refresh', () => this._loadWorkshopPlaza());
+      if (this.els.workshopSortSelect) {
+        this.els.workshopSortSelect.addEventListener('change', () => this._loadWorkshopPlaza());
+      }
       click('btn-achievements', () => this.openAchievements());
       click('btn-help', () => this.openModal(this.els.modalHelp));
       click('btn-settings', () => {
@@ -466,7 +484,35 @@
       click('btn-editor-play', () => {
         if (this.els.editorTitle) this.editor.setTitle(this.els.editorTitle.value);
         const def = this.editor.buildLevelDef();
-        this.game.startCustomLevel(def);
+        const code = this.editor.exportCode();
+        this.game.startCustomLevel(def, { shareCode: code, workshopId: null });
+      });
+      click('btn-editor-publish', async () => {
+        if (this.els.editorTitle) this.editor.setTitle(this.els.editorTitle.value);
+        const code = this.editor.exportCode();
+        if (this.game.verifiedEditorCode !== code) {
+          this.showToast('发布防恶意校验：请先自验通关当前地图，再一键发布！');
+          const def = this.editor.buildLevelDef();
+          this.game.startCustomLevel(def, { shareCode: code, workshopId: null });
+          return;
+        }
+        try {
+          const user = this.game.account.getCurrentUser();
+          const authorName = user ? user.username : this.game.storage.getSettings().playerName || '匿名架构师';
+          this.showToast('正在发布关卡到云端创意工坊…');
+          const res = await this.game.account.publishWorkshopLevelAsync(
+            this.editor.title,
+            code,
+            this.game.verifiedEditorClearTime || 10,
+            authorName
+          );
+          this.game.unlockAchievement('architect');
+          this.showToast(`☁ 发布成功！「${res.title}」已上架全服创意工坊！`);
+          this._switchWorkshopTab('plaza');
+          this._loadWorkshopPlaza();
+        } catch (err) {
+          this.showToast(err.message || '发布失败，请检查网络连接', 'danger');
+        }
       });
       click('btn-editor-starter', () => this.editor.resetStarter());
       click('btn-editor-clear', () => this.editor.clearBlank());
@@ -988,10 +1034,95 @@
       }
     }
 
-    openEditor() {
+    openEditor(initialTab) {
       if (this.els.editorTitle) this.els.editorTitle.value = this.editor.title;
       this.editor.render();
+      this._switchWorkshopTab(initialTab || 'plaza');
       this.openModal(this.els.modalEditor);
+    }
+
+    _switchWorkshopTab(tab) {
+      const isPlaza = tab !== 'editor';
+      if (this.els.tabWorkshopPlaza) this.els.tabWorkshopPlaza.classList.toggle('is-active', isPlaza);
+      if (this.els.tabWorkshopEditor) this.els.tabWorkshopEditor.classList.toggle('is-active', !isPlaza);
+      if (this.els.paneWorkshopPlaza) this.els.paneWorkshopPlaza.style.display = isPlaza ? 'block' : 'none';
+      if (this.els.paneWorkshopEditor) this.els.paneWorkshopEditor.style.display = isPlaza ? 'none' : 'block';
+      if (isPlaza) this._loadWorkshopPlaza();
+      else this.editor.render();
+    }
+
+    async _loadWorkshopPlaza() {
+      if (!this.els.workshopList || !this.game.account) return;
+      const sort = this.els.workshopSortSelect ? this.els.workshopSortSelect.value : 'hot';
+      this.els.workshopList.innerHTML = '<div class="empty-inbox">正在拉取全服创意工坊地图…</div>';
+      try {
+        const levels = await this.game.account.fetchWorkshopLevelsAsync(sort);
+        if (!levels.length) {
+          this.els.workshopList.innerHTML =
+            '<div class="empty-inbox">工坊广场还没有地图！点击上方「⚒ 绘制与发布新图」成为全服第一位架构师吧！</div>';
+          return;
+        }
+        this.els.workshopList.innerHTML = '';
+        levels.forEach((lv) => {
+          const rate = lv.plays > 0 ? Math.round((lv.clears / lv.plays) * 100) : 100;
+          const card = document.createElement('div');
+          card.className = 'workshop-card';
+          card.innerHTML = `
+            <div class="workshop-card-top">
+              <strong class="workshop-title">${lv.title}</strong>
+              <span class="char-tag">通关率 ${rate}%</span>
+            </div>
+            <div class="workshop-meta">
+              <span>作者：${lv.author_name}</span>
+              <span>最速：${lv.best_time != null ? lv.best_time + 's (' + (lv.best_player || '-') + ')' : '--'}</span>
+            </div>
+            <div class="workshop-foot">
+              <span class="workshop-stats">▶ ${lv.plays} 游玩 · ♥ <em data-like-cnt>${lv.likes}</em></span>
+              <div style="display:flex;gap:6px">
+                <button class="btn btn-ghost btn-sm" type="button" data-like-id="${lv.id}">♥ 赞</button>
+                <button class="btn btn-primary btn-sm" type="button" data-play-id="${lv.id}">▶ 试玩</button>
+              </div>
+            </div>
+          `;
+          card.querySelector('[data-play-id]').addEventListener('click', () => {
+            try {
+              this.game.audio.playUiClick();
+              const parsed = GS.CustomLevelCodec.decodeShareCode(lv.share_code);
+              const def = GS.CustomLevelCodec.matrixToLevelDef(lv.title || parsed.title, parsed.matrix);
+              this.game.account.recordWorkshopRunAsync(lv.id, false, null, '').catch(() => {});
+              this.game.startCustomLevel(def, { shareCode: lv.share_code, workshopId: lv.id });
+            } catch (err) {
+              this.showToast('地图解析失败：' + err.message, 'danger');
+            }
+          });
+          const likeBtn = card.querySelector('[data-like-id]');
+          likeBtn.addEventListener('click', async () => {
+            if (likeBtn.disabled) return;
+            likeBtn.disabled = true;
+            this.game.audio.playUiClick();
+            try {
+              const newLikes = await this.game.account.likeWorkshopLevelAsync(lv.id);
+              const cntEl = card.querySelector('[data-like-cnt]');
+              if (cntEl) cntEl.textContent = String(newLikes);
+              likeBtn.textContent = '♥ 已赞';
+            } catch (_e) {
+              likeBtn.disabled = false;
+            }
+          });
+          this.els.workshopList.appendChild(card);
+        });
+      } catch (_err) {
+        this.els.workshopList.innerHTML =
+          '<div class="empty-inbox">云端创意工坊暂时无法连接，可切换到「绘制与发布新图」离线创作并使用分享码！</div>';
+      }
+    }
+
+    showServerAnnouncement(ann) {
+      if (!this.els.menuAnnouncement || !ann) return;
+      if (this.els.menuAnnTitle) this.els.menuAnnTitle.textContent = '📢 ' + ann.title;
+      if (this.els.menuAnnBody) this.els.menuAnnBody.textContent = ann.body;
+      this.els.menuAnnouncement.className = 'menu-announcement tone-' + (ann.tone || 'info');
+      this.els.menuAnnouncement.style.display = 'block';
     }
 
     openModal(modalEl) {
@@ -1678,7 +1809,9 @@
     showLevelComplete(result, isNewBest, hasNext, isCustom) {
       if (this.els.compTitle) {
         this.els.compTitle.textContent = isCustom
-          ? `自制关卡突破 · ${result.levelName}`
+          ? `工坊关卡突破 · ${result.levelName}`
+          : result.levelId === 10
+          ? `🏆 真结局达成 · AEGIS-IX 已关闭 · 全设施恢复稳定`
           : hasNext
           ? `区域突破 · ${result.levelName}`
           : `终极奇点突破 · 全设施已稳定`;

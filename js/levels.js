@@ -893,6 +893,207 @@
     };
   }
 
+  // =========================================================================
+  // LEVEL 9: 引力潮汐 (Gravity Tide) — Chapter 3
+  // Periodic global gravity pulse wave flips the arena every 5.5s with telegraph!
+  // =========================================================================
+  function buildLevel9() {
+    const g = createGrid(86, 17).border(true, true);
+    g.fill(1, 15, 84, 16, '#');
+    g.fill(1, 0, 84, 1, '#');
+
+    // Tidal floor laser pit + safe mid deck (cols 12..23)
+    g.clear(12, 15, 22, 15);
+    g.fill(15, 9, 20, 9, '#');
+
+    // Tidal ceiling laser trench (cols 32..43)
+    g.clear(32, 1, 43, 1);
+
+    // Dual-layer tidal islands & alternating baffles (cols 46..74)
+    g.fill(46, 8, 52, 8, '#');
+    g.clear(60, 15, 68, 15);
+    g.fill(64, 2, 64, 7, '#');
+    g.fill(72, 9, 72, 14, '#');
+
+    return {
+      id: 9,
+      code: 'SECTOR 09',
+      name: '引力潮汐',
+      subtitle: 'Gravity Tide',
+      description: '第三章开启：设施核心每 5.5 秒释放一次全局引力潮汐脉冲，顺应天翻地覆的节拍穿梭防线！',
+      themeIndex: 8,
+      parTime: 66,
+      gravityPulse: { period: 5.5, warnDuration: 1.25 },
+      spawn: { x: 2, y: 14, gravityDir: 1 },
+      portal: { x: 82.5, y: 13 },
+      grid: g.build(),
+      hints: [
+        { x: 9, y: 12, text: '警报：每 5.5 秒全图强制反转重力！' },
+        { x: 36, y: 11.5, text: '看准顶部脉冲倒计时 · 避开顶部激光槽' },
+        { x: 63, y: 11, text: '借潮汐翻转穿越错位舱壁' },
+      ],
+      platforms: [
+        { x: 35, y: 10.5, endX: 41, endY: 7.5, w: 2.6, h: 0.45, speed: 1.3, phase: 0 },
+      ],
+      crumblePlatforms: [
+        { x: 12.8, y: 12.5, w: 2.4, h: 0.48, shakeDur: 0.72, respawnDur: 2.4 },
+        { x: 61.5, y: 12, w: 2.5, h: 0.48, shakeDur: 0.72, respawnDur: 2.4 },
+        { x: 66, y: 12, w: 2.5, h: 0.48, shakeDur: 0.72, respawnDur: 2.4 },
+      ],
+      wormholes: [
+        { id: 'wh_9a', pairId: 'tide1', slot: 'A', x: 50, y: 4.5, exitVx: -140, exitVy: 0 },
+        { id: 'wh_9b', pairId: 'tide1', slot: 'B', x: 54.5, y: 12.5, exitVx: 220, exitVy: 0 },
+      ],
+      gravityZones: [],
+      lasers: [
+        { x: 12.1, y: 15.35, w: 10.8, h: 0.35, period: 0 },
+        { x: 32.1, y: 1.3, w: 11.8, h: 0.35, period: 0 },
+        { x: 60.1, y: 15.35, w: 8.8, h: 0.35, period: 0 },
+        { x: 76.35, y: 2, w: 0.3, h: 12.5, period: 2.6, onDuration: 1.0, phase: 0.3 },
+      ],
+      drones: [
+        { x: 24, y: 5, endX: 29, endY: 5, w: 0.75, h: 0.75, speed: 1.4, phase: 0 },
+        { x: 47, y: 12, endX: 52, endY: 12, w: 0.75, h: 0.75, speed: 1.5, phase: 0.8 },
+        { x: 67, y: 5, endX: 70.5, endY: 5, w: 0.75, h: 0.75, speed: 1.45, phase: 0.4 },
+      ],
+      switches: [],
+      gates: [],
+      fluxRings: [
+        { x: 17.5, y: 5.5, boostX: 260 },
+        { x: 68.5, y: 8.5, boostX: 280 },
+      ],
+      boostPads: [
+        { x: 29.5, y: 14.55, w: 1.4, h: 0.45, vx: 300, vy: -580 },
+      ],
+      checkpoints: [
+        { x: 27, y: 13.5, gravityDir: 1 },
+        { x: 56, y: 13.5, gravityDir: 1 },
+      ],
+      crystals: [
+        { x: 13.5, y: 10.5 },
+        { x: 17.5, y: 7.5 },
+        { x: 21.5, y: 10.5 },
+        { x: 34, y: 13 },
+        { x: 38, y: 9 },
+        { x: 42, y: 13 },
+        { x: 48.5, y: 6.5 },
+        { x: 51, y: 13.5 },
+        { x: 62.5, y: 10 },
+        { x: 67.5, y: 10 },
+        { x: 74, y: 5 },
+        { x: 79, y: 13 },
+      ],
+      relics: [
+        { x: 38, y: 3.5 }, // High beneath ceiling trench — grab during upward tide!
+      ],
+    };
+  }
+
+  // =========================================================================
+  // LEVEL 10: 零界核心 (Zero-Core Arena) — Final AI Boss Battle (AEGIS-IX)
+  // Approach gauntlet + Colossal Anti-Gravity Boss Arena with 3 Overdrive Nodes!
+  // =========================================================================
+  function buildLevel10() {
+    const g = createGrid(86, 19).border(true, true);
+    g.fill(1, 17, 84, 18, '#');
+    g.fill(1, 0, 84, 1, '#');
+
+    // Act 1: Reactor Approach Gauntlet (cols 9..35)
+    g.clear(10, 17, 22, 17);
+    g.fill(26, 2, 26, 11, '#'); // upper reactor bulkhead
+    g.fill(32, 8, 32, 16, '#'); // lower reactor bulkhead
+
+    // Act 2: Colossal Zero-Core Boss Arena (cols 40..75)
+    g.fill(44, 10, 49, 10, '#'); // west mid cover deck
+    g.fill(54, 7, 61, 7, '#');   // center high cover deck
+    g.fill(66, 10, 71, 10, '#'); // east mid cover deck
+    g.fill(76, 2, 76, 12, '#');  // Boss exit vault bulkhead (gate_boss_exit at rows 13..16)
+
+    return {
+      id: 10,
+      code: 'SECTOR 10',
+      name: '零界核心',
+      subtitle: 'Zero-Core // AEGIS-IX',
+      description: '终极决战：直面失控中控 AI「AEGIS-IX」，闪避锁定激光与等离子球，引爆 3 座反重力过载节点关闭核心！',
+      themeIndex: 9,
+      parTime: 90,
+      spawn: { x: 2, y: 16, gravityDir: 1 },
+      portal: { x: 81.5, y: 15 },
+      grid: g.build(),
+      hints: [
+        { x: 9, y: 13, text: '前方进入零界核心反应堆 · 准备决战' },
+        { x: 43, y: 14, text: '触碰天花板与地面 3 座金色过载节点摧毁 AEGIS-IX！' },
+        { x: 58, y: 13.5, text: '红线预警时立即反转重力躲避核心光束！' },
+      ],
+      boss: {
+        name: 'AEGIS-IX // 零界核心',
+        x: 58,
+        y: 11.5,
+        triggerX: 39,
+        arenaLeft: 40,
+        arenaRight: 76,
+        exitGateId: 'gate_boss_exit',
+        firePeriod: 2.35,
+        laserPeriod: 4.9,
+        nodes: [
+          { id: 'node_west', x: 46, y: 2.1, w: 1.1, h: 1.1 },
+          { id: 'node_mid', x: 57.5, y: 15.85, w: 1.1, h: 1.1 },
+          { id: 'node_east', x: 68.5, y: 2.1, w: 1.1, h: 1.1 },
+        ],
+      },
+      platforms: [
+        { x: 41, y: 14, endX: 41, endY: 6.5, w: 2.2, h: 0.45, speed: 1.25, phase: 0 },
+        { x: 72, y: 6.5, endX: 72, endY: 14, w: 2.2, h: 0.45, speed: 1.25, phase: 0.9 },
+      ],
+      crumblePlatforms: [
+        { x: 11.5, y: 14, w: 2.6, h: 0.48, shakeDur: 0.72, respawnDur: 2.4 },
+        { x: 16, y: 11.5, w: 2.6, h: 0.48, shakeDur: 0.72, respawnDur: 2.4 },
+        { x: 20, y: 14, w: 2.6, h: 0.48, shakeDur: 0.72, respawnDur: 2.4 },
+      ],
+      wormholes: [],
+      gravityZones: [],
+      lasers: [
+        { x: 10.1, y: 17.35, w: 12.8, h: 0.35, period: 0 },
+        { x: 29.35, y: 2, w: 0.3, h: 14.5, period: 2.6, onDuration: 1.0, phase: 0.2 },
+      ],
+      drones: [
+        { x: 15, y: 5, endX: 21, endY: 5, w: 0.75, h: 0.75, speed: 1.45, phase: 0 },
+      ],
+      switches: [],
+      gates: [
+        { id: 'gate_boss_exit', x: 76.25, y: 13, w: 0.5, h: 4, hazard: true },
+      ],
+      fluxRings: [
+        { x: 34.5, y: 6, boostX: 280 },
+        { x: 51.5, y: 5.2, boostX: 0 },
+        { x: 63.5, y: 5.2, boostX: 0 },
+      ],
+      boostPads: [
+        { x: 45.8, y: 16.55, w: 1.4, h: 0.45, vx: 0, vy: -640 },
+        { x: 67.8, y: 16.55, w: 1.4, h: 0.45, vx: 0, vy: -640 },
+      ],
+      checkpoints: [
+        { x: 24, y: 15.5, gravityDir: 1 },
+        { x: 37.5, y: 15.5, gravityDir: 1 },
+      ],
+      crystals: [
+        { x: 12.5, y: 12 },
+        { x: 17, y: 9.5 },
+        { x: 21, y: 12 },
+        { x: 28, y: 14.5 },
+        { x: 34, y: 4 },
+        { x: 46.5, y: 8.2 },
+        { x: 52, y: 15 },
+        { x: 63, y: 15 },
+        { x: 68.5, y: 8.2 },
+        { x: 78.5, y: 15 },
+      ],
+      relics: [
+        { x: 57.5, y: 5.2 }, // Crown of the Zero-Core central deck!
+      ],
+    };
+  }
+
   GS.LEVELS = [
     buildLevel1(),
     buildLevel2(),
@@ -902,5 +1103,7 @@
     buildLevel6(),
     buildLevel7(),
     buildLevel8(),
+    buildLevel9(),
+    buildLevel10(),
   ];
 })(typeof window !== 'undefined' ? window : globalThis);

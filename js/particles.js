@@ -187,6 +187,46 @@
       });
     }
 
+    spawnBossExplosion(x, y, isFinal) {
+      const col = isFinal ? '#fbbf24' : '#ff2a6d';
+      this.rings.push({
+        x,
+        y,
+        r: 14,
+        maxR: isFinal ? 160 : 95,
+        color: col,
+        life: isFinal ? 0.72 : 0.48,
+        maxLife: isFinal ? 0.72 : 0.48,
+        lineWidth: isFinal ? 4.5 : 3.5,
+      });
+      const count = isFinal ? 46 : 26;
+      for (let i = 0; i < count; i++) {
+        const a = (Math.PI * 2 * i) / count + Math.random() * 0.2;
+        const spd = 100 + Math.random() * (isFinal ? 280 : 185);
+        this._pushParticle({
+          x,
+          y,
+          vx: Math.cos(a) * spd,
+          vy: Math.sin(a) * spd,
+          size: 2.6 + Math.random() * 3.4,
+          color: i % 3 === 0 ? '#ffffff' : i % 2 === 0 ? '#fbbf24' : '#ff2a6d',
+          life: 0.4 + Math.random() * 0.36,
+          maxLife: 0.76,
+          drag: 2.0,
+          gravity: 80,
+          shape: 'diamond',
+        });
+      }
+      this.popups.push({
+        x,
+        y: y - 24,
+        text: isFinal ? 'AEGIS-IX 核心瓦解！' : '过载节点引爆 · 核心受损!',
+        color: isFinal ? '#fde047' : '#fda4af',
+        life: 1.5,
+        maxLife: 1.5,
+      });
+    }
+
     spawnJump(x, y, gravityDir) {
       const color = gravityDir === 1 ? '#38bdf8' : '#c084fc';
       for (let i = 0; i < 10; i++) {

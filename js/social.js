@@ -83,20 +83,22 @@
     };
   }
 
-  // 12 Sci-Fi Achievements / Exploration Medals
+  // 14 Sci-Fi Achievements / Exploration Medals
   const ACHIEVEMENTS = [
     { id: 'first_flip', icon: '⇅', title: '初次反转', desc: '首次启动引力反转装置' },
     { id: 'sector1_clear', icon: '◈', title: '引力觉醒', desc: '突破第 1 关「引力觉醒」' },
     { id: 'chapter1_clear', icon: '★', title: '核心突破者', desc: '通关第一章全部 5 个区域' },
-    { id: 'all_clear', icon: '♛', title: '零界主宰', desc: '通关全部 8 个主线区域' },
+    { id: 'tide_rider', icon: '≋', title: '潮汐驭手', desc: '突破第 9 关「引力潮汐」脉冲风暴' },
+    { id: 'boss_slayer', icon: '☠', title: '核心终结者', desc: '击败第 10 关中控 AI「AEGIS-IX」达成真结局' },
+    { id: 'all_clear', icon: '♛', title: '零界主宰', desc: '通关全部 10 个主线实验区域' },
     { id: 'flawless_run', icon: '✦', title: '零失误特工', desc: '零死亡通关任意主线关卡' },
     { id: 's_rank_master', icon: 'S', title: 'S 级同步', desc: '在任意主线关卡取得 S 级评价' },
     { id: 'relic_hunter', icon: '◆', title: '数据猎手', desc: '累计回收 3 枚隐藏数据核心' },
-    { id: 'relic_all', icon: '❖', title: '全知档案', desc: '回收全部 8 枚隐藏数据核心' },
+    { id: 'relic_all', icon: '❖', title: '全知档案', desc: '回收全部 10 枚隐藏数据核心' },
     { id: 'warp_traveler', icon: '◎', title: '空间跃迁者', desc: '首次穿越配对量子虫洞' },
     { id: 'endless_50', icon: '∞', title: '深空冲刺', desc: '无尽或每日挑战突破 50 米' },
     { id: 'endless_150', icon: '⚡', title: '光墙逃逸', desc: '无尽或每日挑战突破 150 米' },
-    { id: 'architect', icon: '⚒', title: '设施架构师', desc: '在关卡工坊试玩或导出自定义关卡' },
+    { id: 'architect', icon: '⚒', title: '设施架构师', desc: '在关卡工坊试玩或发布自定义关卡' },
   ];
 
   const PUBLIC_BASE_URL = 'https://heojj.github.io/gravity-shift/';

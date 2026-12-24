@@ -113,7 +113,14 @@
 
       <div class="menu-layout">
         <div class="menu-brand">
-          <div class="brand-badge">EXPERIMENTAL FACILITY // NODE-09 · v1.9 LIVE</div>
+          <div id="menu-announcement" class="menu-announcement" style="display:none">
+            <div class="ann-head">
+              <strong id="menu-ann-title">📢 系统公告</strong>
+              <button id="btn-ann-close" class="ann-close" type="button" aria-label="关闭公告">✕</button>
+            </div>
+            <p id="menu-ann-body"></p>
+          </div>
+          <div class="brand-badge">EXPERIMENTAL FACILITY // NODE-09 · v2.0 OMEGA</div>
           <h1 class="game-logo">
             <span class="logo-top">GRAVITY</span>
             <span class="logo-bottom">SHIFT</span>
@@ -135,7 +142,7 @@
               <button id="btn-daily" class="btn btn-gold" type="button">⚡ 每日挑战</button>
               <button id="btn-endless" class="btn btn-accent" type="button">∞ 无尽奔袭</button>
               <button id="btn-levels" class="btn btn-secondary" type="button">关卡选择</button>
-              <button id="btn-editor" class="btn btn-secondary" type="button">✦ 关卡工坊</button>
+              <button id="btn-editor" class="btn btn-secondary" type="button">✦ 创意工坊广场</button>
               <button id="btn-records" class="btn btn-secondary" type="button">排行 / 好友榜</button>
             </div>
             <div class="menu-actions-grid menu-actions-three">
@@ -617,49 +624,74 @@
       </div>
     </div>
 
-    <!-- Level Editor & Share Code Modal -->
+    <!-- Level Editor & Cloud Workshop Plaza Modal -->
     <div id="modal-editor" class="overlay modal-overlay" role="dialog" aria-modal="true" aria-labelledby="editor-modal-title">
       <div class="modal-card modal-editor-card">
         <div class="modal-header">
           <div>
-            <div class="modal-eyebrow">SECTOR ARCHITECT</div>
-            <h2 id="editor-modal-title">关卡工坊 · 好友分享码</h2>
+            <div class="modal-eyebrow">CLOUD WORKSHOP // COMMUNITY LEVELS &amp; ARCHITECT</div>
+            <h2 id="editor-modal-title">云端创意工坊广场 · 地图绘制</h2>
           </div>
           <button class="btn-close" type="button" data-close-modal aria-label="关闭">✕</button>
         </div>
 
-        <div class="editor-topbar">
-          <input id="editor-title" class="text-input" type="text" maxlength="18" value="零界自制关" placeholder="输入自定义关卡名称" />
-          <div class="editor-top-btns">
-            <button id="btn-editor-starter" class="btn btn-ghost btn-sm" type="button">基础模板</button>
-            <button id="btn-editor-clear" class="btn btn-ghost btn-sm" type="button">清空画布</button>
-            <button id="btn-editor-play" class="btn btn-primary btn-sm" type="button">▶ 一键试玩</button>
+        <div class="records-tabs">
+          <button id="tab-workshop-plaza" class="tab-btn is-active" type="button">🌐 全服创意工坊</button>
+          <button id="tab-workshop-editor" class="tab-btn" type="button">⚒ 绘制与发布新图</button>
+        </div>
+
+        <div id="pane-workshop-plaza">
+          <div class="pk-level-bar" style="margin-bottom:12px;justify-content:space-between">
+            <div style="display:flex;align-items:center;gap:8px">
+              <span>排序方式：</span>
+              <select id="workshop-sort-select" class="select-input">
+                <option value="hot">🔥 最热推荐</option>
+                <option value="new">🆕 最新发布</option>
+                <option value="hard">☠ 魔鬼通关率</option>
+              </select>
+            </div>
+            <button id="btn-workshop-refresh" class="btn btn-secondary btn-sm" type="button">↻ 刷新广场</button>
+          </div>
+          <div id="workshop-list" class="workshop-grid">
+            <div class="empty-inbox">正在加载云端创意工坊地图…</div>
           </div>
         </div>
 
-        <div class="editor-palette">
-          <button class="brush-btn is-active" type="button" data-brush="#">墙体 #</button>
-          <button class="brush-btn" type="button" data-brush=".">擦除 .</button>
-          <button class="brush-btn" type="button" data-brush="S">起点 S</button>
-          <button class="brush-btn" type="button" data-brush="P">终点 P</button>
-          <button class="brush-btn" type="button" data-brush="C">晶体 C</button>
-          <button class="brush-btn" type="button" data-brush="L">激光 L</button>
-          <button class="brush-btn" type="button" data-brush="D">无人机 D</button>
-          <button class="brush-btn" type="button" data-brush="K">碎裂台 K</button>
-          <button class="brush-btn" type="button" data-brush="F">充能环 F</button>
-          <button class="brush-btn" type="button" data-brush="B">推进垫 B</button>
-          <button class="brush-btn" type="button" data-brush="G">失重区 G</button>
-        </div>
+        <div id="pane-workshop-editor" style="display:none">
+          <div class="editor-topbar">
+            <input id="editor-title" class="text-input" type="text" maxlength="18" value="零界自制关" placeholder="输入自定义关卡名称" />
+            <div class="editor-top-btns">
+              <button id="btn-editor-starter" class="btn btn-ghost btn-sm" type="button">基础模板</button>
+              <button id="btn-editor-clear" class="btn btn-ghost btn-sm" type="button">清空画布</button>
+              <button id="btn-editor-play" class="btn btn-primary btn-sm" type="button">▶ 自验试玩</button>
+              <button id="btn-editor-publish" class="btn btn-gold btn-sm" type="button">☁ 发布到全服广场</button>
+            </div>
+          </div>
 
-        <div class="editor-canvas-wrap">
-          <canvas id="editor-canvas"></canvas>
-        </div>
+          <div class="editor-palette">
+            <button class="brush-btn is-active" type="button" data-brush="#">墙体 #</button>
+            <button class="brush-btn" type="button" data-brush=".">擦除 .</button>
+            <button class="brush-btn" type="button" data-brush="S">起点 S</button>
+            <button class="brush-btn" type="button" data-brush="P">终点 P</button>
+            <button class="brush-btn" type="button" data-brush="C">晶体 C</button>
+            <button class="brush-btn" type="button" data-brush="L">激光 L</button>
+            <button class="brush-btn" type="button" data-brush="D">无人机 D</button>
+            <button class="brush-btn" type="button" data-brush="K">碎裂台 K</button>
+            <button class="brush-btn" type="button" data-brush="F">充能环 F</button>
+            <button class="brush-btn" type="button" data-brush="B">推进垫 B</button>
+            <button class="brush-btn" type="button" data-brush="G">失重区 G</button>
+          </div>
 
-        <div class="editor-share-bar">
-          <input id="editor-code-input" class="text-input code-input" type="text" placeholder="粘贴好友分享码 (GS1:...) / 直达链接，或点击右侧生成" />
-          <button id="btn-editor-export" class="btn btn-secondary btn-sm" type="button">复制分享码</button>
-          <button id="btn-editor-link" class="btn btn-accent btn-sm" type="button">复制直达链接</button>
-          <button id="btn-editor-import" class="btn btn-secondary btn-sm" type="button">导入</button>
+          <div class="editor-canvas-wrap">
+            <canvas id="editor-canvas"></canvas>
+          </div>
+
+          <div class="editor-share-bar">
+            <input id="editor-code-input" class="text-input code-input" type="text" placeholder="粘贴好友分享码 (GS1:...) / 直达链接，或点击右侧生成" />
+            <button id="btn-editor-export" class="btn btn-secondary btn-sm" type="button">复制分享码</button>
+            <button id="btn-editor-link" class="btn btn-accent btn-sm" type="button">复制直达链接</button>
+            <button id="btn-editor-import" class="btn btn-secondary btn-sm" type="button">导入</button>
+          </div>
         </div>
       </div>
     </div>

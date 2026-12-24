@@ -205,6 +205,49 @@
         triggered: false,
       }));
 
+      // v2.0 Chapter 3: Periodic Global Gravity Tide Pulse (Level 9)
+      const gravityPulse = levelDef.gravityPulse
+        ? {
+            period: levelDef.gravityPulse.period || 5.4,
+            warnDuration: levelDef.gravityPulse.warnDuration || 1.2,
+            timer: levelDef.gravityPulse.period || 5.4,
+            warning: false,
+          }
+        : null;
+
+      // v2.0 Chapter 3: Core AI Boss Arena (Level 10 — AEGIS-IX)
+      const boss = levelDef.boss
+        ? {
+            name: levelDef.boss.name || 'AEGIS-IX // 零界核心',
+            anchorX: levelDef.boss.x * T,
+            anchorY: levelDef.boss.y * T,
+            x: levelDef.boss.x * T,
+            y: levelDef.boss.y * T,
+            r: 34,
+            triggerX: (levelDef.boss.triggerX || 0) * T,
+            exitGateId: levelDef.boss.exitGateId || 'boss_exit',
+            maxHp: (levelDef.boss.nodes || []).length || 3,
+            hp: (levelDef.boss.nodes || []).length || 3,
+            active: false,
+            defeated: false,
+            hurtFlash: 0,
+            firePeriod: levelDef.boss.firePeriod || 2.35,
+            fireTimer: 1.5,
+            laserPeriod: levelDef.boss.laserPeriod || 5.0,
+            laserTimer: 3.4,
+            beam: { state: 'idle', timer: 0, y: levelDef.boss.y * T, x1: (levelDef.boss.arenaLeft || 44) * T, x2: (levelDef.boss.arenaRight || 78) * T },
+            projectiles: [],
+            nodes: (levelDef.boss.nodes || []).map((n, idx) => ({
+              id: n.id || 'node_' + idx,
+              x: n.x * T,
+              y: n.y * T,
+              w: (n.w || 1.0) * T,
+              h: (n.h || 1.0) * T,
+              destroyed: false,
+            })),
+          }
+        : null;
+
       const portal = {
         x: levelDef.portal.x * T,
         y: levelDef.portal.y * T,
@@ -248,6 +291,8 @@
         wormholes,
         crumblePlatforms,
         gravityZones,
+        gravityPulse,
+        boss,
         portal,
         spawn: Object.assign({}, spawn),
         activeCheckpoint: Object.assign({}, spawn),
@@ -308,6 +353,20 @@
         cp.timer = 0;
       }
       for (const gz of world.gravityZones) gz.triggered = false;
+      if (world.gravityPulse) {
+        world.gravityPulse.timer = world.gravityPulse.period;
+        world.gravityPulse.warning = false;
+      }
+      if (world.boss && !world.boss.defeated) {
+        world.boss.hp = world.boss.maxHp;
+        world.boss.fireTimer = 1.5;
+        world.boss.laserTimer = 3.4;
+        world.boss.hurtFlash = 0;
+        world.boss.beam.state = 'idle';
+        world.boss.beam.timer = 0;
+        world.boss.projectiles.length = 0;
+        for (const n of world.boss.nodes) n.destroyed = false;
+      }
     }
 
     /**
@@ -414,6 +473,98 @@
           if (cp.timer <= 0) {
             cp.state = 'intact';
             cp.timer = 0;
+          }
+        }
+      }
+
+      // 2b. v2.0 Global Gravity Tide Pulse (Level 9)
+      if (world.gravityPulse) {
+        const gp = world.gravityPulse;
+        gp.timer -= dt;
+        gp.warning = gp.timer <= gp.warnDuration && gp.timer > 0;
+        if (gp.timer <= 0) {
+          gp.timer = gp.period;
+          gp.warning = false;
+          p.gravityDir = -p.gravityDir;
+          p.grounded = false;
+          p.coyoteTimer = 0;
+          p.ridingPlatform = null;
+          p.airFlipsLeft = p.maxAirFlips || 1;
+          p.flipFlash = 1.0;
+          p.vy = p.gravityDir * Math.max(C.FLIP_LAUNCH_SPEED * 1.15, Math.abs(p.vy) * 0.5);
+          events.push({
+            type: 'gravity_pulse',
+            x: p.x + p.w * 0.5,
+            y: p.y + p.h * 0.5,
+            gravityDir: p.gravityDir,
+          });
+        }
+      }
+
+      // 2c. v2.0 Core AI Boss Simulation (Level 10 — AEGIS-IX)
+      if (world.boss && !world.boss.defeated) {
+        const b = world.boss;
+        if (!b.active && p.x >= b.triggerX) {
+          b.active = true;
+          events.push({ type: 'boss_awaken', name: b.name, x: b.x, y: b.y });
+        }
+        if (b.hurtFlash > 0) b.hurtFlash = Math.max(0, b.hurtFlash - dt * 2.5);
+        const rage = 1 + (b.maxHp - b.hp) * 0.24;
+        b.x = b.anchorX + Math.sin(world.time * 1.15 * rage) * 68;
+        b.y = b.anchorY + Math.sin(world.time * 2.1 * rage) * 58;
+
+        if (b.active) {
+          // Aimed plasma orbs
+          b.fireTimer -= dt * rage;
+          if (b.fireTimer <= 0) {
+            b.fireTimer = b.firePeriod;
+            const dx = p.x + p.w * 0.5 - b.x;
+            const dy = p.y + p.h * 0.5 - b.y;
+            const len = Math.hypot(dx, dy) || 1;
+            const spd = 235 + (b.maxHp - b.hp) * 28;
+            b.projectiles.push({
+              x: b.x,
+              y: b.y,
+              vx: (dx / len) * spd,
+              vy: (dy / len) * spd,
+              r: 10,
+              life: 4.5,
+            });
+          }
+
+          // Locked core sweep laser (1.15s telegraph -> 0.65s active beam)
+          if (b.beam.state === 'idle') {
+            b.laserTimer -= dt * (0.9 + (b.maxHp - b.hp) * 0.18);
+            if (b.laserTimer <= 0) {
+              b.beam.state = 'warning';
+              b.beam.timer = 1.15;
+              b.beam.y = p.y + p.h * 0.5;
+            }
+          } else if (b.beam.state === 'warning') {
+            b.beam.timer -= dt;
+            if (b.beam.timer <= 0) {
+              b.beam.state = 'firing';
+              b.beam.timer = 0.65;
+            }
+          } else if (b.beam.state === 'firing') {
+            b.beam.timer -= dt;
+            if (b.beam.timer <= 0) {
+              b.beam.state = 'idle';
+              b.laserTimer = b.laserPeriod;
+            }
+          }
+        }
+
+        // Advance boss projectiles
+        for (let i = b.projectiles.length - 1; i >= 0; i--) {
+          const pr = b.projectiles[i];
+          pr.life -= dt;
+          pr.x += pr.vx * dt;
+          pr.y += pr.vy * dt;
+          const pBox = { x: pr.x - 5, y: pr.y - 5, w: 10, h: 10 };
+          const hitWall = world.solids.some((s) => aabbOverlap(pBox, s));
+          if (pr.life <= 0 || hitWall) {
+            b.projectiles.splice(i, 1);
           }
         }
       }
@@ -930,6 +1081,44 @@
         }
       }
 
+      // 7b. v2.0 Boss Overdrive Nodes (player strikes 3 anti-gravity nodes to shatter AEGIS-IX!)
+      if (world.boss && !world.boss.defeated) {
+        const b = world.boss;
+        for (const node of b.nodes) {
+          if (!node.destroyed && aabbOverlap(p, node)) {
+            node.destroyed = true;
+            b.hp = Math.max(0, b.hp - 1);
+            b.hurtFlash = 1.0;
+            world.score += 400;
+            if (b.hp <= 0) {
+              b.defeated = true;
+              b.projectiles.length = 0;
+              b.beam.state = 'idle';
+              for (const g of world.gates) {
+                if (g.id === b.exitGateId) g.open = true;
+              }
+              events.push({
+                type: 'boss_defeat',
+                x: b.x,
+                y: b.y,
+                nodeX: node.x + node.w * 0.5,
+                nodeY: node.y + node.h * 0.5,
+              });
+            } else {
+              events.push({
+                type: 'boss_hit',
+                x: b.x,
+                y: b.y,
+                nodeX: node.x + node.w * 0.5,
+                nodeY: node.y + node.h * 0.5,
+                hpLeft: b.hp,
+                maxHp: b.maxHp,
+              });
+            }
+          }
+        }
+      }
+
       // 8. Hazard checks (forgiving inner player hitbox by 3px; UNIT-01 shield absorbs 1 lethal hit)
       if (p.invulnTimer <= 0) {
         const hurtbox = { x: p.x + 3, y: p.y + 3, w: p.w - 6, h: p.h - 6 };
@@ -955,6 +1144,22 @@
             if (aabbOverlap(hurtbox, dBox)) {
               hitReason = 'drone';
               break;
+            }
+          }
+        }
+        if (!hitReason && world.boss && !world.boss.defeated && world.boss.active) {
+          const b = world.boss;
+          for (const pr of b.projectiles) {
+            const prBox = { x: pr.x - 6, y: pr.y - 6, w: 12, h: 12 };
+            if (aabbOverlap(hurtbox, prBox)) {
+              hitReason = 'boss_orb';
+              break;
+            }
+          }
+          if (!hitReason && b.beam.state === 'firing') {
+            const beamBox = { x: b.beam.x1, y: b.beam.y - 9, w: b.beam.x2 - b.beam.x1, h: 18 };
+            if (aabbOverlap(hurtbox, beamBox)) {
+              hitReason = 'boss_beam';
             }
           }
         }
