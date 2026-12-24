@@ -93,9 +93,17 @@
 
     <!-- Main Menu Overlay -->
     <section id="screen-menu" class="overlay menu-overlay is-open" aria-label="游戏主菜单">
+      <button id="menu-account-pill" class="account-pill" type="button" title="点击打开账号中心与好友 PK 大厅">
+        <span id="menu-account-avatar" class="account-pill-avatar">○</span>
+        <span class="account-pill-info">
+          <strong id="menu-account-name">游客模式</strong>
+          <small id="menu-account-code">点击注册 / 登录</small>
+        </span>
+      </button>
+
       <div class="menu-layout">
         <div class="menu-brand">
-          <div class="brand-badge">EXPERIMENTAL FACILITY // NODE-09 · v1.4</div>
+          <div class="brand-badge">EXPERIMENTAL FACILITY // NODE-09 · v1.5</div>
           <h1 class="game-logo">
             <span class="logo-top">GRAVITY</span>
             <span class="logo-bottom">SHIFT</span>
@@ -111,15 +119,16 @@
               <span>开始探索</span>
             </button>
             <div class="menu-actions-grid">
+              <button id="btn-social-hub" class="btn btn-pk" type="button">⚔ 好友 PK / 账号</button>
               <button id="btn-daily" class="btn btn-gold" type="button">⚡ 每日挑战</button>
               <button id="btn-endless" class="btn btn-accent" type="button">∞ 无尽奔袭</button>
               <button id="btn-levels" class="btn btn-secondary" type="button">关卡选择</button>
               <button id="btn-editor" class="btn btn-accent" type="button">✦ 关卡工坊</button>
               <button id="btn-records" class="btn btn-secondary" type="button">排行 / 好友榜</button>
               <button id="btn-achievements" class="btn btn-secondary" type="button">♛ 荣誉勋章</button>
-              <button id="btn-help" class="btn btn-secondary" type="button">游戏说明</button>
               <button id="btn-settings" class="btn btn-secondary" type="button">系统设置</button>
             </div>
+            <button id="btn-help" class="btn btn-ghost btn-sm" type="button">操作与机制说明</button>
           </div>
 
           <div class="menu-telemetry">
@@ -307,6 +316,126 @@
       </div>
     </div>
 
+    <!-- Account, Friends & PK Hub Modal -->
+    <div id="modal-social-hub" class="overlay modal-overlay" role="dialog" aria-modal="true" aria-labelledby="social-hub-title">
+      <div class="modal-card modal-wide">
+        <div class="modal-header">
+          <div>
+            <div class="modal-eyebrow">EXPLORER NETWORK // FRIENDS &amp; PK</div>
+            <h2 id="social-hub-title">账号中心 · 好友 PK 大厅</h2>
+          </div>
+          <button class="btn-close" type="button" data-close-modal aria-label="关闭">✕</button>
+        </div>
+
+        <div class="records-tabs">
+          <button id="tab-social-account" class="tab-btn is-active" type="button">账号注册 / 档案</button>
+          <button id="tab-social-friends" class="tab-btn" type="button">好友列表 / 发起 PK</button>
+          <button id="tab-social-pk" class="tab-btn" type="button">应战 PK / 对战记录</button>
+        </div>
+
+        <!-- Tab 1: Account Register / Login / Profile -->
+        <div id="pane-social-account">
+          <div id="auth-form-box" class="auth-box">
+            <p class="help-note" style="margin-top:0;margin-bottom:14px">注册独立游戏账号后将自动生成专属好友 ID（GS-XXXXXX），拥有独立存档、好友列表与 PK 胜负战绩。</p>
+            <div class="auth-grid">
+              <div>
+                <label class="field-label" for="auth-username">探索者用户名 (2~14字符)</label>
+                <input id="auth-username" class="text-input full-input" type="text" maxlength="14" placeholder="例如：ZeroRunner" />
+              </div>
+              <div>
+                <label class="field-label" for="auth-password">账号密码 (至少4位)</label>
+                <input id="auth-password" class="text-input full-input" type="password" maxlength="32" placeholder="输入密码" />
+              </div>
+            </div>
+            <div style="margin:12px 0">
+              <label class="field-label">选择科幻徽章头像（注册生效）</label>
+              <div id="avatar-picker" class="avatar-picker"></div>
+            </div>
+            <div class="auth-actions">
+              <button id="btn-auth-register" class="btn btn-primary" type="button">立即注册并登录</button>
+              <button id="btn-auth-login" class="btn btn-secondary" type="button">已有账号登录</button>
+            </div>
+          </div>
+
+          <div id="profile-box" class="profile-box" style="display:none">
+            <div class="profile-hero">
+              <div id="profile-avatar" class="profile-avatar">◈</div>
+              <div class="profile-meta">
+                <h3 id="profile-name">探索者</h3>
+                <div id="profile-code" class="profile-code">探索者 ID：GS-000000</div>
+              </div>
+              <button id="btn-auth-logout" class="btn btn-ghost btn-sm" type="button">退出账号</button>
+            </div>
+            <div id="profile-stats" class="records-summary" style="margin-top:14px"></div>
+            <div class="auth-actions" style="margin-top:12px">
+              <button id="btn-copy-friend-card" class="btn btn-primary" type="button">复制我的好友名片链接（发给好友添加）</button>
+            </div>
+          </div>
+        </div>
+
+        <!-- Tab 2: Friends List & Start PK -->
+        <div id="pane-social-friends" style="display:none">
+          <div class="editor-share-bar" style="margin-bottom:12px">
+            <input id="friend-input" class="text-input code-input" type="text" placeholder="粘贴好友名片码 (GSF1:...) / 好友链接 / 同机 ID" />
+            <button id="btn-add-friend" class="btn btn-primary btn-sm" type="button">+ 添加好友</button>
+          </div>
+          <div class="pk-level-bar">
+            <span>发起 PK 目标区域：</span>
+            <select id="pk-level-select" class="select-input"></select>
+          </div>
+          <div id="friends-list" class="friends-list"></div>
+        </div>
+
+        <!-- Tab 3: Accept PK Challenge & Battle History -->
+        <div id="pane-social-pk" style="display:none">
+          <div class="editor-share-bar" style="margin-bottom:14px">
+            <input id="pk-code-input" class="text-input code-input" type="text" placeholder="粘贴好友发来的 PK 战书码 (GSPK1:...) 或战书链接" />
+            <button id="btn-accept-pk-code" class="btn btn-gold btn-sm" type="button">⚔ 立即同屏应战</button>
+          </div>
+          <div class="table-wrap">
+            <table class="records-table">
+              <thead>
+                <tr>
+                  <th>PK 对手</th>
+                  <th>关卡</th>
+                  <th>比分（我 vs 对手）</th>
+                  <th>我方用时</th>
+                  <th>胜负</th>
+                </tr>
+              </thead>
+              <tbody id="pk-history-body"></tbody>
+            </table>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- PK Result / Challenge Ready Modal -->
+    <div id="modal-pk-result" class="overlay modal-overlay" role="dialog" aria-modal="true" aria-labelledby="pk-result-title">
+      <div class="modal-card modal-result">
+        <div class="result-top">
+          <div>
+            <div id="pk-result-eyebrow" class="modal-eyebrow">HEAD-TO-HEAD DUEL</div>
+            <h2 id="pk-result-title">PK 对决结果</h2>
+          </div>
+          <div id="pk-result-badge" class="complete-rank rank-S">WIN</div>
+        </div>
+
+        <div id="pk-result-compare" class="result-grid"></div>
+
+        <div style="margin-bottom:14px">
+          <label class="field-label">战书码（点击下方按钮自动复制直达应战链接）</label>
+          <input id="pk-code-output" class="text-input full-input code-input" type="text" readonly />
+        </div>
+
+        <div class="result-actions">
+          <button id="btn-pk-copy-link" class="btn btn-primary" type="button">复制 PK 战书链接发给好友</button>
+          <button id="btn-pk-rematch" class="btn btn-secondary" type="button">再战一局 (R)</button>
+          <button id="btn-pk-back-hub" class="btn btn-ghost" type="button">返回好友 PK 大厅</button>
+        </div>
+      </div>
+    </div>
+
     <!-- Achievements Modal -->
     <div id="modal-achievements" class="overlay modal-overlay" role="dialog" aria-modal="true" aria-labelledby="ach-modal-title">
       <div class="modal-card modal-wide">
@@ -488,6 +617,7 @@
   <!-- Modular scripts (compatible with both HTTP server and direct file:// launch) -->
   <script defer src="js/config.js"></script>
   <script defer src="js/social.js"></script>
+  <script defer src="js/account.js"></script>
   <script defer src="js/storage.js"></script>
   <script defer src="js/audio.js"></script>
   <script defer src="js/input.js"></script>

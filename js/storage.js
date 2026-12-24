@@ -29,9 +29,43 @@
   }
 
   class StorageManager {
-    constructor() {
-      this.key = GS.CONFIG.STORAGE_KEY;
+    constructor(customKey) {
+      this.key = customKey || GS.CONFIG.STORAGE_KEY;
       this.data = this.load();
+    }
+
+    switchStorageKey(newKey, migrateCurrentIfEmpty) {
+      const nextKey = newKey || GS.CONFIG.STORAGE_KEY;
+      if (nextKey === this.key) return;
+      const prevData = this.data;
+      this.key = nextKey;
+      const existingRaw = typeof localStorage !== 'undefined' ? localStorage.getItem(this.key) : null;
+      if (!existingRaw && migrateCurrentIfEmpty && prevData) {
+        this.data = JSON.parse(JSON.stringify(prevData));
+        this.save();
+      } else {
+        this.data = this.load();
+      }
+    }
+
+    static readStatsForKey(key) {
+      try {
+        if (typeof localStorage === 'undefined') return null;
+        const raw = localStorage.getItem(key);
+        if (!raw) return null;
+        const d = JSON.parse(raw);
+        let totalScore = 0;
+        if (d.levels) {
+          for (const id of Object.keys(d.levels)) totalScore += Number(d.levels[id].bestScore) || 0;
+        }
+        return {
+          totalScore,
+          unlockedLevel: Math.max(1, Number(d.unlockedLevel) || 1),
+          endlessBest: d.endless ? Number(d.endless.bestScore) || 0 : 0,
+        };
+      } catch (_err) {
+        return null;
+      }
     }
 
     load() {

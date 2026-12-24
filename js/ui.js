@@ -40,6 +40,10 @@
         achBannerDesc: id('ach-banner-desc'),
 
         screenMenu: id('screen-menu'),
+        menuAccountPill: id('menu-account-pill'),
+        menuAccountAvatar: id('menu-account-avatar'),
+        menuAccountName: id('menu-account-name'),
+        menuAccountCode: id('menu-account-code'),
         menuBestScore: id('menu-best-score'),
         menuRelicCount: id('menu-relic-count'),
         menuProgress: id('menu-progress'),
@@ -52,6 +56,33 @@
         modalRecords: id('modal-records'),
         modalEditor: id('modal-editor'),
         modalAchievements: id('modal-achievements'),
+        modalSocialHub: id('modal-social-hub'),
+        modalPkResult: id('modal-pk-result'),
+        tabSocialAccount: id('tab-social-account'),
+        tabSocialFriends: id('tab-social-friends'),
+        tabSocialPk: id('tab-social-pk'),
+        paneSocialAccount: id('pane-social-account'),
+        paneSocialFriends: id('pane-social-friends'),
+        paneSocialPk: id('pane-social-pk'),
+        authFormBox: id('auth-form-box'),
+        profileBox: id('profile-box'),
+        authUsername: id('auth-username'),
+        authPassword: id('auth-password'),
+        avatarPicker: id('avatar-picker'),
+        profileAvatar: id('profile-avatar'),
+        profileName: id('profile-name'),
+        profileCode: id('profile-code'),
+        profileStats: id('profile-stats'),
+        friendInput: id('friend-input'),
+        pkLevelSelect: id('pk-level-select'),
+        friendsList: id('friends-list'),
+        pkCodeInput: id('pk-code-input'),
+        pkHistoryBody: id('pk-history-body'),
+        pkResultEyebrow: id('pk-result-eyebrow'),
+        pkResultTitle: id('pk-result-title'),
+        pkResultBadge: id('pk-result-badge'),
+        pkResultCompare: id('pk-result-compare'),
+        pkCodeOutput: id('pk-code-output'),
         achGrid: id('ach-grid'),
         achProgress: id('ach-progress'),
         editorCanvas: id('editor-canvas'),
@@ -137,6 +168,8 @@
       click('btn-levels', () => this.openLevelSelect());
       click('btn-endless', () => this.game.startEndless());
       click('btn-daily', () => this.game.startDailyChallenge());
+      click('btn-social-hub', () => this.openSocialHub('friends'));
+      click('menu-account-pill', () => this.openSocialHub('account'));
       click('btn-editor', () => this.openEditor());
       click('btn-achievements', () => this.openAchievements());
       click('btn-help', () => this.openModal(this.els.modalHelp));
@@ -145,6 +178,128 @@
         this.openModal(this.els.modalSettings);
       });
       click('btn-records', () => this.openRecords('local'));
+
+      // Social / Account / Friends / PK Hub events
+      this._selectedAvatar = 0;
+      this._pendingFriendCode = null;
+      click('tab-social-account', () => this._switchSocialTab('account'));
+      click('tab-social-friends', () => this._switchSocialTab('friends'));
+      click('tab-social-pk', () => this._switchSocialTab('pk'));
+
+      if (this.els.avatarPicker && GS.AccountCodec) {
+        this.els.avatarPicker.innerHTML = GS.AccountCodec.AVATARS.map(
+          (av, idx) =>
+            `<button type="button" class="avatar-opt ${idx === 0 ? 'is-active' : ''}" data-avatar="${av.id}" style="color:${av.color}" title="${av.name}">${av.glyph}</button>`
+        ).join('');
+        this.els.avatarPicker.querySelectorAll('[data-avatar]').forEach((btn) => {
+          btn.addEventListener('click', () => {
+            this.game.audio.playUiClick();
+            this._selectedAvatar = Number(btn.dataset.avatar) || 0;
+            this.els.avatarPicker.querySelectorAll('[data-avatar]').forEach((b) => b.classList.remove('is-active'));
+            btn.classList.add('is-active');
+          });
+        });
+      }
+
+      click('btn-auth-register', () => {
+        try {
+          const u = this.els.authUsername ? this.els.authUsername.value : '';
+          const p = this.els.authPassword ? this.els.authPassword.value : '';
+          const acc = this.game.registerAccount(u, p, this._selectedAvatar);
+          if (this.els.authPassword) this.els.authPassword.value = '';
+          this._syncSettingsUI();
+          this._refreshMenuStats();
+          if (this._pendingFriendCode) {
+            try {
+              const { friend } = this.game.account.addFriend(this._pendingFriendCode);
+              this.showToast(`注册成功！已自动添加好友「${friend.username}」`);
+              this._pendingFriendCode = null;
+            } catch (_e) {
+              this.showToast(`注册成功！你的好友 ID：${acc.friendCode}`);
+            }
+          } else {
+            this.showToast(`注册成功！你的好友 ID：${acc.friendCode}`);
+          }
+          this._renderSocialHub();
+        } catch (err) {
+          this.showToast(err.message || '注册失败', 'danger');
+        }
+      });
+
+      click('btn-auth-login', () => {
+        try {
+          const u = this.els.authUsername ? this.els.authUsername.value : '';
+          const p = this.els.authPassword ? this.els.authPassword.value : '';
+          const acc = this.game.loginAccount(u, p);
+          if (this.els.authPassword) this.els.authPassword.value = '';
+          this._syncSettingsUI();
+          this._refreshMenuStats();
+          this.showToast(`欢迎回来，${acc.username}！`);
+          this._renderSocialHub();
+        } catch (err) {
+          this.showToast(err.message || '登录失败', 'danger');
+        }
+      });
+
+      click('btn-auth-logout', () => {
+        this.game.logoutAccount();
+        this._syncSettingsUI();
+        this._refreshMenuStats();
+        this.showToast('已退出登录，当前为游客模式');
+        this._renderSocialHub();
+      });
+
+      click('btn-copy-friend-card', () => {
+        const user = this.game.account.getCurrentUser();
+        if (!user || !GS.AccountCodec) return;
+        const stats = this.game.getMyProfileStats();
+        const card = GS.AccountCodec.encodeFriendCard(Object.assign({}, user, stats));
+        const url = GS.AccountCodec.buildFriendUrl(card);
+        const text = `【GRAVITY SHIFT · 零界引力】来加我游戏好友一起 PK！\n探索者：${user.username} (${user.friendCode})\n点击直达加好友：${url}\n或复制名片码：${card}`;
+        if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(text).catch(() => {});
+        this.showToast('好友名片链接与名片码已复制，快发给好友吧！');
+      });
+
+      click('btn-add-friend', () => {
+        try {
+          const raw = this.els.friendInput ? this.els.friendInput.value : '';
+          const { friend, updated } = this.game.account.addFriend(raw, (fc) =>
+            GS.StorageManager.readStatsForKey(`${GS.CONFIG.STORAGE_KEY}_u_${fc}`)
+          );
+          if (this.els.friendInput) this.els.friendInput.value = '';
+          this.showToast(updated ? `已更新好友「${friend.username}」战绩档案` : `添加好友成功：${friend.username} (${friend.friendCode})`);
+          this._renderSocialHub();
+        } catch (err) {
+          this.showToast(err.message || '添加好友失败', 'danger');
+        }
+      });
+
+      click('btn-accept-pk-code', () => {
+        try {
+          const raw = this.els.pkCodeInput ? this.els.pkCodeInput.value : '';
+          const pkData = GS.AccountCodec.decodePkChallenge(raw);
+          if (this.els.pkCodeInput) this.els.pkCodeInput.value = '';
+          this.game.acceptPkChallenge(pkData);
+        } catch (err) {
+          this.showToast(err.message || '战书解析失败', 'danger');
+        }
+      });
+
+      click('btn-pk-copy-link', () => {
+        if (!this.game.lastPkCode || !GS.AccountCodec) return;
+        const url = GS.AccountCodec.buildPkUrl(this.game.lastPkCode);
+        const user = this.game.account.getCurrentUser();
+        const name = user ? user.username : this.game.storage.getSettings().playerName || '探索者';
+        const text = `【GRAVITY SHIFT · 好友 PK 战书】${name} 向你发起实时幽灵竞速对决！\n点开直达应战：${url}\n或粘贴战书码：${this.game.lastPkCode}`;
+        if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(text).catch(() => {});
+        this.showToast('PK 战书链接已复制！发给好友即可同屏幽灵对决');
+      });
+
+      click('btn-pk-rematch', () => this.game.restartLevel());
+      click('btn-pk-back-hub', () => {
+        this.game.returnToMenu();
+        this.openSocialHub('friends');
+      });
 
       // Records tabs & Friend Challenge import
       click('tab-local-records', () => this._switchRecordsTab('local'));
@@ -340,6 +495,8 @@
         this.els.modalRecords,
         this.els.modalEditor,
         this.els.modalAchievements,
+        this.els.modalSocialHub,
+        this.els.modalPkResult,
         this.els.modalPause,
         this.els.modalComplete,
         this.els.modalFailed,
@@ -356,6 +513,8 @@
         this.els.modalRecords,
         this.els.modalEditor,
         this.els.modalAchievements,
+        this.els.modalSocialHub,
+        this.els.modalPkResult,
       ].forEach((el) => {
         if (el) el.classList.remove('is-open');
       });
@@ -442,6 +601,175 @@
       if (this.els.menuBestScore) this.els.menuBestScore.textContent = String(best);
       if (this.els.menuRelicCount) this.els.menuRelicCount.textContent = `${relics} / ${GS.LEVELS.length}`;
       if (this.els.menuProgress) this.els.menuProgress.textContent = `${unlocked} / ${GS.LEVELS.length}`;
+
+      const user = this.game.account ? this.game.account.getCurrentUser() : null;
+      const avs = GS.AccountCodec ? GS.AccountCodec.AVATARS : [];
+      if (this.els.menuAccountAvatar && this.els.menuAccountName && this.els.menuAccountCode) {
+        if (user) {
+          const av = avs[user.avatar] || avs[0] || { glyph: '◈', color: '#00e5ff' };
+          this.els.menuAccountAvatar.textContent = av.glyph;
+          this.els.menuAccountAvatar.style.color = av.color;
+          this.els.menuAccountName.textContent = user.username;
+          this.els.menuAccountCode.textContent = user.friendCode;
+        } else {
+          this.els.menuAccountAvatar.textContent = '○';
+          this.els.menuAccountAvatar.style.color = '#94a3b8';
+          this.els.menuAccountName.textContent = '游客模式';
+          this.els.menuAccountCode.textContent = '点击注册 / 登录';
+        }
+      }
+    }
+
+    openSocialHub(tab, pendingFriendCode) {
+      if (pendingFriendCode) this._pendingFriendCode = pendingFriendCode;
+      this._renderSocialHub();
+      this._switchSocialTab(tab || 'account');
+      this.openModal(this.els.modalSocialHub);
+    }
+
+    _switchSocialTab(tab) {
+      const isAcc = tab === 'account';
+      const isFr = tab === 'friends';
+      const isPk = tab === 'pk';
+      if (this.els.tabSocialAccount) this.els.tabSocialAccount.classList.toggle('is-active', isAcc);
+      if (this.els.tabSocialFriends) this.els.tabSocialFriends.classList.toggle('is-active', isFr);
+      if (this.els.tabSocialPk) this.els.tabSocialPk.classList.toggle('is-active', isPk);
+      if (this.els.paneSocialAccount) this.els.paneSocialAccount.style.display = isAcc ? 'block' : 'none';
+      if (this.els.paneSocialFriends) this.els.paneSocialFriends.style.display = isFr ? 'block' : 'none';
+      if (this.els.paneSocialPk) this.els.paneSocialPk.style.display = isPk ? 'block' : 'none';
+    }
+
+    _renderSocialHub() {
+      const user = this.game.account.getCurrentUser();
+      const avs = GS.AccountCodec ? GS.AccountCodec.AVATARS : [];
+
+      if (this.els.authFormBox && this.els.profileBox) {
+        this.els.authFormBox.style.display = user ? 'none' : 'block';
+        this.els.profileBox.style.display = user ? 'block' : 'none';
+      }
+
+      if (user) {
+        const av = avs[user.avatar] || avs[0];
+        const stats = this.game.getMyProfileStats();
+        const hist = this.game.account.getPkHistory();
+        const wins = hist.filter((h) => h.outcome === 'WIN').length;
+        const losses = hist.filter((h) => h.outcome === 'LOSE').length;
+        if (this.els.profileAvatar) {
+          this.els.profileAvatar.textContent = av.glyph;
+          this.els.profileAvatar.style.color = av.color;
+        }
+        if (this.els.profileName) this.els.profileName.textContent = user.username;
+        if (this.els.profileCode) this.els.profileCode.textContent = `探索者 ID：${user.friendCode}`;
+        if (this.els.profileStats) {
+          this.els.profileStats.innerHTML = `
+            <div class="stat-chip"><span>剧情总分</span><strong>${stats.totalScore}</strong></div>
+            <div class="stat-chip"><span>无尽纪录</span><strong>${stats.endlessBest}</strong></div>
+            <div class="stat-chip"><span>PK 战绩</span><strong>${wins} 胜 / ${losses} 负</strong></div>
+          `;
+        }
+      }
+
+      // Populate PK level selector once
+      if (this.els.pkLevelSelect && this.els.pkLevelSelect.options.length === 0) {
+        GS.LEVELS.forEach((lvl, idx) => {
+          const opt = document.createElement('option');
+          opt.value = String(idx);
+          opt.textContent = `${lvl.code} · ${lvl.name}`;
+          this.els.pkLevelSelect.appendChild(opt);
+        });
+      }
+
+      // Render Friends List
+      if (this.els.friendsList) {
+        const friends = this.game.account.getFriends();
+        this.els.friendsList.innerHTML = '';
+        friends.forEach((f) => {
+          const av = avs[f.avatar] || avs[0];
+          const row = document.createElement('div');
+          row.className = 'friend-card';
+          row.innerHTML = `
+            <div class="friend-left">
+              <div class="friend-avatar" style="color:${av.color}">${av.glyph}</div>
+              <div>
+                <div class="friend-name">${f.username} ${f.isTrainer ? '<span class="tag tag-gold">实时陪练</span>' : ''}</div>
+                <div class="friend-meta">${f.friendCode} · 战力 ${f.totalScore || 0} · PK ${f.wins || 0}胜 ${f.losses || 0}负</div>
+              </div>
+            </div>
+            <div class="friend-actions">
+              <button class="btn btn-gold btn-sm" type="button" data-pk-friend="${f.friendCode}">⚔ 发起 PK</button>
+              ${f.isTrainer ? '' : `<button class="btn btn-ghost btn-sm" type="button" data-del-friend="${f.friendCode}">移除</button>`}
+            </div>
+          `;
+          row.querySelector('[data-pk-friend]').addEventListener('click', () => {
+            this.game.audio.playUiClick();
+            const lvlIdx = this.els.pkLevelSelect ? Number(this.els.pkLevelSelect.value) || 0 : 0;
+            this.game.startPkChallenge(f, lvlIdx);
+          });
+          const delBtn = row.querySelector('[data-del-friend]');
+          if (delBtn) {
+            delBtn.addEventListener('click', () => {
+              this.game.audio.playUiClick();
+              this.game.account.removeFriend(f.friendCode);
+              this._renderSocialHub();
+            });
+          }
+          this.els.friendsList.appendChild(row);
+        });
+      }
+
+      // Render PK History
+      if (this.els.pkHistoryBody) {
+        const hist = this.game.account.getPkHistory();
+        if (!hist.length) {
+          this.els.pkHistoryBody.innerHTML = '<tr><td colspan="5" class="empty-row">暂无好友 PK 记录，快去向好友或「零界教官 ARIA」发起一场对决吧！</td></tr>';
+        } else {
+          this.els.pkHistoryBody.innerHTML = hist
+            .map((h) => {
+              const tag = h.outcome === 'WIN' ? '<span class="rank-pill rank-S">胜</span>' : h.outcome === 'LOSE' ? '<span class="tag tag-red">负</span>' : '<span class="rank-pill rank-C">平</span>';
+              return `<tr><td>${h.opponent}</td><td>第 ${h.levelId} 关</td><td class="num-accent">${h.myScore} vs ${h.oppScore}</td><td>${h.myTime}s</td><td>${tag}</td></tr>`;
+            })
+            .join('');
+        }
+      }
+    }
+
+    showPkResult(info) {
+      if (info.kind === 'SEND') {
+        if (this.els.pkResultEyebrow) this.els.pkResultEyebrow.textContent = 'PK CHALLENGE READY';
+        if (this.els.pkResultTitle) this.els.pkResultTitle.textContent = `向「${info.targetName}」的战书已录制完成`;
+        if (this.els.pkResultBadge) {
+          this.els.pkResultBadge.textContent = '⚔';
+          this.els.pkResultBadge.className = 'complete-rank rank-A';
+        }
+        if (this.els.pkResultCompare) {
+          this.els.pkResultCompare.innerHTML = `
+            <div class="result-stat"><span>挑战关卡</span><strong>第 ${info.myResult.levelId} 关 · ${info.myResult.levelName}</strong></div>
+            <div class="result-stat"><span>你的擂主得分</span><strong class="text-cyan">${info.myResult.score}</strong></div>
+            <div class="result-stat"><span>通关用时</span><strong>${formatTime(info.myResult.time)}</strong></div>
+            <div class="result-stat"><span>死亡次数</span><strong>${info.myResult.deaths}</strong></div>
+          `;
+        }
+      } else {
+        const winText = info.outcome === 'WIN' ? 'PK 胜利 · 击败对手！' : info.outcome === 'LOSE' ? 'PK 惜败 · 再接再厉' : 'PK 平局 · 势均力敌';
+        const rankCls = info.outcome === 'WIN' ? 'rank-S' : info.outcome === 'LOSE' ? 'rank-C' : 'rank-A';
+        const badgeTxt = info.outcome === 'WIN' ? 'WIN' : info.outcome === 'LOSE' ? 'LOSE' : 'DRAW';
+        if (this.els.pkResultEyebrow) this.els.pkResultEyebrow.textContent = 'HEAD-TO-HEAD DUEL RESULT';
+        if (this.els.pkResultTitle) this.els.pkResultTitle.textContent = winText;
+        if (this.els.pkResultBadge) {
+          this.els.pkResultBadge.textContent = badgeTxt;
+          this.els.pkResultBadge.className = 'complete-rank pk-badge-sm ' + rankCls;
+        }
+        if (this.els.pkResultCompare) {
+          this.els.pkResultCompare.innerHTML = `
+            <div class="result-stat"><span>你的得分</span><strong class="text-cyan">${info.myResult.score}</strong></div>
+            <div class="result-stat"><span>${info.opponent.challengerName} 得分</span><strong class="val-gold">${info.opponent.score}</strong></div>
+            <div class="result-stat"><span>你的用时</span><strong>${formatTime(info.myResult.time)}</strong></div>
+            <div class="result-stat"><span>对手用时</span><strong>${formatTime(info.opponent.time)}</strong></div>
+          `;
+        }
+      }
+      if (this.els.pkCodeOutput) this.els.pkCodeOutput.value = info.pkCode || '';
+      if (this.els.modalPkResult) this.els.modalPkResult.classList.add('is-open');
     }
 
     showMenu() {
@@ -607,6 +935,19 @@
           this.els.hudProgressBar.style.width = Math.max(8, Math.round(cyclePct)) + '%';
         }
         if (this.els.hudCrystals) this.els.hudCrystals.textContent = String(world.crystalsCollected);
+      } else if (this.game.mode === 'PK_ACCEPT' && this.game.activePkChallenge) {
+        const startX = world.spawn.x;
+        const endX = world.portal.x;
+        const myPct = Math.max(0, Math.min(100, Math.round(((p.x - startX) / Math.max(1, endX - startX)) * 100)));
+        const gp = this.game.ghostPose;
+        const oppPct = gp
+          ? Math.max(0, Math.min(100, Math.round(((gp.x - startX) / Math.max(1, endX - startX)) * 100)))
+          : 0;
+        if (this.els.hudProgressLabel) {
+          this.els.hudProgressLabel.textContent = `⚔ PK · 对手 ${oppPct}%`;
+        }
+        if (this.els.hudProgressText) this.els.hudProgressText.textContent = `你 ${myPct}%`;
+        if (this.els.hudProgressBar) this.els.hudProgressBar.style.width = myPct + '%';
       } else {
         if (this.els.hudProgressLabel) this.els.hudProgressLabel.textContent = '区域进度';
         const startX = world.spawn.x;

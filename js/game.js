@@ -6,17 +6,21 @@
     constructor(canvas, ui) {
       this.canvas = canvas;
       this.ui = ui;
-      this.storage = new GS.StorageManager();
+      this.account = new GS.AccountManager();
+      this.storage = new GS.StorageManager(this.account.getActiveStorageKey());
       this.audio = new GS.AudioManager(this.storage.getSettings());
       this.input = new GS.InputManager();
       this.particles = new GS.ParticleSystem();
       this.renderer = new GS.Renderer(canvas);
 
       this.state = GS.CONFIG.STATE.MENU;
-      this.mode = 'CAMPAIGN'; // 'CAMPAIGN' | 'ENDLESS' | 'DAILY' | 'CUSTOM'
+      this.mode = 'CAMPAIGN'; // 'CAMPAIGN' | 'ENDLESS' | 'DAILY' | 'CUSTOM' | 'PK_CHALLENGE' | 'PK_ACCEPT'
       this.currentLevelIndex = 0;
       this.customLevelDef = null;
       this.lastChallengeEntry = null;
+      this.activePkTargetFriend = null;
+      this.activePkChallenge = null;
+      this.lastPkCode = '';
       this.endless = new GS.EndlessManager();
       this.world = null;
 
@@ -87,9 +91,85 @@
           this.ui.showToast(`已载入好友自制关卡「${parsed.title}」`);
           this.startCustomLevel(def);
         }
+        const friendCode = params.get('friend');
+        if (friendCode && GS.AccountCodec) {
+          if (this.account.getCurrentUser()) {
+            const { friend } = this.account.addFriend(friendCode, (fc) =>
+              GS.StorageManager.readStatsForKey(`${GS.CONFIG.STORAGE_KEY}_u_${fc}`)
+            );
+            this.ui.showToast(`已添加好友「${friend.username}」(${friend.friendCode})！`);
+            this.ui.openSocialHub('friends');
+          } else {
+            this.ui.openSocialHub('account', friendCode);
+            this.ui.showToast('检测到好友名片链接，注册/登录后即可自动添加！');
+          }
+        }
+        const pkCode = params.get('pk');
+        if (pkCode && GS.AccountCodec) {
+          const pkData = GS.AccountCodec.decodePkChallenge(pkCode);
+          this.ui.showToast(`收到「${pkData.challengerName}」的 PK 战书！`);
+          this.acceptPkChallenge(pkData);
+        }
       } catch (_err) {
         // Ignore malformed share query strings gracefully
       }
+    }
+
+    registerAccount(username, password, avatarIndex) {
+      const wasGuest = !this.account.getCurrentUser();
+      const acc = this.account.register(username, password, avatarIndex);
+      this.storage.switchStorageKey(this.account.getActiveStorageKey(), wasGuest);
+      this.storage.updateSettings({ playerName: acc.username });
+      this.audio.applySettings(this.storage.getSettings());
+      return acc;
+    }
+
+    loginAccount(username, password) {
+      const acc = this.account.login(username, password);
+      this.storage.switchStorageKey(this.account.getActiveStorageKey(), false);
+      this.storage.updateSettings({ playerName: acc.username });
+      this.audio.applySettings(this.storage.getSettings());
+      return acc;
+    }
+
+    logoutAccount() {
+      this.account.logout();
+      this.storage.switchStorageKey(this.account.getActiveStorageKey(), false);
+      this.audio.applySettings(this.storage.getSettings());
+    }
+
+    getMyProfileStats() {
+      return {
+        totalScore: this.storage.getTotalBestScore(),
+        unlockedLevel: this.storage.getUnlockedLevel(),
+        endlessBest: this.storage.getEndlessStats().bestScore,
+      };
+    }
+
+    startPkChallenge(friend, levelIndex) {
+      const idx = Math.max(0, Math.min(GS.LEVELS.length - 1, levelIndex));
+      this.currentLevelIndex = idx;
+      if (friend && friend.isTrainer && GS.AccountCodec) {
+        // Built-in sparring trainer immediately runs a live head-to-head ghost duel!
+        const trainerPk = GS.AccountCodec.buildTrainerPkChallenge(GS.LEVELS[idx].id);
+        this.acceptPkChallenge(trainerPk);
+        return;
+      }
+      this.mode = 'PK_CHALLENGE';
+      this.activePkTargetFriend = friend || null;
+      this.activePkChallenge = null;
+      this._launchWorld(GS.LEVELS[idx], GS.PhysicsEngine.createWorld(GS.LEVELS[idx]));
+      this.ui.showToast(`正在录制向「${friend ? friend.username : '好友'}」发起的 PK 战书…`);
+    }
+
+    acceptPkChallenge(pkData) {
+      const idx = Math.max(0, Math.min(GS.LEVELS.length - 1, (pkData.levelId || 1) - 1));
+      this.mode = 'PK_ACCEPT';
+      this.currentLevelIndex = idx;
+      this.activePkChallenge = pkData;
+      this.activePkTargetFriend = null;
+      this._launchWorld(GS.LEVELS[idx], GS.PhysicsEngine.createWorld(GS.LEVELS[idx]));
+      this.ui.showToast(`PK 对决开始！对手：${pkData.challengerName}（目标 ${pkData.score} 分）`);
     }
 
     unlockAchievement(id) {
@@ -173,7 +253,16 @@
       this.world = world;
       this.ghostRecording = [];
       this.ghostSampleTimer = 0;
-      this.activeGhost = this.mode === 'CAMPAIGN' ? this.storage.getGhost(levelDef.id) : null;
+      if (this.mode === 'PK_ACCEPT' && this.activePkChallenge) {
+        this.activeGhost = {
+          time: this.activePkChallenge.time,
+          samples: this.activePkChallenge.ghost,
+          isRival: true,
+          label: `PK · ${this.activePkChallenge.challengerName}`,
+        };
+      } else {
+        this.activeGhost = this.mode === 'CAMPAIGN' ? this.storage.getGhost(levelDef.id) : null;
+      }
       this.ghostPose = null;
       this._recordGhostSample(true);
 
@@ -195,6 +284,10 @@
         this.startDailyChallenge();
       } else if (this.mode === 'CUSTOM' && this.customLevelDef) {
         this.startCustomLevel(this.customLevelDef);
+      } else if (this.mode === 'PK_ACCEPT' && this.activePkChallenge) {
+        this.acceptPkChallenge(this.activePkChallenge);
+      } else if (this.mode === 'PK_CHALLENGE') {
+        this.startPkChallenge(this.activePkTargetFriend, this.currentLevelIndex);
       } else {
         this.startLevel(this.currentLevelIndex);
       }
@@ -445,7 +538,8 @@
     }
 
     _updateGhostPose() {
-      if (!this.world || !this.activeGhost || !this.storage.getSettings().showGhost) {
+      const isRival = Boolean(this.activeGhost && this.activeGhost.isRival);
+      if (!this.world || !this.activeGhost || (!isRival && !this.storage.getSettings().showGhost)) {
         this.ghostPose = null;
         return;
       }
@@ -466,6 +560,8 @@
           flipVisual: last[4],
           gravityDir: last[5],
           finished: true,
+          isRival,
+          label: this.activeGhost.label || 'GHOST',
         };
         return;
       }
@@ -492,6 +588,8 @@
         flipVisual: a[4] + (b[4] - a[4]) * frac,
         gravityDir: b[5],
         finished: false,
+        isRival,
+        label: this.activeGhost.label || 'GHOST',
       };
     }
 
@@ -506,6 +604,56 @@
       const result = GS.PhysicsEngine.evaluateClear(this.world);
       if (this.mode === 'CUSTOM') {
         this.ui.showLevelComplete(result, false, false, true);
+        return;
+      }
+
+      // PK Challenge Recording Mode -> generate GSPK1 challenge code to send to friend!
+      if (this.mode === 'PK_CHALLENGE' && GS.AccountCodec) {
+        const user = this.account.getCurrentUser();
+        const pkCode = GS.AccountCodec.encodePkChallenge({
+          challengerCode: user ? user.friendCode : 'GS-GUEST',
+          challengerName: user ? user.username : this.storage.getSettings().playerName || '探索者',
+          challengerAvatar: user ? user.avatar : 0,
+          levelId: result.levelId,
+          score: result.score,
+          time: result.time,
+          deaths: result.deaths,
+          rank: result.rank,
+          ghost: this.ghostRecording,
+        });
+        this.lastPkCode = pkCode;
+        this.ui.showPkResult({
+          kind: 'SEND',
+          targetName: this.activePkTargetFriend ? this.activePkTargetFriend.username : '好友',
+          myResult: result,
+          pkCode,
+        });
+        return;
+      }
+
+      // PK Accept Live Duel Mode -> compare score/time, record W/L & offer counter-PK!
+      if (this.mode === 'PK_ACCEPT' && this.activePkChallenge && GS.AccountCodec) {
+        const outcome = this.account.recordPkOutcome(this.activePkChallenge, result);
+        const user = this.account.getCurrentUser();
+        const counterCode = GS.AccountCodec.encodePkChallenge({
+          challengerCode: user ? user.friendCode : 'GS-GUEST',
+          challengerName: user ? user.username : this.storage.getSettings().playerName || '探索者',
+          challengerAvatar: user ? user.avatar : 0,
+          levelId: result.levelId,
+          score: result.score,
+          time: result.time,
+          deaths: result.deaths,
+          rank: result.rank,
+          ghost: this.ghostRecording,
+        });
+        this.lastPkCode = counterCode;
+        this.ui.showPkResult({
+          kind: 'DUEL',
+          outcome,
+          opponent: this.activePkChallenge,
+          myResult: result,
+          pkCode: counterCode,
+        });
         return;
       }
       const { isNewBest } = this.storage.recordLevelClear(result, GS.LEVELS.length);

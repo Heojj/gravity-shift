@@ -555,6 +555,219 @@ body {
   box-shadow: 0 0 22px rgba(251, 191, 36, 0.3);
 }
 
+.btn-pk {
+  background: linear-gradient(135deg, rgba(255, 42, 109, 0.28), rgba(168, 85, 247, 0.28));
+  border-color: rgba(255, 42, 109, 0.62);
+  color: #ffe4e6;
+}
+
+.btn-pk:hover {
+  border-color: #fb7185;
+  box-shadow: 0 0 22px rgba(255, 42, 109, 0.32);
+}
+
+.account-pill {
+  position: absolute;
+  top: 20px;
+  right: 24px;
+  z-index: 35;
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  padding: 8px 14px;
+  border-radius: 99px;
+  background: rgba(8, 16, 36, 0.84);
+  border: 1px solid rgba(0, 229, 255, 0.38);
+  color: var(--text-main);
+  cursor: pointer;
+  backdrop-filter: blur(10px);
+  transition: border-color 0.16s ease, transform 0.12s ease, box-shadow 0.16s ease;
+}
+
+.account-pill:hover {
+  border-color: var(--cyan);
+  transform: translateY(-1px);
+  box-shadow: 0 6px 20px rgba(0, 229, 255, 0.22);
+}
+
+.account-pill-avatar {
+  width: 30px;
+  height: 30px;
+  border-radius: 50%;
+  background: rgba(15, 23, 42, 0.9);
+  border: 1px solid rgba(148, 163, 184, 0.3);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 16px;
+  font-weight: 800;
+}
+
+.account-pill-info {
+  display: flex;
+  flex-direction: column;
+  text-align: left;
+  line-height: 1.2;
+}
+
+.account-pill-info strong {
+  font-size: 13px;
+}
+
+.account-pill-info small {
+  font-size: 11px;
+  color: var(--cyan-soft);
+}
+
+.field-label {
+  display: block;
+  font-size: 12px;
+  color: var(--text-muted);
+  margin-bottom: 6px;
+}
+
+.full-input {
+  width: 100%;
+}
+
+.auth-grid {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 12px;
+}
+
+.avatar-picker {
+  display: flex;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.avatar-opt {
+  width: 40px;
+  height: 40px;
+  border-radius: 10px;
+  border: 1px solid rgba(148, 163, 184, 0.28);
+  background: rgba(12, 22, 44, 0.85);
+  font-size: 20px;
+  cursor: pointer;
+  transition: transform 0.12s ease, border-color 0.15s ease;
+}
+
+.avatar-opt.is-active {
+  border-color: var(--cyan);
+  background: rgba(0, 229, 255, 0.18);
+  transform: scale(1.06);
+}
+
+.auth-actions {
+  display: flex;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+
+.profile-hero {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  padding: 14px;
+  border-radius: 14px;
+  background: rgba(6, 13, 28, 0.72);
+  border: 1px solid rgba(0, 229, 255, 0.26);
+}
+
+.profile-avatar {
+  width: 52px;
+  height: 52px;
+  border-radius: 14px;
+  background: rgba(15, 23, 42, 0.9);
+  border: 1px solid rgba(0, 229, 255, 0.45);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 26px;
+  font-weight: 900;
+}
+
+.profile-meta {
+  flex: 1;
+}
+
+.profile-code {
+  font-size: 12px;
+  color: var(--cyan-soft);
+  margin-top: 3px;
+  font-family: ui-monospace, SFMono-Regular, Consolas, monospace;
+}
+
+.pk-level-bar {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin-bottom: 12px;
+  font-size: 13px;
+  color: var(--text-muted);
+}
+
+.friends-list {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  max-height: 290px;
+  overflow-y: auto;
+}
+
+.friend-card {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 12px 14px;
+  border-radius: 12px;
+  background: rgba(10, 18, 36, 0.84);
+  border: 1px solid rgba(148, 163, 184, 0.2);
+}
+
+.friend-left {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+
+.friend-avatar {
+  width: 38px;
+  height: 38px;
+  border-radius: 10px;
+  background: rgba(15, 23, 42, 0.9);
+  border: 1px solid rgba(148, 163, 184, 0.28);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 18px;
+  font-weight: 900;
+}
+
+.friend-name {
+  font-size: 14px;
+  font-weight: 700;
+}
+
+.friend-meta {
+  font-size: 12px;
+  color: var(--text-muted);
+  margin-top: 2px;
+}
+
+.friend-actions {
+  display: flex;
+  gap: 8px;
+  flex-shrink: 0;
+}
+
+.pk-badge-sm {
+  font-size: 20px !important;
+  letter-spacing: 0.04em;
+}
+
 .short-name-input {
   width: 150px;
 }

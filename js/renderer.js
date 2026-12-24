@@ -1273,36 +1273,51 @@
     _drawGhost(ctx, g, time) {
       const cx = g.x + g.w * 0.5;
       const cy = g.y + g.h * 0.5;
-      const flicker = 0.32 + 0.08 * Math.sin(time * 8);
+      const isRival = Boolean(g.isRival);
+      const flicker = (isRival ? 0.56 : 0.32) + 0.1 * Math.sin(time * 8);
+      const strokeCol = isRival ? '#fbbf24' : '#67e8f9';
+      const fillCol = isRival ? 'rgba(255, 42, 109, 0.34)' : 'rgba(0, 229, 255, 0.26)';
+      const visorCol = isRival ? '#fef08a' : '#e0f2fe';
 
       ctx.save();
       ctx.translate(cx, cy);
-      ctx.globalAlpha = g.finished ? 0.16 : flicker;
 
-      // Translucent holographic silhouette
+      // Rival golden-crimson aura for instant readability in PK duels
+      if (isRival && !g.finished) {
+        const aura = ctx.createRadialGradient(0, 0, 4, 0, 0, 30);
+        aura.addColorStop(0, 'rgba(255, 42, 109, 0.35)');
+        aura.addColorStop(1, 'rgba(251, 191, 36, 0)');
+        ctx.fillStyle = aura;
+        ctx.beginPath();
+        ctx.arc(0, 0, 30, 0, Math.PI * 2);
+        ctx.fill();
+      }
+
+      ctx.globalAlpha = g.finished ? 0.22 : flicker;
+
       const visualScaleY = Math.abs(g.flipVisual) < 0.14 ? (g.flipVisual >= 0 ? 0.14 : -0.14) : g.flipVisual;
       ctx.save();
       ctx.scale(g.facing, visualScaleY);
 
-      ctx.strokeStyle = '#67e8f9';
-      ctx.fillStyle = 'rgba(0, 229, 255, 0.26)';
-      ctx.lineWidth = 1.6;
+      ctx.strokeStyle = strokeCol;
+      ctx.fillStyle = fillCol;
+      ctx.lineWidth = isRival ? 2 : 1.6;
       this._roundRect(ctx, -9, -18, 18, 13, 5);
       ctx.fill();
       ctx.stroke();
       this._roundRect(ctx, -8, -5, 16, 14, 4);
       ctx.fill();
       ctx.stroke();
-      ctx.fillStyle = '#e0f2fe';
+      ctx.fillStyle = visorCol;
       ctx.fillRect(0, -13, 6, 3);
       ctx.restore();
 
-      // Subtle GHOST micro label
-      ctx.globalAlpha = g.finished ? 0.2 : 0.65;
-      ctx.font = '700 9px "Segoe UI", sans-serif';
+      // Label tag
+      ctx.globalAlpha = g.finished ? 0.35 : 0.92;
+      ctx.font = '700 10px "Segoe UI", "PingFang SC", sans-serif';
       ctx.textAlign = 'center';
-      ctx.fillStyle = '#67e8f9';
-      ctx.fillText('GHOST', 0, -25);
+      ctx.fillStyle = strokeCol;
+      ctx.fillText(g.label || 'GHOST', 0, -25);
       ctx.restore();
     }
 
