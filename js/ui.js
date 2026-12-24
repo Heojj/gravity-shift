@@ -37,6 +37,8 @@
         hudDeathsWrap: id('hud-deaths-wrap'),
         hudDeaths: id('hud-deaths'),
         hudToast: id('hud-toast'),
+        raceCountdown: id('race-countdown'),
+        hudRaceStandings: id('hud-race-standings'),
         achBanner: id('ach-banner'),
         achBannerIcon: id('ach-banner-icon'),
         achBannerTitle: id('ach-banner-title'),
@@ -64,6 +66,22 @@
         modalSocialHub: id('modal-social-hub'),
         modalPkResult: id('modal-pk-result'),
         modalCharacters: id('modal-characters'),
+        modalLiveRoom: id('modal-live-room'),
+        modalLiveResult: id('modal-live-result'),
+        liveRoomStatusPill: id('live-room-status-pill'),
+        liveEntryPane: id('live-entry-pane'),
+        liveLobbyPane: id('live-lobby-pane'),
+        liveLevelSelect: id('live-level-select'),
+        liveLobbyLevelSelect: id('live-lobby-level-select'),
+        liveRoomCodeInput: id('live-room-code-input'),
+        liveRoomCodeDisplay: id('live-room-code-display'),
+        liveRosterList: id('live-roster-list'),
+        liveLobbyHint: id('live-lobby-hint'),
+        btnLiveReady: id('btn-live-ready'),
+        btnLiveStart: id('btn-live-start'),
+        liveResultTitle: id('live-result-title'),
+        liveResultPlace: id('live-result-place'),
+        livePodiumList: id('live-podium-list'),
         charGrid: id('char-grid'),
         charCurrentLabel: id('char-current-label'),
         charTacticalToggle: id('char-tactical-toggle'),
@@ -186,6 +204,7 @@
       click('btn-levels', () => this.openLevelSelect());
       click('btn-endless', () => this.game.startEndless());
       click('btn-daily', () => this.game.startDailyChallenge());
+      click('btn-live-race', () => this.openLiveRoomModal());
       click('btn-social-hub', () => this.openSocialHub('friends'));
       click('btn-characters', () => this.openCharacterSelect());
       click('menu-account-pill', () => this.openSocialHub('account'));
@@ -351,6 +370,69 @@
         this.game.returnToMenu();
         this.openSocialHub('friends');
       });
+
+      // Live Realtime Room Race bindings
+      click('btn-live-create', async () => {
+        try {
+          const lvlIdx = this.els.liveLevelSelect ? Number(this.els.liveLevelSelect.value) || 0 : 0;
+          this.showToast('正在连接云端实时房间…');
+          const snap = await this.game.createLiveRoomAsync(lvlIdx);
+          this.showToast(`实时房间 ${snap.roomCode} 创建成功！快发给好友加入`);
+          this.onRealtimeState(snap);
+        } catch (err) {
+          this.showToast(err.message || '创建房间失败', 'danger');
+        }
+      });
+
+      click('btn-live-join', async () => {
+        try {
+          const raw = this.els.liveRoomCodeInput ? this.els.liveRoomCodeInput.value : '';
+          this.showToast('正在加入好友实时房间…');
+          const snap = await this.game.joinLiveRoomAsync(raw);
+          if (this.els.liveRoomCodeInput) this.els.liveRoomCodeInput.value = '';
+          this.showToast(`已加入房间 ${snap.roomCode}！`);
+          this.onRealtimeState(snap);
+        } catch (err) {
+          this.showToast(err.message || '加入房间失败', 'danger');
+        }
+      });
+
+      click('btn-live-copy-invite', () => {
+        if (!this.game.realtime || !this.game.realtime.roomCode) return;
+        const code = this.game.realtime.roomCode;
+        const url = GS.RealtimeCodec ? GS.RealtimeCodec.buildRoomUrl(code) : code;
+        const lvl = GS.LEVELS[this.game.realtime.levelIndex] || GS.LEVELS[0];
+        const text = `【GRAVITY SHIFT · 实时同屏竞速】快来和我一起飙车！\n房间号：${code}（关卡：${lvl.code} · ${lvl.name}）\n点击直达加入：${url}`;
+        if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(text).catch(() => {});
+        this.showToast(`房间号 ${code} 与直达邀请链接已复制！`);
+      });
+
+      click('btn-live-leave', () => {
+        this.game.leaveLiveRoom();
+        this.showToast('已退出实时竞速房间');
+      });
+
+      click('btn-live-ready', () => {
+        if (!this.game.realtime) return;
+        const rdy = this.game.realtime.toggleReady();
+        this.showToast(rdy ? '已准备就绪，等待房主发车！' : '已取消准备');
+      });
+
+      click('btn-live-start', () => {
+        if (!this.game.realtime) return;
+        this.game.realtime.startRace();
+      });
+
+      if (this.els.liveLobbyLevelSelect) {
+        this.els.liveLobbyLevelSelect.addEventListener('change', () => {
+          if (this.game.realtime && this.game.realtime.isHost) {
+            this.game.realtime.setLevelIndex(Number(this.els.liveLobbyLevelSelect.value) || 0);
+          }
+        });
+      }
+
+      click('btn-live-rematch', () => this.game.returnToLiveLobby());
+      click('btn-live-exit', () => this.game.returnToMenu());
 
       // Records tabs & Friend Challenge import
       click('tab-local-records', () => this._switchRecordsTab('local'));
@@ -567,6 +649,8 @@
         this.els.modalSocialHub,
         this.els.modalPkResult,
         this.els.modalCharacters,
+        this.els.modalLiveRoom,
+        this.els.modalLiveResult,
         this.els.modalPause,
         this.els.modalComplete,
         this.els.modalFailed,
@@ -587,6 +671,8 @@
         this.els.modalSocialHub,
         this.els.modalPkResult,
         this.els.modalCharacters,
+        this.els.modalLiveRoom,
+        this.els.modalLiveResult,
       ].forEach((el) => {
         if (el) el.classList.remove('is-open');
       });
@@ -1167,7 +1253,161 @@
       this._hideAllOverlays();
       this._refreshMenuStats();
       if (this.els.hud) this.els.hud.classList.remove('is-visible');
+      if (this.els.hudRaceStandings) this.els.hudRaceStandings.style.display = 'none';
+      this.hideRaceCountdown();
       if (this.els.screenMenu) this.els.screenMenu.classList.add('is-open');
+    }
+
+    _ensureLiveLevelOptions() {
+      [this.els.liveLevelSelect, this.els.liveLobbyLevelSelect].forEach((sel) => {
+        if (!sel || sel.options.length > 0) return;
+        GS.LEVELS.forEach((lvl, idx) => {
+          const opt = document.createElement('option');
+          opt.value = String(idx);
+          opt.textContent = `${lvl.code} · ${lvl.name}`;
+          sel.appendChild(opt);
+        });
+      });
+    }
+
+    openLiveRoomModal(autoJoinCode) {
+      this._ensureLiveLevelOptions();
+      const snap = this.game.realtime ? this.game.realtime.getSnapshot() : { status: 'IDLE', players: [] };
+      this.onRealtimeState(snap);
+      this.openModal(this.els.modalLiveRoom);
+      if (autoJoinCode && snap.status === 'IDLE') {
+        if (this.els.liveRoomCodeInput) this.els.liveRoomCodeInput.value = String(autoJoinCode);
+        this.game
+          .joinLiveRoomAsync(autoJoinCode)
+          .then((joined) => {
+            this.showToast(`已通过邀请链接加入实时房间 ${joined.roomCode}！`);
+            this.onRealtimeState(joined);
+          })
+          .catch((err) => this.showToast(err.message || '加入房间失败', 'danger'));
+      }
+    }
+
+    onRealtimeState(snap) {
+      if (!snap) return;
+      this._ensureLiveLevelOptions();
+      const inRoom = snap.status !== 'IDLE';
+      if (this.els.liveEntryPane) this.els.liveEntryPane.style.display = inRoom ? 'none' : 'grid';
+      if (this.els.liveLobbyPane) this.els.liveLobbyPane.style.display = inRoom ? 'block' : 'none';
+
+      if (this.els.liveRoomStatusPill) {
+        if (snap.status === 'CONNECTING') {
+          this.els.liveRoomStatusPill.textContent = '◌ 正在连接 Supabase Realtime 通道…';
+          this.els.liveRoomStatusPill.className = 'cloud-pill';
+        } else if (inRoom) {
+          this.els.liveRoomStatusPill.textContent = `● 实时通道已连接 · 房间 ${snap.roomCode} (${snap.players.length}/4 人)`;
+          this.els.liveRoomStatusPill.className = 'cloud-pill is-online';
+        } else {
+          this.els.liveRoomStatusPill.textContent = '○ 未加入房间 · 无需注册也可直接开房';
+          this.els.liveRoomStatusPill.className = 'cloud-pill';
+        }
+      }
+
+      if (inRoom) {
+        if (this.els.liveRoomCodeDisplay) this.els.liveRoomCodeDisplay.textContent = snap.roomCode || '0000';
+        if (this.els.liveLobbyLevelSelect) {
+          this.els.liveLobbyLevelSelect.value = String(snap.levelIndex || 0);
+          this.els.liveLobbyLevelSelect.disabled = !snap.isHost;
+        }
+        if (this.els.btnLiveStart) {
+          this.els.btnLiveStart.style.display = snap.isHost ? 'inline-flex' : 'none';
+        }
+        if (this.els.btnLiveReady) {
+          const selfP = snap.players.find((p) => p.peerId === snap.peerId);
+          this.els.btnLiveReady.style.display = snap.isHost ? 'none' : 'inline-flex';
+          this.els.btnLiveReady.textContent = selfP && selfP.ready ? '✓ 已准备（点击取消）' : '✓ 准备就绪';
+        }
+        if (this.els.liveLobbyHint) {
+          this.els.liveLobbyHint.textContent = snap.isHost
+            ? snap.players.length >= 2
+              ? `已就绪 ${snap.players.length} 名探索者，房主可随时点击发车！`
+              : '复制上方房间号发给好友即可同屏飙车（也可单人直接发车热身）'
+            : '等待房主启动 3-2-1 同步发车…';
+        }
+        if (this.els.liveRosterList) {
+          this.els.liveRosterList.innerHTML = snap.players
+            .map((pl) => {
+              const ch = GS.Characters ? GS.Characters.getById(pl.characterId) : { code: 'UNIT-01', name: '探索者', accentNormal: '#00e5ff' };
+              const isSelf = pl.peerId === snap.peerId;
+              return `
+                <div class="live-roster-card ${isSelf ? 'is-self' : ''}">
+                  <div class="live-roster-top">
+                    <span class="level-code" style="color:${ch.accentNormal}">${ch.code}</span>
+                    <span class="live-ready-pill ${pl.isHost || pl.ready ? 'is-ready' : ''}">${pl.isHost ? '👑 房主' : pl.ready ? '✓ 已准备' : '等待中'}</span>
+                  </div>
+                  <div class="live-roster-name">${pl.name}${isSelf ? ' (我)' : ''}</div>
+                  <div class="live-roster-sub">${ch.name}</div>
+                </div>
+              `;
+            })
+            .join('');
+        }
+      }
+
+      // Live-update Podium modal if open when more friends cross the finish line!
+      if (this.els.modalLiveResult && this.els.modalLiveResult.classList.contains('is-open')) {
+        this._renderLivePodium(snap);
+      }
+    }
+
+    showRaceCountdown(val) {
+      if (!this.els.raceCountdown) return;
+      this.els.raceCountdown.textContent = String(val);
+      this.els.raceCountdown.classList.remove('is-go');
+      if (String(val) === 'GO!') this.els.raceCountdown.classList.add('is-go');
+      this.els.raceCountdown.classList.add('is-visible');
+    }
+
+    hideRaceCountdown() {
+      if (!this.els.raceCountdown) return;
+      this.els.raceCountdown.classList.remove('is-visible', 'is-go');
+    }
+
+    showLiveRaceResult(myResult, snap) {
+      this._renderLivePodium(snap, myResult);
+      if (this.els.modalLiveResult) this.els.modalLiveResult.classList.add('is-open');
+    }
+
+    _renderLivePodium(snap) {
+      if (!snap || !this.els.livePodiumList) return;
+      const results = snap.results || [];
+      const myIdx = results.findIndex((r) => r.peerId === snap.peerId);
+      const place = myIdx >= 0 ? myIdx + 1 : 1;
+      const medals = ['🥇', '🥈', '🥉', '#4'];
+      if (this.els.liveResultPlace) {
+        this.els.liveResultPlace.textContent = `#${place}`;
+        this.els.liveResultPlace.className = 'complete-rank ' + (place === 1 ? 'rank-S' : place === 2 ? 'rank-A' : 'rank-B');
+      }
+      if (this.els.liveResultTitle) {
+        this.els.liveResultTitle.textContent =
+          place === 1 ? '🏆 同屏竞速夺冠！' : `⚡ 实时竞速第 ${place} 名完赛`;
+      }
+
+      const finishedIds = new Set(results.map((r) => r.peerId));
+      const rows = results.map((r, i) => `
+        <div class="live-podium-row ${r.isSelf ? 'is-self' : ''}">
+          <span class="podium-medal">${medals[i] || '#' + (i + 1)}</span>
+          <strong class="podium-name">${r.name}${r.isSelf ? ' (我)' : ''}</strong>
+          <span class="podium-time">${formatTime(r.time)}</span>
+          <span class="podium-score">${r.score} 分 · ${r.deaths} 死</span>
+        </div>
+      `);
+      for (const pl of snap.players || []) {
+        if (finishedIds.has(pl.peerId)) continue;
+        rows.push(`
+          <div class="live-podium-row is-racing">
+            <span class="podium-medal">◌</span>
+            <strong class="podium-name">${pl.name}</strong>
+            <span class="podium-time">冲刺中 ${pl.pct || 0}%</span>
+            <span class="podium-score">等待完赛…</span>
+          </div>
+        `);
+      }
+      this.els.livePodiumList.innerHTML = rows.join('');
     }
 
     showGameplay(world) {
@@ -1332,13 +1572,38 @@
           this.els.hudPerkPill.style.display = 'inline-flex';
           this.els.hudPerkPill.classList.toggle('is-spent', spent);
           this.els.hudPerkPill.classList.remove('is-fair');
-        } else if (this.game.mode === 'PK_ACCEPT' || this.game.mode === 'PK_CHALLENGE' || this.game.mode === 'DAILY') {
-          this.els.hudPerkText.textContent = '⚖ 公平物理';
+        } else if (
+          this.game.mode === 'PK_ACCEPT' ||
+          this.game.mode === 'PK_CHALLENGE' ||
+          this.game.mode === 'DAILY' ||
+          this.game.mode === 'LIVE_RACE'
+        ) {
+          this.els.hudPerkText.textContent = this.game.mode === 'LIVE_RACE' ? '⚡ 实时同屏' : '⚖ 公平物理';
           this.els.hudPerkPill.style.display = 'inline-flex';
           this.els.hudPerkPill.classList.remove('is-spent');
           this.els.hudPerkPill.classList.add('is-fair');
         } else {
           this.els.hudPerkPill.style.display = 'none';
+        }
+      }
+
+      // Live Race Real-time Standings Mini Overlay
+      if (this.els.hudRaceStandings) {
+        if (this.game.mode === 'LIVE_RACE' && this.game.realtime) {
+          const standings = this.game.realtime.getLiveStandings();
+          this.els.hudRaceStandings.style.display = 'flex';
+          this.els.hudRaceStandings.innerHTML = standings
+            .map(
+              (st, idx) => `
+              <div class="standing-row ${st.isSelf ? 'is-self' : ''}">
+                <span class="standing-rank">#${idx + 1}</span>
+                <span class="standing-name">${st.name}</span>
+                <span class="standing-val">${st.finished ? '🏁 ' + formatTime(st.time) : st.pct + '%'}</span>
+              </div>`
+            )
+            .join('');
+        } else {
+          this.els.hudRaceStandings.style.display = 'none';
         }
       }
 

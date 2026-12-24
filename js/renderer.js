@@ -182,7 +182,7 @@
     /**
      * Render active gameplay world with camera transform & visual FX.
      */
-    renderWorld(world, camera, particles, screenFlash, chromaticFlash, ghostPose, characterId, paintId) {
+    renderWorld(world, camera, particles, screenFlash, chromaticFlash, ghostPose, characterId, paintId, remoteRacers) {
       const ctx = this.ctx;
       const w = this.viewW;
       const h = this.viewH;
@@ -256,6 +256,11 @@
       // Historical best-time Ghost Explorer (behind active player)
       if (ghostPose) {
         this._drawGhost(ctx, ghostPose, time);
+      }
+
+      // Live Realtime Multiplayer Racers (2-4 players on screen simultaneously!)
+      if (Array.isArray(remoteRacers) && remoteRacers.length > 0) {
+        this._drawRemoteRacers(ctx, remoteRacers, time);
       }
 
       // Player motion trail & Selected Character Model
@@ -1395,6 +1400,38 @@
       }
 
       ctx.restore();
+    }
+
+    _drawRemoteRacers(ctx, remoteRacers, time) {
+      for (const r of remoteRacers) {
+        ctx.save();
+        ctx.globalAlpha = r.finished ? 0.55 : 0.86;
+        if (GS.Characters && GS.Characters.draw) {
+          GS.Characters.draw(ctx, r, time, r.characterId, r.paintId);
+        }
+        ctx.restore();
+
+        // Crisp floating nameplate above remote racer
+        const cx = r.x + r.w * 0.5;
+        const tagY = r.y - 16;
+        const label = r.finished ? `🏁 ${r.name}` : `${r.name} · ${r.pct}%`;
+        ctx.save();
+        ctx.font = '700 11px "Segoe UI", "PingFang SC", "Microsoft YaHei", sans-serif';
+        const tw = ctx.measureText(label).width;
+        const bw = tw + 14;
+        const bh = 18;
+        ctx.fillStyle = 'rgba(6, 13, 28, 0.82)';
+        ctx.strokeStyle = r.finished ? 'rgba(251, 191, 36, 0.85)' : 'rgba(56, 189, 248, 0.72)';
+        ctx.lineWidth = 1.2;
+        this._roundRect(ctx, cx - bw * 0.5, tagY - bh * 0.5, bw, bh, 9);
+        ctx.fill();
+        ctx.stroke();
+        ctx.fillStyle = r.finished ? '#fde68a' : '#e0f2fe';
+        ctx.textAlign = 'center';
+        ctx.textBaseline = 'middle';
+        ctx.fillText(label, cx, tagY + 0.5);
+        ctx.restore();
+      }
     }
 
     _drawPlayerTrail(ctx, p, characterId, paintId) {

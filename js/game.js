@@ -12,15 +12,19 @@
       this.input = new GS.InputManager();
       this.particles = new GS.ParticleSystem();
       this.renderer = new GS.Renderer(canvas);
+      this.realtime = GS.RealtimeRaceManager ? new GS.RealtimeRaceManager() : null;
 
       this.state = GS.CONFIG.STATE.MENU;
-      this.mode = 'CAMPAIGN'; // 'CAMPAIGN' | 'ENDLESS' | 'DAILY' | 'CUSTOM' | 'PK_CHALLENGE' | 'PK_ACCEPT'
+      this.mode = 'CAMPAIGN'; // 'CAMPAIGN' | 'ENDLESS' | 'DAILY' | 'CUSTOM' | 'PK_CHALLENGE' | 'PK_ACCEPT' | 'LIVE_RACE'
       this.currentLevelIndex = 0;
       this.customLevelDef = null;
       this.lastChallengeEntry = null;
       this.activePkTargetFriend = null;
       this.activePkChallenge = null;
       this.lastPkCode = '';
+      this.raceCountdown = 0;
+      this._lastCountdownBeep = 0;
+      this.racePoseTimer = 0;
       this.endless = new GS.EndlessManager();
       this.world = null;
 
@@ -53,6 +57,18 @@
       this._onResize = this._onResize.bind(this);
 
       this.ui.attachGame(this);
+      if (this.realtime) {
+        this.realtime.setListeners({
+          onStateChange: (snap) => this.ui.onRealtimeState(snap),
+          onRaceStart: ({ levelIndex, countdownSec }) => this._startLiveRace(levelIndex, countdownSec),
+          onPeerEvent: (ev) => {
+            if (!this.world || this.mode !== 'LIVE_RACE') return;
+            if (ev.kind === 'flip') this.particles.spawnGravityFlip(ev.x, ev.y, ev.g || 1, 'classic', '#38bdf8');
+            else if (ev.kind === 'death') this.particles.spawnDeath(ev.x, ev.y);
+          },
+          onError: (msg) => this.ui.showToast(msg, 'danger'),
+        });
+      }
       this.input.bind({
         pause: () => this.togglePause(),
         restart: () => {
@@ -124,6 +140,10 @@
           const pkData = GS.AccountCodec.decodePkChallenge(pkCode);
           this.ui.showToast(`收到「${pkData.challengerName}」的 PK 战书！`);
           this.acceptPkChallenge(pkData);
+        }
+        const roomCode = params.get('room');
+        if (roomCode && this.realtime) {
+          this.ui.openLiveRoomModal(roomCode);
         }
       } catch (_err) {
         // Ignore malformed share query strings gracefully
@@ -307,8 +327,65 @@
       this._applyTouchControlsVisibility();
     }
 
+    getRealtimeProfile() {
+      const user = this.account ? this.account.getCurrentUser() : null;
+      const settings = this.storage.getSettings();
+      return {
+        name: user ? user.username : settings.playerName || '探索者',
+        avatar: user ? user.avatar : 0,
+        characterId: this.getSelectedCharacterId(),
+        paintId: this.getSelectedPaintId(),
+      };
+    }
+
+    async createLiveRoomAsync(levelIndex) {
+      if (!this.realtime) throw new Error('当前环境不支持实时联机');
+      return this.realtime.createRoom(this.getRealtimeProfile(), levelIndex || 0);
+    }
+
+    async joinLiveRoomAsync(rawCode) {
+      if (!this.realtime) throw new Error('当前环境不支持实时联机');
+      return this.realtime.joinRoom(rawCode, this.getRealtimeProfile(), false, 0);
+    }
+
+    leaveLiveRoom() {
+      if (this.realtime) this.realtime.leaveRoom(false);
+      this.raceCountdown = 0;
+      this.ui.hideRaceCountdown();
+    }
+
+    returnToLiveLobby() {
+      this.raceCountdown = 0;
+      this.ui.hideRaceCountdown();
+      if (this.realtime && this.realtime.isActiveInRoom()) {
+        this.realtime.returnToLobby();
+      }
+      this.state = GS.CONFIG.STATE.MENU;
+      this.world = null;
+      this.particles.clear();
+      this.input.clearAll();
+      this.ui.showMenu();
+      this.ui.openLiveRoomModal();
+      this._applyTouchControlsVisibility();
+    }
+
+    _startLiveRace(levelIndex, countdownSec) {
+      const idx = Math.max(0, Math.min(GS.LEVELS.length - 1, Number(levelIndex) || 0));
+      this.mode = 'LIVE_RACE';
+      this.currentLevelIndex = idx;
+      this.raceCountdown = Number(countdownSec) || 3;
+      this._lastCountdownBeep = Math.ceil(this.raceCountdown) + 1;
+      this.racePoseTimer = 0;
+      this._launchWorld(GS.LEVELS[idx], GS.PhysicsEngine.createWorld(GS.LEVELS[idx], this._getPhysicsOptions(true)));
+      if (this.realtime) this.realtime.broadcastPose(this.world);
+      this.ui.showRaceCountdown(Math.ceil(this.raceCountdown));
+    }
+
     restartLevel() {
-      if (this.mode === 'ENDLESS') {
+      if (this.mode === 'LIVE_RACE') {
+        if (this.raceCountdown > 0) return;
+        this.respawnFromCheckpoint(true);
+      } else if (this.mode === 'ENDLESS') {
         this.startEndless();
       } else if (this.mode === 'DAILY') {
         this.startDailyChallenge();
@@ -378,6 +455,11 @@
     }
 
     returnToMenu() {
+      if (this.mode === 'LIVE_RACE') {
+        this.leaveLiveRoom();
+      }
+      this.raceCountdown = 0;
+      this.ui.hideRaceCountdown();
       this.state = GS.CONFIG.STATE.MENU;
       this.world = null;
       this.particles.clear();
@@ -403,6 +485,9 @@
 
     setSelectedCharacter(characterId) {
       this.storage.updateSettings({ characterId });
+      if (this.realtime && this.realtime.isActiveInRoom()) {
+        this.realtime.updateSelfCosmetics(characterId, this.getSelectedPaintId());
+      }
       if (this.account && this.account.isCloudLoggedIn()) {
         this.account.syncCloudSaveAsync(this.storage).catch(() => {});
       }
@@ -414,6 +499,9 @@
 
     setSelectedPaint(paintId) {
       this.storage.updateSettings({ paintId });
+      if (this.realtime && this.realtime.isActiveInRoom()) {
+        this.realtime.updateSelfCosmetics(this.getSelectedCharacterId(), paintId);
+      }
       if (this.account && this.account.isCloudLoggedIn()) {
         this.account.syncCloudSaveAsync(this.storage).catch(() => {});
       }
@@ -528,6 +616,9 @@
               ? GS.Characters.getColors(charDef, ev.gravityDir, this.getSelectedPaintId()).accent
               : null;
             this.particles.spawnGravityFlip(ev.x, ev.y, ev.gravityDir, this.getSelectedFlipFxId(), flipCol);
+            if (this.mode === 'LIVE_RACE' && this.realtime) {
+              this.realtime.broadcastPeerFx('flip', ev.x, ev.y, ev.gravityDir);
+            }
             this.audio.playGravityFlip(ev.gravityDir);
             this.audio.setGravityMood(ev.gravityDir === -1);
             this.screenFlash = 1.0;
@@ -610,6 +701,9 @@
           case 'death':
             this.world.deaths += 1;
             this.particles.spawnDeath(ev.x, ev.y);
+            if (this.mode === 'LIVE_RACE' && this.realtime) {
+              this.realtime.broadcastPeerFx('death', ev.x, ev.y, 1);
+            }
             this.audio.playDeath();
             this.hitStopTimer = Math.max(this.hitStopTimer, 0.052);
             this.chromaticFlash = 1.0;
@@ -715,6 +809,11 @@
       this._applyTouchControlsVisibility();
 
       const result = GS.PhysicsEngine.evaluateClear(this.world);
+      if (this.mode === 'LIVE_RACE' && this.realtime) {
+        const results = this.realtime.broadcastFinish(result);
+        this.ui.showLiveRaceResult(result, this.realtime.getSnapshot(), results);
+        return;
+      }
       if (this.mode === 'CUSTOM') {
         this.ui.showLevelComplete(result, false, false, true);
         return;
@@ -839,8 +938,32 @@
         this.renderer.renderMenuScene(this.menuTime, charId, paintId);
       } else if (this.world) {
         // Strictly freeze ALL simulation, timers, particles & camera shake while PAUSED
+        if (this.mode === 'LIVE_RACE' && this.realtime) {
+          this.realtime.interpolateRemotePeers(dt);
+        }
         if (this.state === GS.CONFIG.STATE.PLAYING) {
-          if (this.hitStopTimer > 0) {
+          if (this.mode === 'LIVE_RACE' && this.raceCountdown > 0) {
+            this.raceCountdown = Math.max(0, this.raceCountdown - dt);
+            const ceilSec = Math.ceil(this.raceCountdown);
+            if (ceilSec > 0 && ceilSec < this._lastCountdownBeep) {
+              this._lastCountdownBeep = ceilSec;
+              this.audio.playUiClick();
+              this.ui.showRaceCountdown(ceilSec);
+            }
+            this.racePoseTimer += dt;
+            if (this.racePoseTimer >= 0.12 && this.realtime) {
+              this.racePoseTimer = 0;
+              this.realtime.broadcastPose(this.world);
+            }
+            if (this.raceCountdown <= 0) {
+              this.input.clearAll();
+              if (this.realtime) this.realtime.markRacingActive();
+              this.audio.playFlux();
+              this.ui.showRaceCountdown('GO!');
+              setTimeout(() => this.ui.hideRaceCountdown(), 650);
+            }
+            this._updateCamera(dt);
+          } else if (this.hitStopTimer > 0) {
             this.hitStopTimer = Math.max(0, this.hitStopTimer - dt);
             this._updateCamera(dt);
           } else {
@@ -859,6 +982,13 @@
                 this.ghostSampleTimer += fixedDt;
                 this._recordGhostSample(false);
                 this._updateGhostPose();
+                if (this.mode === 'LIVE_RACE' && this.realtime) {
+                  this.racePoseTimer += fixedDt;
+                  if (this.racePoseTimer >= 0.05) {
+                    this.racePoseTimer = 0;
+                    this.realtime.broadcastPose(this.world);
+                  }
+                }
               } else {
                 this._deathDelayTimer -= fixedDt;
                 if (this._deathDelayTimer <= 0) {
@@ -916,6 +1046,8 @@
           if (this.chromaticFlash > 0) this.chromaticFlash = Math.max(0, this.chromaticFlash - dt * 5.0);
         }
 
+        const remoteRacers =
+          this.mode === 'LIVE_RACE' && this.realtime ? this.realtime.getRemoteRacersForRender() : null;
         this.currentScale = this.renderer.renderWorld(
           this.world,
           this.camera,
@@ -924,7 +1056,8 @@
           this.chromaticFlash,
           this.ghostPose,
           charId,
-          paintId
+          paintId,
+          remoteRacers
         );
       }
 
