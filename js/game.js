@@ -13,9 +13,10 @@
       this.renderer = new GS.Renderer(canvas);
 
       this.state = GS.CONFIG.STATE.MENU;
-      this.mode = 'CAMPAIGN'; // 'CAMPAIGN' | 'ENDLESS' | 'CUSTOM'
+      this.mode = 'CAMPAIGN'; // 'CAMPAIGN' | 'ENDLESS' | 'DAILY' | 'CUSTOM'
       this.currentLevelIndex = 0;
       this.customLevelDef = null;
+      this.lastChallengeEntry = null;
       this.endless = new GS.EndlessManager();
       this.world = null;
 
@@ -64,7 +65,42 @@
       window.addEventListener('resize', this._onResize);
       this._applyTouchControlsVisibility();
       this.ui.showMenu();
+      this._checkUrlDeepLinks();
       this.startLoop();
+    }
+
+    _checkUrlDeepLinks() {
+      if (typeof window === 'undefined' || !window.location || !window.location.search) return;
+      try {
+        const params = new URLSearchParams(window.location.search);
+        const rivalCode = params.get('rival');
+        if (rivalCode && GS.Social) {
+          const entry = GS.Social.decodeChallengeCard(rivalCode);
+          this.storage.addRivalEntry(entry);
+          this.ui.showToast(`收到好友「${entry.name}」的战绩挑战：${entry.score} 分！`);
+          this.ui.openRecords('rivals');
+        }
+        const levelCode = params.get('level');
+        if (levelCode && GS.CustomLevelCodec) {
+          const parsed = GS.CustomLevelCodec.decodeShareCode(levelCode);
+          const def = GS.CustomLevelCodec.matrixToLevelDef(parsed.title, parsed.matrix);
+          this.ui.showToast(`已载入好友自制关卡「${parsed.title}」`);
+          this.startCustomLevel(def);
+        }
+      } catch (_err) {
+        // Ignore malformed share query strings gracefully
+      }
+    }
+
+    unlockAchievement(id) {
+      if (!GS.Social) return;
+      if (this.storage.unlockAchievement(id)) {
+        const meta = GS.Social.ACHIEVEMENTS.find((a) => a.id === id);
+        if (meta) {
+          this.audio.playRelic();
+          this.ui.showAchievementBanner(meta);
+        }
+      }
     }
 
     startLoop() {
@@ -104,13 +140,21 @@
 
     startEndless() {
       this.mode = 'ENDLESS';
-      const world = this.endless.createWorld();
+      const world = this.endless.createWorld(null);
+      this._launchWorld(world.levelDef, world);
+    }
+
+    startDailyChallenge() {
+      this.mode = 'DAILY';
+      const today = GS.Social ? GS.Social.getTodayDateKey() : new Date().toISOString().slice(0, 10);
+      const world = this.endless.createWorld(today);
       this._launchWorld(world.levelDef, world);
     }
 
     startCustomLevel(levelDef) {
       this.mode = 'CUSTOM';
       this.customLevelDef = levelDef;
+      this.unlockAchievement('architect');
       this._launchWorld(levelDef, GS.PhysicsEngine.createWorld(levelDef));
     }
 
@@ -147,6 +191,8 @@
     restartLevel() {
       if (this.mode === 'ENDLESS') {
         this.startEndless();
+      } else if (this.mode === 'DAILY') {
+        this.startDailyChallenge();
       } else if (this.mode === 'CUSTOM' && this.customLevelDef) {
         this.startCustomLevel(this.customLevelDef);
       } else {
@@ -292,6 +338,7 @@
             this.chromaticFlash = 1.0;
             this.hitStopTimer = Math.max(this.hitStopTimer, 0.026);
             this._triggerShake(4.2, 0.14);
+            this.unlockAchievement('first_flip');
             break;
           case 'jump':
             this.particles.spawnJump(ev.x, ev.y, ev.gravityDir);
@@ -347,6 +394,7 @@
             this.chromaticFlash = 0.9;
             this.hitStopTimer = Math.max(this.hitStopTimer, 0.032);
             this._triggerShake(4.2, 0.14);
+            this.unlockAchievement('warp_traveler');
             break;
           case 'crumble':
             this.particles.spawnCrumble(ev.x, ev.y, ev.w);
@@ -361,7 +409,7 @@
             this.chromaticFlash = 1.0;
             this._triggerShake(9, 0.28);
             this._pendingFail = true;
-            if (this.mode === 'ENDLESS') {
+            if (this.mode === 'ENDLESS' || this.mode === 'DAILY') {
               this._deathDelayTimer = 0.55;
             } else {
               this._deathDelayTimer = this.storage.getSettings().instantRespawn ? 0.44 : 0.52;
@@ -462,6 +510,31 @@
       }
       const { isNewBest } = this.storage.recordLevelClear(result, GS.LEVELS.length);
       this.storage.saveGhostIfFaster(this.world.levelId, result.time, this.ghostRecording);
+
+      // Prepare shareable Friend Challenge Card entry
+      const playerName = this.storage.getSettings().playerName || '探索者';
+      this.lastChallengeEntry = {
+        name: playerName,
+        mode: this.world.levelDef.code,
+        score: result.score,
+        metric: `${result.time.toFixed(1)}s`,
+        rank: result.rank,
+        date: GS.Social ? GS.Social.getTodayDateKey() : new Date().toISOString().slice(0, 10),
+      };
+      this.storage.addRivalEntry(Object.assign({ isSelf: true }, this.lastChallengeEntry));
+
+      // Evaluate Campaign Achievements
+      if (result.levelId === 1) this.unlockAchievement('sector1_clear');
+      if (result.deaths === 0) this.unlockAchievement('flawless_run');
+      if (result.rank === 'S') this.unlockAchievement('s_rank_master');
+      const totalRelics = this.storage.getTotalRelics();
+      if (totalRelics >= 3) this.unlockAchievement('relic_hunter');
+      if (totalRelics >= GS.LEVELS.length) this.unlockAchievement('relic_all');
+      const ch1Done = [1, 2, 3, 4, 5].every((id) => Boolean(this.storage.getLevelStats(id)));
+      if (ch1Done) this.unlockAchievement('chapter1_clear');
+      const allDone = GS.LEVELS.every((l) => Boolean(this.storage.getLevelStats(l.id)));
+      if (allDone) this.unlockAchievement('all_clear');
+
       this.ui.showLevelComplete(result, isNewBest, this.currentLevelIndex + 1 < GS.LEVELS.length, false);
     }
 
@@ -488,9 +561,11 @@
             while (this.accumulator >= fixedDt) {
               if (!this._pendingFail) {
                 const events = GS.PhysicsEngine.step(this.world, this.input, fixedDt);
-                if (this.mode === 'ENDLESS') {
+                if (this.mode === 'ENDLESS' || this.mode === 'DAILY') {
                   const purgeEv = this.endless.update(this.world, fixedDt);
                   if (purgeEv) events.push(purgeEv);
+                  if ((this.world.endlessMeters || 0) >= 50) this.unlockAchievement('endless_50');
+                  if ((this.world.endlessMeters || 0) >= 150) this.unlockAchievement('endless_150');
                 }
                 this._handlePhysicsEvents(events);
                 this.ghostSampleTimer += fixedDt;
@@ -500,14 +575,26 @@
                 this._deathDelayTimer -= fixedDt;
                 if (this._deathDelayTimer <= 0) {
                   this._pendingFail = false;
-                  if (this.mode === 'ENDLESS') {
+                  if (this.mode === 'ENDLESS' || this.mode === 'DAILY') {
                     this.state = GS.CONFIG.STATE.FAILED;
                     this._applyTouchControlsVisibility();
+                    const dKey = this.mode === 'DAILY' ? this.world.dailyKey : null;
                     const endRes = this.storage.recordEndlessRun(
                       this.world.score,
                       this.world.endlessMeters || 0,
-                      this.world.endlessChunks || 0
+                      this.world.endlessChunks || 0,
+                      dKey
                     );
+                    const playerName = this.storage.getSettings().playerName || '探索者';
+                    this.lastChallengeEntry = {
+                      name: playerName,
+                      mode: dKey ? `DAILY ${dKey.slice(5)}` : 'ENDLESS',
+                      score: this.world.score,
+                      metric: `${this.world.endlessMeters || 0}m`,
+                      rank: `${this.world.endlessChunks || 0}舱`,
+                      date: GS.Social ? GS.Social.getTodayDateKey() : new Date().toISOString().slice(0, 10),
+                    };
+                    this.storage.addRivalEntry(Object.assign({ isSelf: true }, this.lastChallengeEntry));
                     this.ui.showEndlessFailed(this.world, endRes.isNewBest, endRes.stats);
                   } else if (this.storage.getSettings().instantRespawn) {
                     this.respawnFromCheckpoint(true);

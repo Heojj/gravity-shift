@@ -11,6 +11,7 @@
     instantRespawn: true,
     showGhost: true,
     touchControls: 'auto', // 'auto' | 'on' | 'off'
+    playerName: '探索者',
   };
 
   function createEmptySave() {
@@ -21,6 +22,9 @@
       records: [], // [{ levelId, levelName, score, time, deaths, rank, date }]
       ghosts: {}, // { [levelId]: { time, samples: [[t10, x, y, f, gv], ...] } }
       endless: { bestScore: 0, bestMeters: 0, bestChunks: 0 },
+      dailyBest: {}, // { [YYYY-MM-DD]: { bestScore, bestMeters, bestChunks } }
+      achievements: {}, // { [achievementId]: dateString }
+      rivals: [], // [{ name, mode, score, metric, rank, date, sig, isSelf? }]
     };
   }
 
@@ -50,6 +54,9 @@
                 bestChunks: Number(parsed.endless.bestChunks) || 0,
               }
             : { bestScore: 0, bestMeters: 0, bestChunks: 0 },
+          dailyBest: parsed.dailyBest && typeof parsed.dailyBest === 'object' ? parsed.dailyBest : {},
+          achievements: parsed.achievements && typeof parsed.achievements === 'object' ? parsed.achievements : {},
+          rivals: Array.isArray(parsed.rivals) ? parsed.rivals.slice(0, 40) : [],
         };
       } catch (_err) {
         return createEmptySave();
@@ -157,7 +164,7 @@
       return this.data.endless || { bestScore: 0, bestMeters: 0, bestChunks: 0 };
     }
 
-    recordEndlessRun(score, meters, chunks) {
+    recordEndlessRun(score, meters, chunks, dailyKey) {
       const cur = this.getEndlessStats();
       const isNewBest = score > cur.bestScore;
       this.data.endless = {
@@ -165,8 +172,49 @@
         bestMeters: Math.max(cur.bestMeters, meters),
         bestChunks: Math.max(cur.bestChunks, chunks),
       };
+      let isNewDaily = false;
+      if (dailyKey) {
+        const dPrev = this.data.dailyBest[dailyKey] || { bestScore: 0, bestMeters: 0, bestChunks: 0 };
+        isNewDaily = score > dPrev.bestScore;
+        this.data.dailyBest[dailyKey] = {
+          bestScore: Math.max(dPrev.bestScore, score),
+          bestMeters: Math.max(dPrev.bestMeters, meters),
+          bestChunks: Math.max(dPrev.bestChunks, chunks),
+        };
+      }
       this.save();
-      return { isNewBest, stats: this.data.endless };
+      return { isNewBest: dailyKey ? isNewDaily : isNewBest, stats: dailyKey ? this.data.dailyBest[dailyKey] : this.data.endless };
+    }
+
+    getAchievements() {
+      return this.data.achievements || {};
+    }
+
+    unlockAchievement(id) {
+      if (!id) return false;
+      if (!this.data.achievements) this.data.achievements = {};
+      if (this.data.achievements[id]) return false;
+      this.data.achievements[id] = new Date().toISOString().slice(0, 10);
+      this.save();
+      return true;
+    }
+
+    getRivals() {
+      return this.data.rivals || [];
+    }
+
+    addRivalEntry(entry) {
+      if (!entry) return false;
+      if (!this.data.rivals) this.data.rivals = [];
+      const exists = this.data.rivals.some(
+        (r) => r.name === entry.name && r.mode === entry.mode && r.score === entry.score && r.date === entry.date
+      );
+      if (exists) return false;
+      this.data.rivals.push(entry);
+      this.data.rivals.sort((a, b) => b.score - a.score);
+      this.data.rivals = this.data.rivals.slice(0, 40);
+      this.save();
+      return true;
     }
 
     saveGhostIfFaster(levelId, clearTime, samples) {

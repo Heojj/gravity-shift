@@ -182,15 +182,22 @@
       this.purgeSpeed = 148;
       this.chunksCleared = 0;
       this.distanceMeters = 0;
+      this.rng = Math.random;
+      this.dailyKey = null;
     }
 
-    createWorld() {
+    createWorld(dailyDateKey) {
       this.chunksSpawned = 0;
       this.lastTemplateIdx = -1;
       this.purgeX = -160;
       this.purgeSpeed = 148;
       this.chunksCleared = 0;
       this.distanceMeters = 0;
+      this.dailyKey = dailyDateKey || null;
+      this.rng =
+        this.dailyKey && GS.Social && GS.Social.createSeededRng
+          ? GS.Social.createSeededRng('GRAVITY_SHIFT_DAILY_' + this.dailyKey)
+          : Math.random;
 
       // Safe starting runway (14 cols)
       const startCols = 14;
@@ -202,20 +209,29 @@
         g.push(row.join(''));
       }
 
+      const isDaily = Boolean(this.dailyKey);
       const baseDef = {
-        id: 99,
-        code: 'ENDLESS',
-        name: '无尽引力奔袭',
-        subtitle: 'Endless Gravity Rush',
-        description: '逃离红色净化光墙，在无限拼接的引力舱段中不断突破极限距离！',
-        themeIndex: 4,
+        id: isDaily ? 98 : 99,
+        code: isDaily ? `DAILY ${this.dailyKey}` : 'ENDLESS',
+        name: isDaily ? '每日同步挑战' : '无尽引力奔袭',
+        subtitle: isDaily ? `Daily Seed // ${this.dailyKey}` : 'Endless Gravity Rush',
+        description: isDaily
+          ? '全球玩家今日共享完全相同的引力舱段序列，与好友公平冲榜！'
+          : '逃离红色净化光墙，在无限拼接的引力舱段中不断突破极限距离！',
+        themeIndex: isDaily ? 7 : 4,
         parTime: 999,
         isEndless: true,
+        isDaily,
+        dailyKey: this.dailyKey,
         spawn: { x: 3, y: 12, gravityDir: 1 },
         portal: { x: 99999, y: 10 }, // unreachable sentinel
         grid: g,
         hints: [
-          { x: 6.5, y: 9.8, text: '躲避后方追击激光墙 · 持续向前冲刺！' },
+          {
+            x: 6.5,
+            y: 9.8,
+            text: isDaily ? `今日固定种子 (${this.dailyKey}) · 公平竞速开始！` : '躲避后方追击激光墙 · 持续向前冲刺！',
+          },
         ],
         platforms: [],
         crumblePlatforms: [],
@@ -234,6 +250,8 @@
 
       const world = GS.PhysicsEngine.createWorld(baseDef);
       world.isEndless = true;
+      world.isDaily = isDaily;
+      world.dailyKey = this.dailyKey;
       world.endlessPurgeX = this.purgeX;
       world.endlessMeters = 0;
       world.endlessChunks = 0;
@@ -247,9 +265,10 @@
 
     appendNextChunk(world) {
       const T = GS.CONFIG.TILE;
-      let idx = Math.floor(Math.random() * CHUNK_TEMPLATES.length);
+      const rand = this.rng || Math.random;
+      let idx = Math.floor(rand() * CHUNK_TEMPLATES.length);
       if (idx === this.lastTemplateIdx) {
-        idx = (idx + 1 + Math.floor(Math.random() * (CHUNK_TEMPLATES.length - 1))) % CHUNK_TEMPLATES.length;
+        idx = (idx + 1 + Math.floor(rand() * (CHUNK_TEMPLATES.length - 1))) % CHUNK_TEMPLATES.length;
       }
       // Keep first chunk gentle
       if (this.chunksSpawned === 0) idx = 0;

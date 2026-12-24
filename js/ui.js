@@ -34,6 +34,10 @@
         hudDeathsWrap: id('hud-deaths-wrap'),
         hudDeaths: id('hud-deaths'),
         hudToast: id('hud-toast'),
+        achBanner: id('ach-banner'),
+        achBannerIcon: id('ach-banner-icon'),
+        achBannerTitle: id('ach-banner-title'),
+        achBannerDesc: id('ach-banner-desc'),
 
         screenMenu: id('screen-menu'),
         menuBestScore: id('menu-best-score'),
@@ -47,10 +51,19 @@
         modalSettings: id('modal-settings'),
         modalRecords: id('modal-records'),
         modalEditor: id('modal-editor'),
+        modalAchievements: id('modal-achievements'),
+        achGrid: id('ach-grid'),
+        achProgress: id('ach-progress'),
         editorCanvas: id('editor-canvas'),
         editorTitle: id('editor-title'),
         editorCodeInput: id('editor-code-input'),
         recordsBody: id('records-body'),
+        rivalsBody: id('rivals-body'),
+        rivalCodeInput: id('rival-code-input'),
+        tabLocalRecords: id('tab-local-records'),
+        tabRivalRecords: id('tab-rival-records'),
+        paneLocalRecords: id('pane-local-records'),
+        paneRivalRecords: id('pane-rival-records'),
         recordsSummary: id('records-summary'),
 
         modalPause: id('modal-pause'),
@@ -66,6 +79,7 @@
         setInstantRespawnToggle: id('set-instant-respawn-toggle'),
         setShowGhostToggle: id('set-show-ghost-toggle'),
         setTouchMode: id('set-touch-mode'),
+        setPlayerName: id('set-player-name'),
         pauseBgmToggle: id('pause-bgm-toggle'),
         pauseSfxToggle: id('pause-sfx-toggle'),
         pauseBgmVol: id('pause-bgm-vol'),
@@ -81,6 +95,7 @@
         compCrystals: id('comp-crystals'),
         compRelic: id('comp-relic'),
         btnNextLevel: id('btn-next-level'),
+        btnCompleteShare: id('btn-complete-share'),
 
         // Failed screen fields
         failTitle: id('fail-title'),
@@ -89,6 +104,7 @@
         failTime: id('fail-time'),
         failDeaths: id('fail-deaths'),
         btnRespawnCp: id('btn-respawn-cp'),
+        btnFailShare: id('btn-fail-share'),
       };
     }
 
@@ -120,13 +136,34 @@
       });
       click('btn-levels', () => this.openLevelSelect());
       click('btn-endless', () => this.game.startEndless());
+      click('btn-daily', () => this.game.startDailyChallenge());
       click('btn-editor', () => this.openEditor());
+      click('btn-achievements', () => this.openAchievements());
       click('btn-help', () => this.openModal(this.els.modalHelp));
       click('btn-settings', () => {
         this._syncSettingsUI();
         this.openModal(this.els.modalSettings);
       });
-      click('btn-records', () => this.openRecords());
+      click('btn-records', () => this.openRecords('local'));
+
+      // Records tabs & Friend Challenge import
+      click('tab-local-records', () => this._switchRecordsTab('local'));
+      click('tab-rival-records', () => this._switchRecordsTab('rivals'));
+      click('btn-import-rival', () => this._importRivalFromInput());
+
+      // Share challenge link from Complete / Endless Result
+      const shareLastRun = () => {
+        if (!this.game.lastChallengeEntry || !GS.Social) return;
+        const code = GS.Social.encodeChallengeCard(this.game.lastChallengeEntry);
+        const url = GS.Social.buildShareUrl('rival', code);
+        const text = `【GRAVITY SHIFT · 零界引力】我刚刚在 ${this.game.lastChallengeEntry.mode} 打出了 ${this.game.lastChallengeEntry.score} 分（${this.game.lastChallengeEntry.metric}），敢来破我的纪录吗？\n直达挑战：${url}\n或复制战绩码：${code}`;
+        if (navigator.clipboard && navigator.clipboard.writeText) {
+          navigator.clipboard.writeText(text).catch(() => {});
+        }
+        this.showToast('战绩挑战链接与挑战码已复制！直接发给好友即可');
+      };
+      click('btn-complete-share', shareLastRun);
+      click('btn-fail-share', shareLastRun);
 
       // Editor controls
       document.querySelectorAll('[data-brush]').forEach((btn) => {
@@ -148,14 +185,34 @@
       click('btn-editor-export', () => {
         if (this.els.editorTitle) this.editor.setTitle(this.els.editorTitle.value);
         const code = this.editor.exportCode();
+        this.game.unlockAchievement('architect');
         if (this.els.editorCodeInput) this.els.editorCodeInput.value = code;
         if (navigator.clipboard && navigator.clipboard.writeText) {
           navigator.clipboard.writeText(code).catch(() => {});
         }
         this.showToast('分享码已生成并复制！可发给好友导入试玩');
       });
+      click('btn-editor-link', () => {
+        if (this.els.editorTitle) this.editor.setTitle(this.els.editorTitle.value);
+        const code = this.editor.exportCode();
+        this.game.unlockAchievement('architect');
+        const url = GS.Social ? GS.Social.buildShareUrl('level', code) : code;
+        if (this.els.editorCodeInput) this.els.editorCodeInput.value = url;
+        if (navigator.clipboard && navigator.clipboard.writeText) {
+          navigator.clipboard.writeText(url).catch(() => {});
+        }
+        this.showToast('关卡直达试玩链接已复制！好友点开即玩');
+      });
       click('btn-editor-import', () => {
-        const raw = this.els.editorCodeInput ? this.els.editorCodeInput.value : '';
+        let raw = this.els.editorCodeInput ? this.els.editorCodeInput.value.trim() : '';
+        if (raw.includes('level=')) {
+          try {
+            const u = new URL(raw);
+            raw = u.searchParams.get('level') || raw;
+          } catch (_err) {
+            // fallback
+          }
+        }
         try {
           const parsed = this.editor.importCode(raw);
           if (this.els.editorTitle) this.els.editorTitle.value = parsed.title;
@@ -247,6 +304,13 @@
           this.game.audio.playUiClick();
         });
       }
+      if (this.els.setPlayerName) {
+        this.els.setPlayerName.addEventListener('change', () => {
+          const clean = this.els.setPlayerName.value.trim().slice(0, 14) || '探索者';
+          this.els.setPlayerName.value = clean;
+          this.game.updateSettings({ playerName: clean });
+        });
+      }
     }
 
     _syncSettingsUI() {
@@ -259,6 +323,7 @@
       if (this.els.setBgmVol) this.els.setBgmVol.value = String(s.bgmVolume);
       if (this.els.setSfxVol) this.els.setSfxVol.value = String(s.sfxVolume);
       if (this.els.setTouchMode) this.els.setTouchMode.value = s.touchControls;
+      if (this.els.setPlayerName) this.els.setPlayerName.value = s.playerName || '探索者';
 
       if (this.els.pauseBgmToggle) this.els.pauseBgmToggle.checked = s.bgmEnabled;
       if (this.els.pauseSfxToggle) this.els.pauseSfxToggle.checked = s.sfxEnabled;
@@ -274,6 +339,7 @@
         this.els.modalSettings,
         this.els.modalRecords,
         this.els.modalEditor,
+        this.els.modalAchievements,
         this.els.modalPause,
         this.els.modalComplete,
         this.els.modalFailed,
@@ -283,9 +349,79 @@
     }
 
     closeSubModals() {
-      [this.els.modalLevels, this.els.modalHelp, this.els.modalSettings, this.els.modalRecords, this.els.modalEditor].forEach((el) => {
+      [
+        this.els.modalLevels,
+        this.els.modalHelp,
+        this.els.modalSettings,
+        this.els.modalRecords,
+        this.els.modalEditor,
+        this.els.modalAchievements,
+      ].forEach((el) => {
         if (el) el.classList.remove('is-open');
       });
+    }
+
+    openAchievements() {
+      if (!GS.Social || !this.els.achGrid) return;
+      const unlocked = this.game.storage.getAchievements();
+      const list = GS.Social.ACHIEVEMENTS;
+      let count = 0;
+      this.els.achGrid.innerHTML = list
+        .map((a) => {
+          const date = unlocked[a.id];
+          if (date) count++;
+          return `
+            <div class="ach-card ${date ? 'is-unlocked' : 'is-locked'}">
+              <div class="ach-icon">${a.icon}</div>
+              <div class="ach-info">
+                <div class="ach-title">${a.title}</div>
+                <div class="ach-desc">${a.desc}</div>
+                <div class="ach-date">${date ? '已解锁 · ' + date : '未解锁'}</div>
+              </div>
+            </div>`;
+        })
+        .join('');
+      if (this.els.achProgress) {
+        this.els.achProgress.textContent = `已解锁 ${count} / ${list.length}`;
+      }
+      this.openModal(this.els.modalAchievements);
+    }
+
+    showAchievementBanner(meta) {
+      if (!this.els.achBanner || !meta) return;
+      if (this.els.achBannerIcon) this.els.achBannerIcon.textContent = meta.icon;
+      if (this.els.achBannerTitle) this.els.achBannerTitle.textContent = meta.title;
+      if (this.els.achBannerDesc) this.els.achBannerDesc.textContent = meta.desc;
+      this.els.achBanner.classList.add('is-visible');
+      clearTimeout(this._achTimer);
+      this._achTimer = setTimeout(() => {
+        this.els.achBanner.classList.remove('is-visible');
+      }, 3200);
+    }
+
+    _switchRecordsTab(tab) {
+      const isRivals = tab === 'rivals';
+      if (this.els.tabLocalRecords) this.els.tabLocalRecords.classList.toggle('is-active', !isRivals);
+      if (this.els.tabRivalRecords) this.els.tabRivalRecords.classList.toggle('is-active', isRivals);
+      if (this.els.paneLocalRecords) this.els.paneLocalRecords.style.display = isRivals ? 'none' : 'block';
+      if (this.els.paneRivalRecords) this.els.paneRivalRecords.style.display = isRivals ? 'block' : 'none';
+    }
+
+    _importRivalFromInput() {
+      let raw = this.els.rivalCodeInput ? this.els.rivalCodeInput.value.trim() : '';
+      if (!raw || !GS.Social) return;
+      // Extract GSR1 code from either full link or pasted challenge message
+      const match = raw.match(/GSR1:[A-Za-z0-9_-]+/);
+      if (match) raw = match[0];
+      try {
+        const entry = GS.Social.decodeChallengeCard(raw);
+        this.game.storage.addRivalEntry(entry);
+        if (this.els.rivalCodeInput) this.els.rivalCodeInput.value = '';
+        this.showToast(`已导入「${entry.name}」的战绩（${entry.score} 分）`);
+        this.openRecords('rivals');
+      } catch (err) {
+        this.showToast(err.message || '战绩码无效', 'danger');
+      }
     }
 
     openEditor() {
@@ -377,7 +513,7 @@
       this.openModal(this.els.modalLevels);
     }
 
-    openRecords() {
+    openRecords(initialTab) {
       const records = this.game.storage.getRecords();
       const bestTotal = this.game.storage.getTotalBestScore();
       const relics = this.game.storage.getTotalRelics();
@@ -408,6 +544,27 @@
             .join('');
         }
       }
+      if (this.els.rivalsBody) {
+        const rivals = this.game.storage.getRivals();
+        if (!rivals.length) {
+          this.els.rivalsBody.innerHTML = '<tr><td colspan="6" class="empty-row">暂无好友战绩，通关后可复制战绩挑战码互相导入 PK！</td></tr>';
+        } else {
+          this.els.rivalsBody.innerHTML = rivals
+            .map(
+              (r, i) => `
+              <tr class="${r.isSelf ? 'self-row' : ''}">
+                <td>#${i + 1}</td>
+                <td>${r.name}${r.isSelf ? ' (我)' : ''}</td>
+                <td>${r.mode}</td>
+                <td class="num-accent">${r.score}</td>
+                <td>${r.metric}</td>
+                <td>${r.rank}</td>
+              </tr>`
+            )
+            .join('');
+        }
+      }
+      this._switchRecordsTab(initialTab === 'rivals' ? 'rivals' : 'local');
       this.openModal(this.els.modalRecords);
     }
 
@@ -504,20 +661,25 @@
       if (this.els.btnNextLevel) {
         this.els.btnNextLevel.textContent = isCustom ? '返回关卡工坊' : hasNext ? '进入下一关' : '返回主菜单';
       }
+      if (this.els.btnCompleteShare) {
+        this.els.btnCompleteShare.style.display = isCustom ? 'none' : 'inline-flex';
+      }
       if (this.els.modalComplete) this.els.modalComplete.classList.add('is-open');
     }
 
     showEndlessFailed(world, isNewBest, stats) {
+      const label = world.isDaily ? `每日挑战 (${world.dailyKey})` : '无尽引力奔袭';
       if (this.els.failTitle) {
         this.els.failTitle.textContent = isNewBest
-          ? '★ 刷新无尽纪录 · 奔袭结束'
-          : '无尽引力奔袭 · 信号中断';
+          ? `★ 刷新${world.isDaily ? '今日' : '无尽'}纪录 · 奔袭结束`
+          : `${label} · 信号中断`;
       }
       if (this.els.failScore) this.els.failScore.textContent = `${world.score} (最高 ${stats.bestScore})`;
       if (this.els.failCrystals) this.els.failCrystals.textContent = `${world.crystalsCollected} 晶体 · ${world.endlessChunks || 0} 舱段`;
       if (this.els.failTime) this.els.failTime.textContent = `${world.endlessMeters || 0} m (最远 ${stats.bestMeters}m)`;
       if (this.els.failDeaths) this.els.failDeaths.textContent = formatTime(world.levelElapsed);
       if (this.els.btnRespawnCp) this.els.btnRespawnCp.style.display = 'none';
+      if (this.els.btnFailShare) this.els.btnFailShare.style.display = 'inline-flex';
       if (this.els.modalFailed) this.els.modalFailed.classList.add('is-open');
     }
 
@@ -533,6 +695,7 @@
       if (this.els.btnRespawnCp) {
         this.els.btnRespawnCp.style.display = hasCheckpoint ? 'inline-flex' : 'none';
       }
+      if (this.els.btnFailShare) this.els.btnFailShare.style.display = 'none';
       if (this.els.modalFailed) this.els.modalFailed.classList.add('is-open');
     }
   }

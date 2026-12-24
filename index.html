@@ -63,6 +63,16 @@
     <!-- Non-blocking Gameplay Status Toast (for instant respawn / alerts) -->
     <div id="hud-toast" class="hud-toast" role="status" aria-live="polite"></div>
 
+    <!-- Non-blocking Achievement Unlock Banner -->
+    <div id="ach-banner" class="ach-banner" role="status" aria-live="polite">
+      <div id="ach-banner-icon" class="ach-banner-icon">★</div>
+      <div>
+        <div class="ach-banner-eyebrow">荣誉勋章解锁</div>
+        <div id="ach-banner-title" class="ach-banner-title">初次反转</div>
+        <div id="ach-banner-desc" class="ach-banner-desc">首次启动引力反转装置</div>
+      </div>
+    </div>
+
     <!-- Mobile / Touch Virtual Controls -->
     <div id="touch-controls" class="touch-controls" aria-label="触屏控制按键">
       <div class="touch-pad-left">
@@ -85,7 +95,7 @@
     <section id="screen-menu" class="overlay menu-overlay is-open" aria-label="游戏主菜单">
       <div class="menu-layout">
         <div class="menu-brand">
-          <div class="brand-badge">EXPERIMENTAL FACILITY // NODE-09 · v1.3</div>
+          <div class="brand-badge">EXPERIMENTAL FACILITY // NODE-09 · v1.4</div>
           <h1 class="game-logo">
             <span class="logo-top">GRAVITY</span>
             <span class="logo-bottom">SHIFT</span>
@@ -101,10 +111,12 @@
               <span>开始探索</span>
             </button>
             <div class="menu-actions-grid">
+              <button id="btn-daily" class="btn btn-gold" type="button">⚡ 每日挑战</button>
               <button id="btn-endless" class="btn btn-accent" type="button">∞ 无尽奔袭</button>
-              <button id="btn-editor" class="btn btn-accent" type="button">✦ 关卡工坊</button>
               <button id="btn-levels" class="btn btn-secondary" type="button">关卡选择</button>
-              <button id="btn-records" class="btn btn-secondary" type="button">最高纪录</button>
+              <button id="btn-editor" class="btn btn-accent" type="button">✦ 关卡工坊</button>
+              <button id="btn-records" class="btn btn-secondary" type="button">排行 / 好友榜</button>
+              <button id="btn-achievements" class="btn btn-secondary" type="button">♛ 荣誉勋章</button>
               <button id="btn-help" class="btn btn-secondary" type="button">游戏说明</button>
               <button id="btn-settings" class="btn btn-secondary" type="button">系统设置</button>
             </div>
@@ -194,6 +206,10 @@
         </div>
         <div class="settings-list">
           <div class="setting-row">
+            <label for="set-player-name">探索者代号（排行榜署名）</label>
+            <input id="set-player-name" type="text" maxlength="14" class="text-input short-name-input" placeholder="探索者" />
+          </div>
+          <div class="setting-row">
             <label for="set-bgm-toggle">背景音乐 (BGM)</label>
             <input id="set-bgm-toggle" type="checkbox" class="toggle-switch" />
           </div>
@@ -248,7 +264,11 @@
           <button class="btn-close" type="button" data-close-modal aria-label="关闭">✕</button>
         </div>
         <div id="records-summary" class="records-summary"></div>
-        <div class="table-wrap">
+        <div class="records-tabs">
+          <button id="tab-local-records" class="tab-btn is-active" type="button">个人纪录</button>
+          <button id="tab-rival-records" class="tab-btn" type="button">好友挑战榜</button>
+        </div>
+        <div id="pane-local-records" class="table-wrap">
           <table class="records-table">
             <thead>
               <tr>
@@ -263,6 +283,42 @@
             <tbody id="records-body"></tbody>
           </table>
         </div>
+        <div id="pane-rival-records" style="display:none">
+          <div class="editor-share-bar" style="margin-bottom:12px">
+            <input id="rival-code-input" class="text-input code-input" type="text" placeholder="粘贴好友发来的战绩挑战码 (GSR1:...) 或挑战链接" />
+            <button id="btn-import-rival" class="btn btn-primary btn-sm" type="button">导入好友战绩</button>
+          </div>
+          <div class="table-wrap">
+            <table class="records-table">
+              <thead>
+                <tr>
+                  <th>排名</th>
+                  <th>探索者</th>
+                  <th>模式/区域</th>
+                  <th>最终得分</th>
+                  <th>成绩</th>
+                  <th>评级</th>
+                </tr>
+              </thead>
+              <tbody id="rivals-body"></tbody>
+            </table>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Achievements Modal -->
+    <div id="modal-achievements" class="overlay modal-overlay" role="dialog" aria-modal="true" aria-labelledby="ach-modal-title">
+      <div class="modal-card modal-wide">
+        <div class="modal-header">
+          <div>
+            <div class="modal-eyebrow">EXPLORATION MEDALS</div>
+            <h2 id="ach-modal-title">荣誉勋章档案</h2>
+            <span id="ach-progress" class="ach-progress-pill">已解锁 0 / 12</span>
+          </div>
+          <button class="btn-close" type="button" data-close-modal aria-label="关闭">✕</button>
+        </div>
+        <div id="ach-grid" class="ach-grid"></div>
       </div>
     </div>
 
@@ -305,9 +361,10 @@
         </div>
 
         <div class="editor-share-bar">
-          <input id="editor-code-input" class="text-input code-input" type="text" placeholder="粘贴好友分享码 (GS1:...) 或点击右侧生成" />
-          <button id="btn-editor-export" class="btn btn-secondary btn-sm" type="button">生成并复制分享码</button>
-          <button id="btn-editor-import" class="btn btn-secondary btn-sm" type="button">导入分享码</button>
+          <input id="editor-code-input" class="text-input code-input" type="text" placeholder="粘贴好友分享码 (GS1:...) / 直达链接，或点击右侧生成" />
+          <button id="btn-editor-export" class="btn btn-secondary btn-sm" type="button">复制分享码</button>
+          <button id="btn-editor-link" class="btn btn-accent btn-sm" type="button">复制直达链接</button>
+          <button id="btn-editor-import" class="btn btn-secondary btn-sm" type="button">导入</button>
         </div>
       </div>
     </div>
@@ -382,6 +439,7 @@
 
         <div class="result-actions">
           <button id="btn-next-level" class="btn btn-primary" type="button">进入下一关</button>
+          <button id="btn-complete-share" class="btn btn-accent" type="button">复制战绩挑战链接</button>
           <button id="btn-complete-retry" class="btn btn-secondary" type="button">重新挑战</button>
           <button id="btn-complete-menu" class="btn btn-ghost" type="button">返回主菜单</button>
         </div>
@@ -419,6 +477,7 @@
 
         <div class="stack-actions">
           <button id="btn-respawn-cp" class="btn btn-primary" type="button">从检查点恢复</button>
+          <button id="btn-fail-share" class="btn btn-accent" type="button" style="display:none">复制战绩挑战链接</button>
           <button id="btn-fail-restart" class="btn btn-secondary" type="button">重新开始本关 (R)</button>
           <button id="btn-fail-menu" class="btn btn-ghost" type="button">返回主菜单</button>
         </div>
@@ -428,6 +487,7 @@
 
   <!-- Modular scripts (compatible with both HTTP server and direct file:// launch) -->
   <script defer src="js/config.js"></script>
+  <script defer src="js/social.js"></script>
   <script defer src="js/storage.js"></script>
   <script defer src="js/audio.js"></script>
   <script defer src="js/input.js"></script>
