@@ -2437,6 +2437,34 @@
       grid.innerHTML = '';
       const unlocked = this.game.storage.getUnlockedLevel();
 
+      // Boss Rush Quick-Launch Banner Card at top of Sector Selection
+      const brStats = this.game.storage.getBossRushStats ? this.game.storage.getBossRushStats() : { bestScore: 0, bestTime: null, clears: 0 };
+      const rushCard = document.createElement('button');
+      rushCard.type = 'button';
+      rushCard.className = 'level-card is-boss-rush';
+      rushCard.style.gridColumn = '1 / -1';
+      rushCard.style.borderColor = 'rgba(255, 42, 109, 0.55)';
+      rushCard.style.background = 'linear-gradient(125deg, rgba(42, 10, 32, 0.9), rgba(16, 12, 34, 0.92))';
+      rushCard.innerHTML = `
+        <div class="level-card-top">
+          <span class="level-code" style="color:#fda4af">BOSS RUSH // 极速双核连战</span>
+          <span class="rank-pill rank-S">☠ ${brStats.clears > 0 ? brStats.clears + ' 次制霸' : '直通竞技场'}</span>
+        </div>
+        <div class="level-name">☠ Boss 连战竞速：AEGIS-IX → SINGULARITY-Ω</div>
+        <div class="level-desc">跳过跑图直入两座核心竞技场连续讨伐，累计用时与连击倍率冲击极限高分！</div>
+        <div class="level-meta">
+          <span>最高分 ${brStats.bestScore || '--'}</span>
+          <span>最快连战 ${brStats.bestTime ? formatTime(brStats.bestTime) : '--:--'}</span>
+          <span class="relic-tag">⚡ 奖励 +120 赛季经验</span>
+        </div>
+      `;
+      rushCard.addEventListener('click', () => {
+        this.game.audio.unlock();
+        this.game.audio.playUiClick();
+        this.game.startBossRush();
+      });
+      grid.appendChild(rushCard);
+
       GS.LEVELS.forEach((lvl, idx) => {
         const isUnlocked =
           lvl.id <= unlocked || (lvl.id > 1 && this.game.storage.isLevelCleared && this.game.storage.isLevelCleared(lvl.id - 1));
@@ -2688,7 +2716,9 @@
 
     showLevelComplete(result, isNewBest, hasNext, isCustom) {
       if (this.els.compTitle) {
-        this.els.compTitle.textContent = isCustom
+        this.els.compTitle.textContent = result.isBossRush
+          ? '☠ Boss 连战制霸 · 双核心已全部摧毁'
+          : isCustom
           ? `工坊关卡突破 · ${result.levelName}`
           : result.levelId === 13
           ? `Ω 终极奇点飞升 · SINGULARITY-Ω 已彻底终结`
@@ -2719,8 +2749,14 @@
         this.els.compCrystals.textContent = `${result.crystalsCollected} / ${result.totalCrystals}`;
       }
       if (this.els.compRelic) {
-        this.els.compRelic.textContent = isCustom ? '自定义地图' : result.relicCollected ? '已回收 (+500)' : '未发现';
-        this.els.compRelic.className = result.relicCollected ? 'val-gold' : 'val-muted';
+        if (result.isBossRush) {
+          this.els.compRelic.textContent = `最高连击 ${result.maxCombo || 0}x`;
+          this.els.compRelic.className = 'val-gold';
+        } else {
+          const comboNote = result.maxCombo >= 4 ? ` · 连击${result.maxCombo}x` : '';
+          this.els.compRelic.textContent = (isCustom ? '自定义地图' : result.relicCollected ? '已回收 (+500)' : '未发现') + comboNote;
+          this.els.compRelic.className = result.relicCollected ? 'val-gold' : 'val-muted';
+        }
       }
       if (this.els.btnNextLevel) {
         this.els.btnNextLevel.textContent = isCustom ? '返回关卡工坊' : hasNext ? '进入下一关' : '返回主菜单';

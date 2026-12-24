@@ -355,11 +355,28 @@
         totalCrystals: crystals.length,
         relicCollected: false,
         score: 0,
+        combo: 0,
+        comboTimer: 0,
+        maxCombo: 0,
+        comboMultiplier: 1.0,
         player: PhysicsEngine.createPlayer(spawn, perkId),
         events: [],
       };
 
       return world;
+    }
+
+    static addCombo(world, delta) {
+      const add = delta === undefined ? 1 : delta;
+      world.combo = (world.combo || 0) + add;
+      world.comboTimer = 3.2;
+      if (world.combo > (world.maxCombo || 0)) world.maxCombo = world.combo;
+      if (world.combo >= 12) world.comboMultiplier = 3.0;
+      else if (world.combo >= 7) world.comboMultiplier = 2.0;
+      else if (world.combo >= 4) world.comboMultiplier = 1.5;
+      else if (world.combo >= 2) world.comboMultiplier = 1.2;
+      else world.comboMultiplier = 1.0;
+      return world.comboMultiplier;
     }
 
     static createPlayer(spawn, perkId) {
@@ -396,6 +413,9 @@
 
     static respawnPlayer(world) {
       world.player = PhysicsEngine.createPlayer(world.activeCheckpoint, world.perkId);
+      world.combo = 0;
+      world.comboTimer = 0;
+      world.comboMultiplier = 1.0;
       // Reset transient device cooldowns & crumble platforms so respawn is always fair
       for (const f of world.fluxRings) f.cooldown = 0;
       for (const b of world.boostPads) b.cooldown = 0;
@@ -462,6 +482,13 @@
 
       world.time += dt;
       world.levelElapsed += dt;
+      if (world.comboTimer > 0) {
+        world.comboTimer = Math.max(0, world.comboTimer - dt);
+        if (world.comboTimer <= 0) {
+          world.combo = 0;
+          world.comboMultiplier = 1.0;
+        }
+      }
 
       // 1. Update moving platforms & drones deterministically
       for (const plat of world.platforms) {
@@ -717,6 +744,7 @@
         const wasGrounded = p.grounded || p.coyoteTimer > 0;
         if (!wasGrounded) {
           p.airFlipsLeft = Math.max(0, p.airFlipsLeft - 1);
+          PhysicsEngine.addCombo(world, 1);
         }
         p.gravityDir = -p.gravityDir;
         p.grounded = false;
@@ -1064,7 +1092,8 @@
           } else {
             p.vx = (p.vx === 0 ? p.facing : Math.sign(p.vx)) * Math.max(Math.abs(p.vx), 360);
           }
-          events.push({ type: 'flux', x: f.x, y: f.y });
+          PhysicsEngine.addCombo(world, 1);
+          events.push({ type: 'flux', x: f.x, y: f.y, combo: world.combo, mult: world.comboMultiplier });
         }
       }
 
@@ -1079,7 +1108,8 @@
           p.airFlipsLeft = p.maxAirFlips || 1;
           p.doubleJumpLeft = p.perkId === 'double_jump' ? 1 : 0;
           p.boostTimer = 0.55;
-          events.push({ type: 'boost', x: b.x + b.w * 0.5, y: b.y + b.h * 0.5 });
+          PhysicsEngine.addCombo(world, 1);
+          events.push({ type: 'boost', x: b.x + b.w * 0.5, y: b.y + b.h * 0.5, combo: world.combo, mult: world.comboMultiplier });
         }
       }
 
@@ -1111,7 +1141,8 @@
           p.doubleJumpLeft = p.perkId === 'double_jump' ? 1 : 0;
           p.flipCooldown = 0;
           p.boostTimer = 0.45;
-          events.push({ type: 'bumper', x: bm.x, y: bm.y });
+          PhysicsEngine.addCombo(world, 1);
+          events.push({ type: 'bumper', x: bm.x, y: bm.y, combo: world.combo, mult: world.comboMultiplier });
         }
       }
 
@@ -1134,6 +1165,7 @@
             p.boostTimer = 0.45;
             if (target.exitVx !== 0) p.vx = target.exitVx;
             if (target.exitVy !== 0) p.vy = target.exitVy;
+            PhysicsEngine.addCombo(world, 1);
             events.push({
               type: 'warp',
               fromX: wh.x,
@@ -1142,6 +1174,8 @@
               toY: target.y,
               fromSlot: wh.slot,
               toSlot: target.slot,
+              combo: world.combo,
+              mult: world.comboMultiplier,
             });
             break;
           }
@@ -1182,14 +1216,18 @@
         if (distSq <= (c.r + 16) * (c.r + 16)) {
           c.collected = true;
           world.crystalsCollected += 1;
-          world.score += C.SCORE_CRYSTAL;
+          const mult = PhysicsEngine.addCombo(world, 1);
+          const pts = Math.round(C.SCORE_CRYSTAL * mult);
+          world.score += pts;
           events.push({
             type: 'crystal',
             x: c.x,
             y: c.y,
             count: world.crystalsCollected,
             total: world.totalCrystals,
-            points: C.SCORE_CRYSTAL,
+            points: pts,
+            combo: world.combo,
+            mult,
           });
         }
       }
@@ -1201,12 +1239,16 @@
         if (dx * dx + dy * dy <= (r.r + 18) * (r.r + 18)) {
           r.collected = true;
           world.relicCollected = true;
-          world.score += C.SCORE_RELIC;
+          const mult = PhysicsEngine.addCombo(world, 2);
+          const pts = Math.round(C.SCORE_RELIC * mult);
+          world.score += pts;
           events.push({
             type: 'relic',
             x: r.x,
             y: r.y,
-            points: C.SCORE_RELIC,
+            points: pts,
+            combo: world.combo,
+            mult,
           });
         }
       }
@@ -1219,7 +1261,8 @@
             node.destroyed = true;
             b.hp = Math.max(0, b.hp - 1);
             b.hurtFlash = 1.0;
-            world.score += 400;
+            const mult = PhysicsEngine.addCombo(world, 2);
+            world.score += Math.round(400 * mult);
             if (b.hp <= 0) {
               b.defeated = true;
               b.projectiles.length = 0;
@@ -1341,10 +1384,12 @@
       const timeBonus = Math.round(timeRatio * C.SCORE_TIME_BONUS_MAX);
       const deathPenalty = world.deaths * C.SCORE_DEATH_PENALTY;
       const noDeathBonus = world.deaths === 0 ? C.SCORE_NO_DEATH_BONUS : 0;
+      const maxCombo = world.maxCombo || 0;
+      const comboBonus = Math.min(600, maxCombo * 30);
 
       const finalScore = Math.max(
         200,
-        world.score + C.SCORE_LEVEL_CLEAR + timeBonus + noDeathBonus - deathPenalty
+        world.score + C.SCORE_LEVEL_CLEAR + timeBonus + noDeathBonus + comboBonus - deathPenalty
       );
 
       // Rank calculation based on crystals, time, and deaths
@@ -1377,6 +1422,8 @@
         relicCollected: world.relicCollected,
         timeBonus,
         noDeathBonus,
+        maxCombo,
+        comboBonus,
         rank,
       };
     }

@@ -215,10 +215,10 @@
     ],
   };
 
-  GS.APP_VERSION = '2.8.1';
+  GS.APP_VERSION = '2.9.0';
   GS.APP_VERSIONS = {
-    desktop: '2.8.1',
-    mobile: '2.8.1',
+    desktop: '2.9.0',
+    mobile: '2.9.0',
   };
 
   // Strict semantic version comparison: returns >0 if a > b, 0 if equal, <0 if a < b
@@ -295,6 +295,16 @@
   };
 
   GS.RELEASE_NOTES = [
+    {
+      version: '2.9.0',
+      tag: 'WORKSHOP 3.0 · COMBO MULTIPLIER · BOSS RUSH',
+      highlights: [
+        '工坊 3.0 全新画笔：支持放置量子弹射球(O)、定点旋刃(J)、轨道旋刃(Q)，全服广场同步上线 3 张官方精选新机制示范图',
+        '无尽奔袭与每日挑战扩容至 13 套拼接舱段：新增弹球连跳舱、双旋刃脉冲廊、双极相位裂隙、失重弹射井与虫洞相位连携',
+        '全新「空中连技 Combo 倍率」系统（最高 ×3.0 加成与实时动态衰减条）+ 屏幕边缘高速旋刃/Boss 过载节点微光预警',
+        '新增「☠ Boss 连战竞速」模式（跳过跑图直面 AEGIS-IX → SINGULARITY-Ω），含独立最速纪录存档与 +120 赛季经验',
+      ],
+    },
     {
       version: '2.8.1',
       tag: 'SEMVER HOT-UPDATE FIX & UNIFIED RELEASE',

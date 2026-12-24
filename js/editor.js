@@ -9,8 +9,9 @@
   // '#' solid, '.' empty, 'S' spawn, 'P' portal, 'C' crystal, 'L' laser,
   // 'T' timed laser, 'K' crumble platform, 'F' flux ring, 'B' boost pad,
   // 'G' low-g zone, 'V' invert-g field, 'D' drone, 'W' paired wormhole,
-  // 'X' cyan phase block (normal G solid), 'Z' purple phase block (inverted G solid)
-  const VALID_CHARS = new Set(['#', '.', 'S', 'P', 'C', 'L', 'T', 'K', 'F', 'B', 'G', 'V', 'D', 'W', 'X', 'Z']);
+  // 'X' cyan phase block (normal G solid), 'Z' purple phase block (inverted G solid),
+  // 'O' quantum bumper orb, 'J' static plasma saw, 'Q' orbiting plasma saw
+  const VALID_CHARS = new Set(['#', '.', 'S', 'P', 'C', 'L', 'T', 'K', 'F', 'B', 'G', 'V', 'D', 'W', 'X', 'Z', 'O', 'J', 'Q']);
   const MAX_HISTORY = 40;
 
   function cloneMatrix(m) {
@@ -159,6 +160,8 @@
     const crumblePlatforms = [];
     const fluxRings = [];
     const boostPads = [];
+    const bumpers = [];
+    const saws = [];
     const gravityZones = [];
     const phaseBlocks = [];
     const wormholeCoords = [];
@@ -180,6 +183,9 @@
         else if (ch === 'V') gravityZones.push({ x: c, y: r, w: 1, h: 1, mode: 'invert' });
         else if (ch === 'X') phaseBlocks.push({ x: c, y: r, w: 1, h: 1, polarity: 1 });
         else if (ch === 'Z') phaseBlocks.push({ x: c, y: r, w: 1, h: 1, polarity: -1 });
+        else if (ch === 'O') bumpers.push({ x: c, y: r, power: 560 });
+        else if (ch === 'J') saws.push({ x: c, y: r, r: 0.54 });
+        else if (ch === 'Q') saws.push({ x: c, y: r, r: 0.5, orbitRadius: 1.65, orbitSpeed: 1.45, phase: (c % 4) * 0.8 });
         else if (ch === 'W') wormholeCoords.push({ x: c, y: r });
         else if (ch === 'D') {
           drones.push({
@@ -230,6 +236,8 @@
       gates: [],
       fluxRings,
       boostPads,
+      bumpers,
+      saws,
       checkpoints: [],
       crystals,
       relics: [],
@@ -252,6 +260,9 @@
     W: '#f59e0b',
     X: '#06b6d4',
     Z: '#a855f7',
+    O: '#34d399',
+    J: '#fb7185',
+    Q: '#f97316',
   };
 
   function renderThumbnail(canvas, matrix) {
@@ -461,6 +472,9 @@
         W: '#f59e0b',
         X: '#06b6d4',
         Z: '#a855f7',
+        O: '#10b981',
+        J: '#e11d48',
+        Q: '#ea580c',
       };
 
       for (let r = 0; r < ROWS; r++) {

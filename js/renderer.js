@@ -502,6 +502,11 @@
       if (world.boss && world.boss.active && !world.boss.defeated) {
         this._drawBossHudBar(ctx, world, w, h);
       }
+      // v2.9 Screen-Space Kinetic Combo Badge & Offscreen Hazard / Boss Node Edge Warnings
+      if (world.combo >= 2 && world.comboTimer > 0) {
+        this._drawComboOverlay(ctx, world, w, h, time);
+      }
+      this._drawEdgeWarnings(ctx, world, camera, w, h, time);
       if (liveFx && liveFx.sabotageWarn && liveFx.sabotageWarn.timer > 0) {
         const sw = liveFx.sabotageWarn;
         const blink = 0.45 + 0.5 * Math.abs(Math.sin(time * 14));
@@ -2109,6 +2114,112 @@
         const sx = bx + 14 + i * (segW + 6);
         ctx.fillStyle = i < b.hp ? '#ff2a6d' : 'rgba(148, 163, 184, 0.2)';
         ctx.fillRect(sx, by + 23, segW, 7);
+      }
+      ctx.restore();
+    }
+
+    _drawComboOverlay(ctx, world, w, h, time) {
+      const combo = world.combo || 0;
+      const mult = world.comboMultiplier || 1;
+      const pct = Math.max(0, Math.min(1, (world.comboTimer || 0) / 3.2));
+      const accent = mult >= 3 ? '#f472b6' : mult >= 2 ? '#fbbf24' : mult >= 1.5 ? '#a855f7' : '#38bdf8';
+      const tier = mult >= 3 ? 'OVERDRIVE' : mult >= 2 ? 'SURGE' : mult >= 1.5 ? 'FLOW' : 'CHAIN';
+      const bw = 166;
+      const bh = 42;
+      const bx = w - bw - 16;
+      const by = 68;
+      const pulse = 1 + 0.03 * Math.sin(time * 12);
+
+      ctx.save();
+      ctx.translate(bx + bw * 0.5, by + bh * 0.5);
+      ctx.scale(pulse, pulse);
+      ctx.translate(-(bx + bw * 0.5), -(by + bh * 0.5));
+
+      ctx.fillStyle = 'rgba(6, 13, 28, 0.86)';
+      ctx.strokeStyle = accent;
+      ctx.lineWidth = 1.6;
+      this._roundRect(ctx, bx, by, bw, bh, 12);
+      ctx.fill();
+      ctx.stroke();
+
+      ctx.fillStyle = accent;
+      ctx.font = '900 13px "Segoe UI", "PingFang SC", sans-serif';
+      ctx.textAlign = 'left';
+      ctx.textBaseline = 'middle';
+      ctx.fillText(`⚡ ${combo} COMBO`, bx + 11, by + 15);
+
+      ctx.textAlign = 'right';
+      ctx.fillStyle = '#f8fafc';
+      ctx.font = '800 12px "Segoe UI", monospace';
+      ctx.fillText(`×${mult.toFixed(1)}`, bx + bw - 10, by + 15);
+
+      ctx.fillStyle = 'rgba(148, 163, 184, 0.22)';
+      ctx.fillRect(bx + 11, by + 29, bw - 22, 4);
+      ctx.fillStyle = accent;
+      ctx.fillRect(bx + 11, by + 29, (bw - 22) * pct, 4);
+
+      ctx.fillStyle = 'rgba(226, 232, 240, 0.65)';
+      ctx.font = '700 8px "Segoe UI", sans-serif';
+      ctx.textAlign = 'left';
+      ctx.fillText(tier, bx + 11, by + 37);
+      ctx.restore();
+    }
+
+    _drawEdgeWarnings(ctx, world, camera, w, h, time) {
+      if (!world || !camera) return;
+      const camX = camera.x || 0;
+      const camY = camera.y || 0;
+      const visLeft = camX;
+      const visRight = camX + w;
+      const blink = 0.45 + 0.45 * Math.abs(Math.sin(time * 10));
+
+      ctx.save();
+      // 1) Offscreen Boss Overdrive Nodes (gold diamond pointers)
+      if (world.boss && world.boss.active && !world.boss.defeated) {
+        for (const node of world.boss.nodes) {
+          if (node.destroyed) continue;
+          const nx = node.x + node.w * 0.5;
+          const ny = node.y + node.h * 0.5;
+          const sx = nx - camX;
+          const sy = Math.max(76, Math.min(h - 68, ny - camY));
+          if (sx < 14 || sx > w - 14) {
+            const onRight = sx > w - 14;
+            const ex = onRight ? w - 18 : 18;
+            ctx.fillStyle = `rgba(251, 191, 36, ${(0.55 + 0.35 * blink).toFixed(2)})`;
+            ctx.beginPath();
+            ctx.moveTo(ex + (onRight ? 8 : -8), sy);
+            ctx.lineTo(ex + (onRight ? -4 : 4), sy - 7);
+            ctx.lineTo(ex + (onRight ? -4 : 4), sy + 7);
+            ctx.closePath();
+            ctx.fill();
+          }
+        }
+      }
+
+      // 2) Upcoming offscreen Plasma Saws when sprinting fast
+      const p = world.player;
+      if (p && Math.abs(p.vx) > 170) {
+        const goingRight = p.vx > 0;
+        let drawn = 0;
+        for (const saw of world.saws || []) {
+          if (drawn >= 2) break;
+          const ahead = goingRight
+            ? saw.x > visRight + 10 && saw.x < visRight + 240
+            : saw.x < visLeft - 10 && saw.x > visLeft - 240;
+          if (!ahead) continue;
+          drawn++;
+          const sy = Math.max(78, Math.min(h - 56, saw.y - camY));
+          const ex = goingRight ? w - 20 : 20;
+          ctx.fillStyle = `rgba(251, 113, 133, ${(0.45 + 0.4 * blink).toFixed(2)})`;
+          ctx.beginPath();
+          ctx.arc(ex, sy, 10, 0, Math.PI * 2);
+          ctx.fill();
+          ctx.fillStyle = '#ffffff';
+          ctx.font = '900 11px "Segoe UI", sans-serif';
+          ctx.textAlign = 'center';
+          ctx.textBaseline = 'middle';
+          ctx.fillText('!', ex, sy + 0.5);
+        }
       }
       ctx.restore();
     }

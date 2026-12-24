@@ -111,6 +111,15 @@
           bestChunks: Math.max(curE.bestChunks, Number(blob.endless.bestChunks) || 0),
         };
       }
+      if (blob.bossRush && typeof blob.bossRush === 'object') {
+        const curB = this.getBossRushStats();
+        const rTime = Number(blob.bossRush.bestTime) || null;
+        this.data.bossRush = {
+          bestScore: Math.max(curB.bestScore, Number(blob.bossRush.bestScore) || 0),
+          bestTime: curB.bestTime && rTime ? Math.min(curB.bestTime, rTime) : curB.bestTime || rTime,
+          clears: Math.max(curB.clears, Number(blob.bossRush.clears) || 0),
+        };
+      }
       if (blob.dailyBest && typeof blob.dailyBest === 'object') {
         for (const k of Object.keys(blob.dailyBest)) {
           const r = blob.dailyBest[k];
@@ -389,6 +398,23 @@
       }
       this.save();
       return { isNewBest: dailyKey ? isNewDaily : isNewBest, stats: dailyKey ? this.data.dailyBest[dailyKey] : this.data.endless };
+    }
+
+    getBossRushStats() {
+      return this.data.bossRush || { bestScore: 0, bestTime: null, clears: 0 };
+    }
+
+    recordBossRushRun(score, timeSec, deaths) {
+      const cur = this.getBossRushStats();
+      const isNewBest = !cur.bestTime || timeSec < cur.bestTime || score > cur.bestScore;
+      this.data.bossRush = {
+        bestScore: Math.max(cur.bestScore || 0, Math.round(score || 0)),
+        bestTime: cur.bestTime ? Math.min(cur.bestTime, timeSec) : timeSec,
+        minDeaths: cur.minDeaths !== undefined ? Math.min(cur.minDeaths, deaths || 0) : deaths || 0,
+        clears: (cur.clears || 0) + 1,
+      };
+      this.save();
+      return { isNewBest, stats: this.data.bossRush };
     }
 
     getAchievements() {

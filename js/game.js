@@ -575,6 +575,47 @@
       this._launchWorld(world.levelDef, world);
     }
 
+    startBossRush() {
+      this.mode = 'BOSS_RUSH';
+      this.bossRushState = {
+        stages: [9, 12], // Level 10 (AEGIS-IX) -> Level 13 (SINGULARITY-Ω)
+        stageIdx: 0,
+        totalTime: 0,
+        totalScore: 0,
+        totalDeaths: 0,
+        maxCombo: 0,
+      };
+      this._launchBossRushStage(0);
+    }
+
+    _launchBossRushStage(stageIdx) {
+      const br = this.bossRushState;
+      const lvlIdx = br.stages[stageIdx];
+      const def = GS.LEVELS[lvlIdx];
+      const world = GS.PhysicsEngine.createWorld(def, this._getPhysicsOptions(false));
+      // Jump straight to the checkpoint right before the Boss Arena!
+      const bossCp = world.checkpoints && world.checkpoints.length ? world.checkpoints[world.checkpoints.length - 1] : null;
+      if (bossCp) {
+        bossCp.activated = true;
+        world.activeCheckpoint = {
+          x: bossCp.x + (bossCp.w - world.player.w) * 0.5,
+          y: bossCp.gravityDir === 1 ? bossCp.y + bossCp.h - world.player.h : bossCp.y,
+          gravityDir: bossCp.gravityDir,
+        };
+        GS.PhysicsEngine.respawnPlayer(world);
+      }
+      this.currentLevelIndex = lvlIdx;
+      this._launchWorld(def, world);
+      if (this.ui && this.ui.showToast) {
+        this.ui.showToast(
+          stageIdx === 0
+            ? '☠ Boss 连战 [1/2]：直面 AEGIS-IX 零界核心！'
+            : '☠ Boss 连战 [2/2]：终极相位核心 SINGULARITY-Ω！',
+          'danger'
+        );
+      }
+    }
+
     startCustomLevel(levelDef, meta) {
       this.mode = 'CUSTOM';
       this.customLevelDef = levelDef;
@@ -783,6 +824,8 @@
         this.startEndless();
       } else if (this.mode === 'DAILY') {
         this.startDailyChallenge();
+      } else if (this.mode === 'BOSS_RUSH') {
+        this.startBossRush();
       } else if (this.mode === 'CUSTOM' && this.customLevelDef) {
         this.startCustomLevel(this.customLevelDef, {
           shareCode: this.customShareCode,
@@ -1448,6 +1491,36 @@
         this._grantSeasonXp(60, 'live_race');
         const results = this.realtime.broadcastFinish(result);
         this.ui.showLiveRaceResult(result, this.realtime.getSnapshot(), results);
+        return;
+      }
+      if (this.mode === 'BOSS_RUSH' && this.bossRushState) {
+        const br = this.bossRushState;
+        br.totalTime += result.time;
+        br.totalScore += result.score;
+        br.totalDeaths += result.deaths;
+        br.maxCombo = Math.max(br.maxCombo, result.maxCombo || 0);
+        if (br.stageIdx + 1 < br.stages.length) {
+          br.stageIdx += 1;
+          this._launchBossRushStage(br.stageIdx);
+          return;
+        }
+        const combinedRank = br.totalDeaths === 0 && br.totalTime <= 75 ? 'S' : br.totalDeaths <= 3 ? 'A' : br.totalDeaths <= 7 ? 'B' : 'C';
+        const rushResult = {
+          levelId: 999,
+          levelName: 'Boss 连战 · AEGIS-IX + SINGULARITY-Ω',
+          score: br.totalScore,
+          time: br.totalTime,
+          deaths: br.totalDeaths,
+          crystalsCollected: result.crystalsCollected,
+          totalCrystals: result.totalCrystals,
+          relicCollected: false,
+          maxCombo: br.maxCombo,
+          isBossRush: true,
+          rank: combinedRank,
+        };
+        const { isNewBest } = this.storage.recordBossRushRun(rushResult.score, rushResult.time, rushResult.deaths);
+        this._grantSeasonXp(120, 'boss_rush');
+        this.ui.showLevelComplete(rushResult, isNewBest, false, false);
         return;
       }
       if (this.mode === 'CUSTOM') {

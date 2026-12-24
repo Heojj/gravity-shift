@@ -172,6 +172,127 @@
         ],
       };
     },
+    function chunkBumperPinball() {
+      const g = makeEmptyChunkGrid();
+      fill(g, 4, 13, 13, 13, '.');
+      return {
+        grid: g,
+        crystals: [{ x: 6.2, y: 8.0 }, { x: 9.2, y: 4.5 }, { x: 12.6, y: 8.0 }],
+        lasers: [{ x: 4.1, y: 13.35, w: 9.8, h: 0.35, period: 0 }],
+        drones: [],
+        crumblePlatforms: [],
+        fluxRings: [],
+        boostPads: [],
+        bumpers: [
+          { x: 5.5, y: 10.2, vx: 280, vy: -340 },
+          { x: 9.2, y: 6.2, vx: 290, vy: 220 },
+          { x: 12.6, y: 10.2, vx: 280, vy: -300 },
+        ],
+        saws: [{ x: 9.2, y: 10.8, r: 0.5 }],
+        gravityZones: [],
+        wormholes: [],
+        phaseBlocks: [],
+      };
+    },
+    function chunkOrbitalSawCorridor() {
+      const g = makeEmptyChunkGrid();
+      fill(g, 5, 1, 8, 1, '.');
+      fill(g, 10, 13, 13, 13, '.');
+      return {
+        grid: g,
+        crystals: [{ x: 6.5, y: 11.2 }, { x: 9, y: 5.2 }, { x: 12, y: 3.2 }],
+        lasers: [
+          { x: 5.1, y: 1.3, w: 3.8, h: 0.35, period: 0 },
+          { x: 10.1, y: 13.35, w: 3.8, h: 0.35, period: 0 },
+        ],
+        drones: [],
+        crumblePlatforms: [],
+        fluxRings: [{ x: 9, y: 7.5, boostX: 290 }],
+        boostPads: [],
+        bumpers: [{ x: 13.5, y: 9.5, vx: 260, vy: -260 }],
+        saws: [
+          { x: 6.6, y: 8.2, r: 0.5, orbitRadius: 1.55, orbitSpeed: 1.4, phase: 0 },
+          { x: 11.8, y: 6.5, r: 0.5, orbitRadius: 1.55, orbitSpeed: -1.45, phase: 1.1 },
+        ],
+        gravityZones: [],
+        wormholes: [],
+        phaseBlocks: [],
+      };
+    },
+    function chunkPhaseRiftSteps() {
+      const g = makeEmptyChunkGrid();
+      fill(g, 4, 13, 13, 13, '.');
+      fill(g, 7, 1, 11, 1, '.');
+      return {
+        grid: g,
+        crystals: [{ x: 5.8, y: 9.2 }, { x: 9.5, y: 7.2 }, { x: 13.2, y: 9.2 }],
+        lasers: [
+          { x: 4.1, y: 13.35, w: 9.8, h: 0.35, period: 0 },
+          { x: 7.1, y: 1.3, w: 4.8, h: 0.35, period: 0 },
+        ],
+        drones: [],
+        crumblePlatforms: [],
+        fluxRings: [{ x: 9.5, y: 8.6, boostX: 270 }],
+        boostPads: [],
+        bumpers: [],
+        saws: [],
+        gravityZones: [],
+        wormholes: [],
+        phaseBlocks: [
+          { x: 4.4, y: 11.0, w: 3.0, h: 0.7, polarity: 1 },
+          { x: 7.8, y: 5.4, w: 3.4, h: 0.7, polarity: -1 },
+          { x: 11.6, y: 11.0, w: 3.0, h: 0.7, polarity: 1 },
+        ],
+      };
+    },
+    function chunkLowGBumperShaft() {
+      const g = makeEmptyChunkGrid();
+      fill(g, 4, 13, 13, 13, '.');
+      fill(g, 8, 6, 9, 8, '#');
+      return {
+        grid: g,
+        crystals: [{ x: 6, y: 6.5 }, { x: 9, y: 3.5 }, { x: 12, y: 8.5 }],
+        lasers: [{ x: 4.1, y: 13.35, w: 9.8, h: 0.35, period: 0 }],
+        drones: [],
+        crumblePlatforms: [],
+        fluxRings: [],
+        boostPads: [],
+        bumpers: [
+          { x: 5.8, y: 10.2, vx: 250, vy: -320 },
+          { x: 12, y: 5.2, vx: 270, vy: 210 },
+        ],
+        saws: [{ x: 12, y: 10.8, r: 0.5 }],
+        gravityZones: [{ x: 4, y: 2, w: 10, h: 11, mode: 'lowg' }],
+        wormholes: [],
+        phaseBlocks: [],
+      };
+    },
+    function chunkWarpPhaseCombo() {
+      const g = makeEmptyChunkGrid();
+      fill(g, 9, 2, 9, 9, '#');
+      fill(g, 4, 13, 14, 13, '.');
+      return {
+        grid: g,
+        crystals: [{ x: 6.2, y: 9.5 }, { x: 12.2, y: 8.5 }, { x: 13.8, y: 9.5 }],
+        lasers: [{ x: 4.1, y: 13.35, w: 10.8, h: 0.35, period: 0 }],
+        drones: [],
+        crumblePlatforms: [
+          { x: 12.2, y: 11.0, w: 2.6, h: 0.48, shakeDur: 0.72, respawnDur: 2.4 },
+        ],
+        fluxRings: [],
+        boostPads: [],
+        bumpers: [{ x: 9.2, y: 11.2, vx: 290, vy: -290 }],
+        saws: [],
+        gravityZones: [],
+        wormholes: [
+          { pairId: 'ewp', slot: 'A', x: 6.4, y: 4.2, exitVx: -140, exitVy: 0 },
+          { pairId: 'ewp', slot: 'B', x: 11.8, y: 5.2, exitVx: 270, exitVy: 0 },
+        ],
+        phaseBlocks: [
+          { x: 4.6, y: 11.0, w: 3.2, h: 0.7, polarity: 1 },
+        ],
+      };
+    },
   ];
 
   class EndlessManager {
@@ -243,6 +364,9 @@
         gates: [],
         fluxRings: [],
         boostPads: [],
+        bumpers: [],
+        saws: [],
+        phaseBlocks: [],
         checkpoints: [],
         crystals: [{ x: 8, y: 11.5 }, { x: 11, y: 11.5 }],
         relics: [],
@@ -416,6 +540,55 @@
           cooldown: 0,
         });
       }
+
+      for (const bm of chunk.bumpers || []) {
+        world.bumpers.push({
+          id: `ebm_${chunkId}_${world.bumpers.length}`,
+          x: (baseCol + bm.x) * T + T * 0.5,
+          y: bm.y * T + T * 0.5,
+          r: bm.r || 18,
+          power: bm.power || 560,
+          vx: bm.vx || 0,
+          vy: bm.vy || 0,
+          cooldown: 0,
+          hitAnim: 0,
+        });
+      }
+
+      for (const sw of chunk.saws || []) {
+        const ax = (baseCol + sw.x) * T + T * 0.5;
+        const ay = sw.y * T + T * 0.5;
+        const orbR = (sw.orbitRadius || 0) * T;
+        const ph = sw.phase || 0;
+        world.saws.push({
+          id: `esw_${chunkId}_${world.saws.length}`,
+          anchorX: ax,
+          anchorY: ay,
+          x: orbR > 0 ? ax + Math.cos(ph) * orbR : ax,
+          y: orbR > 0 ? ay + Math.sin(ph) * orbR : ay,
+          r: (sw.r || 0.56) * T,
+          orbitRadius: orbR,
+          orbitSpeed: sw.orbitSpeed || 1.5,
+          phase: ph,
+          spinSpeed: sw.spinSpeed || 5.4,
+          angle: 0,
+        });
+      }
+
+      const curG = world.player ? world.player.gravityDir : 1;
+      for (const pb of chunk.phaseBlocks || []) {
+        const pol = pb.polarity === -1 ? -1 : 1;
+        world.phaseBlocks.push({
+          id: `epb_${chunkId}_${world.phaseBlocks.length}`,
+          x: (baseCol + pb.x) * T,
+          y: pb.y * T,
+          w: (pb.w || 1) * T,
+          h: (pb.h || 1) * T,
+          polarity: pol,
+          solidActive: pol === curG,
+          type: 'phase',
+        });
+      }
     }
 
     update(world, dt) {
@@ -462,6 +635,9 @@
         world.boostPads = world.boostPads.filter((b) => b.x + b.w > cullX);
         world.gravityZones = world.gravityZones.filter((g) => g.x + g.w > cullX);
         world.wormholes = world.wormholes.filter((w) => w.x > cullX);
+        world.bumpers = (world.bumpers || []).filter((b) => b.x > cullX);
+        world.saws = (world.saws || []).filter((s) => s.anchorX + s.orbitRadius + s.r > cullX);
+        world.phaseBlocks = (world.phaseBlocks || []).filter((pb) => pb.x + pb.w > cullX);
       }
 
       // Check Purge Wall catch
