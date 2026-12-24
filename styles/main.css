@@ -242,6 +242,44 @@ body {
   border-color: rgba(255, 42, 109, 0.42);
 }
 
+.hud-perk-chip {
+  border-color: rgba(56, 189, 248, 0.42);
+  color: #7dd3fc;
+  font-size: 12px;
+}
+
+.hud-perk-chip.is-spent {
+  opacity: 0.55;
+  border-color: rgba(148, 163, 184, 0.24);
+  color: var(--text-muted);
+}
+
+.hud-perk-chip.is-fair {
+  border-color: rgba(251, 191, 36, 0.45);
+  color: #fde68a;
+}
+
+.hud-split {
+  font-size: 11px;
+  font-weight: 800;
+  padding: 1px 6px;
+  border-radius: 99px;
+  margin-left: 4px;
+  font-variant-numeric: tabular-nums;
+}
+
+.hud-split.is-ahead {
+  background: rgba(16, 185, 129, 0.22);
+  color: #34d399;
+  border: 1px solid rgba(52, 211, 153, 0.45);
+}
+
+.hud-split.is-behind {
+  background: rgba(244, 63, 94, 0.2);
+  color: #fb7185;
+  border: 1px solid rgba(251, 113, 133, 0.42);
+}
+
 .hud-toast {
   position: absolute;
   top: 64px;
@@ -816,8 +854,44 @@ body {
 }
 
 /* ============================================================
-   CHARACTER SELECT HANGAR
+   CHARACTER SELECT HANGAR & COSMETICS
    ============================================================ */
+.char-toolbar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  flex-wrap: wrap;
+  padding: 10px 14px;
+  margin-bottom: 12px;
+  border-radius: 12px;
+  background: rgba(12, 24, 48, 0.8);
+  border: 1px solid rgba(0, 229, 255, 0.22);
+}
+
+.char-tactical-switch {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  cursor: pointer;
+}
+
+.char-tactical-switch span {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.char-tactical-switch strong {
+  font-size: 13px;
+  color: var(--text-main);
+}
+
+.char-tactical-switch small {
+  font-size: 11px;
+  color: var(--text-muted);
+}
+
 .char-grid {
   display: grid;
   grid-template-columns: repeat(auto-fill, minmax(225px, 1fr));
@@ -912,6 +986,131 @@ body {
   color: var(--text-muted);
   line-height: 1.48;
   margin-top: 4px;
+}
+
+.char-perk-box {
+  margin-top: 8px;
+  padding: 7px 9px;
+  border-radius: 8px;
+  background: rgba(0, 229, 255, 0.08);
+  border: 1px solid rgba(0, 229, 255, 0.22);
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+}
+
+.char-perk-box.is-dim {
+  opacity: 0.45;
+  background: rgba(148, 163, 184, 0.06);
+  border-color: rgba(148, 163, 184, 0.16);
+}
+
+.char-perk-badge {
+  font-size: 11px;
+  font-weight: 800;
+  color: var(--cyan-soft);
+}
+
+.char-perk-desc {
+  font-size: 11px;
+  color: #cbd5e1;
+  line-height: 1.4;
+}
+
+.cosmetic-section {
+  margin-top: 16px;
+  padding-top: 14px;
+  border-top: 1px solid rgba(148, 163, 184, 0.16);
+}
+
+.cosmetic-head h3 {
+  margin: 0 0 10px 0;
+  font-size: 14px;
+  color: var(--text-main);
+}
+
+.cosmetic-head small {
+  font-weight: 400;
+  color: var(--text-muted);
+  font-size: 12px;
+}
+
+.cosmetic-row {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(195px, 1fr));
+  gap: 8px;
+}
+
+.cosmetic-chip {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 9px 11px;
+  border-radius: 10px;
+  background: rgba(10, 18, 36, 0.85);
+  border: 1px solid rgba(148, 163, 184, 0.22);
+  color: var(--text-main);
+  text-align: left;
+  cursor: pointer;
+  transition: border-color 0.15s ease, transform 0.12s ease;
+}
+
+.cosmetic-chip:hover {
+  border-color: var(--cyan);
+  transform: translateY(-1px);
+}
+
+.cosmetic-chip.is-selected {
+  border-color: var(--cyan);
+  background: rgba(0, 229, 255, 0.14);
+  box-shadow: 0 0 16px rgba(0, 229, 255, 0.2);
+}
+
+.cosmetic-chip.is-locked {
+  opacity: 0.56;
+  border-style: dashed;
+}
+
+.paint-swatch {
+  width: 24px;
+  height: 24px;
+  border-radius: 50%;
+  flex-shrink: 0;
+  border: 2px solid rgba(255, 255, 255, 0.35);
+}
+
+.fx-icon-badge {
+  width: 26px;
+  height: 26px;
+  border-radius: 8px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+  background: rgba(168, 85, 247, 0.2);
+  border: 1px solid rgba(192, 132, 252, 0.35);
+  color: #e9d5ff;
+  font-size: 14px;
+}
+
+.cosmetic-meta {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+
+.cosmetic-meta strong {
+  font-size: 12px;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.cosmetic-meta small {
+  font-size: 10px;
+  color: var(--text-muted);
+  line-height: 1.3;
 }
 
 .short-name-input {

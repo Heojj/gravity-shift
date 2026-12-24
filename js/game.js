@@ -181,8 +181,8 @@
       this.mode = 'PK_CHALLENGE';
       this.activePkTargetFriend = friend || null;
       this.activePkChallenge = null;
-      this._launchWorld(GS.LEVELS[idx], GS.PhysicsEngine.createWorld(GS.LEVELS[idx]));
-      this.ui.showToast(`正在录制向「${friend ? friend.username : '好友'}」发起的 PK 战书…`);
+      this._launchWorld(GS.LEVELS[idx], GS.PhysicsEngine.createWorld(GS.LEVELS[idx], this._getPhysicsOptions(true)));
+      this.ui.showToast(`正在录制向「${friend ? friend.username : '好友'}」发起的 PK 战书（标准公平物理）…`);
     }
 
     acceptPkChallenge(pkData) {
@@ -191,8 +191,8 @@
       this.currentLevelIndex = idx;
       this.activePkChallenge = pkData;
       this.activePkTargetFriend = null;
-      this._launchWorld(GS.LEVELS[idx], GS.PhysicsEngine.createWorld(GS.LEVELS[idx]));
-      this.ui.showToast(`PK 对决开始！对手：${pkData.challengerName}（目标 ${pkData.score} 分）`);
+      this._launchWorld(GS.LEVELS[idx], GS.PhysicsEngine.createWorld(GS.LEVELS[idx], this._getPhysicsOptions(true)));
+      this.ui.showToast(`PK 对决开始！对手：${pkData.challengerName}（标准公平物理 · 目标 ${pkData.score} 分）`);
     }
 
     unlockAchievement(id) {
@@ -234,23 +234,30 @@
       touchEl.classList.toggle('is-visible', show);
     }
 
+    _getPhysicsOptions(forceStandard) {
+      return {
+        characterId: this.getSelectedCharacterId(),
+        tacticalPerks: forceStandard ? false : this.isTacticalPerksEnabled(),
+      };
+    }
+
     startLevel(levelIndex) {
       const idx = Math.max(0, Math.min(GS.LEVELS.length - 1, levelIndex));
       this.mode = 'CAMPAIGN';
       this.currentLevelIndex = idx;
-      this._launchWorld(GS.LEVELS[idx], GS.PhysicsEngine.createWorld(GS.LEVELS[idx]));
+      this._launchWorld(GS.LEVELS[idx], GS.PhysicsEngine.createWorld(GS.LEVELS[idx], this._getPhysicsOptions(false)));
     }
 
     startEndless() {
       this.mode = 'ENDLESS';
-      const world = this.endless.createWorld(null);
+      const world = this.endless.createWorld(null, this._getPhysicsOptions(false));
       this._launchWorld(world.levelDef, world);
     }
 
     startDailyChallenge() {
       this.mode = 'DAILY';
       const today = GS.Social ? GS.Social.getTodayDateKey() : new Date().toISOString().slice(0, 10);
-      const world = this.endless.createWorld(today);
+      const world = this.endless.createWorld(today, this._getPhysicsOptions(true));
       this._launchWorld(world.levelDef, world);
     }
 
@@ -258,7 +265,7 @@
       this.mode = 'CUSTOM';
       this.customLevelDef = levelDef;
       this.unlockAchievement('architect');
-      this._launchWorld(levelDef, GS.PhysicsEngine.createWorld(levelDef));
+      this._launchWorld(levelDef, GS.PhysicsEngine.createWorld(levelDef, this._getPhysicsOptions(false)));
     }
 
     _launchWorld(levelDef, world) {
@@ -401,6 +408,64 @@
       }
     }
 
+    getSelectedPaintId() {
+      return this.storage.getSettings().paintId || 'default';
+    }
+
+    setSelectedPaint(paintId) {
+      this.storage.updateSettings({ paintId });
+      if (this.account && this.account.isCloudLoggedIn()) {
+        this.account.syncCloudSaveAsync(this.storage).catch(() => {});
+      }
+    }
+
+    getSelectedFlipFxId() {
+      return this.storage.getSettings().flipFxId || 'classic';
+    }
+
+    setSelectedFlipFx(flipFxId) {
+      this.storage.updateSettings({ flipFxId });
+      if (this.account && this.account.isCloudLoggedIn()) {
+        this.account.syncCloudSaveAsync(this.storage).catch(() => {});
+      }
+    }
+
+    isTacticalPerksEnabled() {
+      return this.storage.getSettings().tacticalPerks !== false;
+    }
+
+    setTacticalPerks(enabled) {
+      this.storage.updateSettings({ tacticalPerks: Boolean(enabled) });
+      if (this.account && this.account.isCloudLoggedIn()) {
+        this.account.syncCloudSaveAsync(this.storage).catch(() => {});
+      }
+    }
+
+    getUnlockStats() {
+      return GS.Characters ? GS.Characters.computeUnlockStats(this.storage, this.account) : {};
+    }
+
+    /**
+     * Real-time speedrun split delta vs. PB ghost (negative = ahead, positive = behind).
+     */
+    getSplitDelta() {
+      if (!this.world || !this.activeGhost || !this.activeGhost.samples || this.activeGhost.samples.length < 2) {
+        return null;
+      }
+      if (this.world.isEndless) return null;
+      const samples = this.activeGhost.samples;
+      const px = this.world.player.x;
+      if (px <= this.world.spawn.x + 24) return null;
+      // Find first ghost sample that reached current horizontal progress px
+      for (let i = 0; i < samples.length; i++) {
+        if (samples[i][1] >= px) {
+          const ghostSec = samples[i][0] / 100;
+          return this.world.levelElapsed - ghostSec;
+        }
+      }
+      return this.world.levelElapsed - samples[samples.length - 1][0] / 100;
+    }
+
     _triggerShake(mag, duration) {
       if (!this.storage.getSettings().screenShake) return;
       this.camera.shakeMag = Math.max(this.camera.shakeMag, mag);
@@ -457,8 +522,12 @@
     _handlePhysicsEvents(events) {
       for (const ev of events) {
         switch (ev.type) {
-          case 'flip':
-            this.particles.spawnGravityFlip(ev.x, ev.y, ev.gravityDir);
+          case 'flip': {
+            const charDef = GS.Characters ? GS.Characters.getById(this.getSelectedCharacterId()) : null;
+            const flipCol = charDef
+              ? GS.Characters.getColors(charDef, ev.gravityDir, this.getSelectedPaintId()).accent
+              : null;
+            this.particles.spawnGravityFlip(ev.x, ev.y, ev.gravityDir, this.getSelectedFlipFxId(), flipCol);
             this.audio.playGravityFlip(ev.gravityDir);
             this.audio.setGravityMood(ev.gravityDir === -1);
             this.screenFlash = 1.0;
@@ -466,6 +535,16 @@
             this.hitStopTimer = Math.max(this.hitStopTimer, 0.026);
             this._triggerShake(4.2, 0.14);
             this.unlockAchievement('first_flip');
+            break;
+          }
+          case 'shield_break':
+            this.particles.spawnShieldBreak(ev.x, ev.y);
+            this.audio.playFlux();
+            this.screenFlash = 0.8;
+            this.chromaticFlash = 0.7;
+            this.hitStopTimer = Math.max(this.hitStopTimer, 0.045);
+            this._triggerShake(6.0, 0.2);
+            this.ui.showToast('🛡 应急护盾已抵消致命伤害！');
             break;
           case 'jump':
             this.particles.spawnJump(ev.x, ev.y, ev.gravityDir);
@@ -754,9 +833,10 @@
       this.input.pollGamepad();
 
       const charId = this.getSelectedCharacterId();
+      const paintId = this.getSelectedPaintId();
       if (this.state === GS.CONFIG.STATE.MENU) {
         this.menuTime += dt;
-        this.renderer.renderMenuScene(this.menuTime, charId);
+        this.renderer.renderMenuScene(this.menuTime, charId, paintId);
       } else if (this.world) {
         // Strictly freeze ALL simulation, timers, particles & camera shake while PAUSED
         if (this.state === GS.CONFIG.STATE.PLAYING) {
@@ -843,7 +923,8 @@
           this.screenFlash,
           this.chromaticFlash,
           this.ghostPose,
-          charId
+          charId,
+          paintId
         );
       }
 

@@ -55,7 +55,7 @@
     /**
      * Render animated futuristic background for Main Menu.
      */
-    renderMenuScene(time, characterId) {
+    renderMenuScene(time, characterId, paintId) {
       const ctx = this.ctx;
       const w = this.viewW;
       const h = this.viewH;
@@ -164,7 +164,7 @@
       };
       ctx.save();
       ctx.scale(1.45, 1.45);
-      this._drawRobot(ctx, fakePlayer, time, theme, characterId);
+      this._drawRobot(ctx, fakePlayer, time, theme, characterId, paintId);
       ctx.restore();
       ctx.restore();
 
@@ -182,7 +182,7 @@
     /**
      * Render active gameplay world with camera transform & visual FX.
      */
-    renderWorld(world, camera, particles, screenFlash, chromaticFlash, ghostPose, characterId) {
+    renderWorld(world, camera, particles, screenFlash, chromaticFlash, ghostPose, characterId, paintId) {
       const ctx = this.ctx;
       const w = this.viewW;
       const h = this.viewH;
@@ -260,8 +260,8 @@
 
       // Player motion trail & Selected Character Model
       if (!world.player.dead) {
-        this._drawPlayerTrail(ctx, world.player, characterId);
-        this._drawRobot(ctx, world.player, time, theme, characterId);
+        this._drawPlayerTrail(ctx, world.player, characterId, paintId);
+        this._drawRobot(ctx, world.player, time, theme, characterId, paintId);
       }
 
       // Additive volumetric neon bloom pass (lasers, crystals, relics, portal, player core)
@@ -1397,13 +1397,13 @@
       ctx.restore();
     }
 
-    _drawPlayerTrail(ctx, p, characterId) {
+    _drawPlayerTrail(ctx, p, characterId, paintId) {
       const charDef = GS.Characters ? GS.Characters.getById(characterId) : null;
       for (const t of p.trail) {
         ctx.save();
         ctx.globalAlpha = Math.max(0, t.alpha * 0.42);
         const col = charDef
-          ? GS.Characters.getColors(charDef, t.gravityDir).trail
+          ? GS.Characters.getColors(charDef, t.gravityDir, paintId).trail
           : t.gravityDir === 1
           ? '#00e5ff'
           : '#a855f7';
@@ -1414,9 +1414,9 @@
       }
     }
 
-    _drawRobot(ctx, p, time, _theme, characterId) {
+    _drawRobot(ctx, p, time, _theme, characterId, paintId) {
       if (GS.Characters && GS.Characters.draw) {
-        GS.Characters.draw(ctx, p, time, characterId);
+        GS.Characters.draw(ctx, p, time, characterId, paintId);
         return;
       }
     }

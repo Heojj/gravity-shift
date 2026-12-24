@@ -26,10 +26,13 @@
         hudGravity: id('hud-gravity'),
         hudGravityPill: id('hud-gravity-pill'),
         hudAirCharge: id('hud-air-charge'),
+        hudPerkPill: id('hud-perk-pill'),
+        hudPerkText: id('hud-perk-text'),
         hudProgressBar: id('hud-progress-bar'),
         hudProgressText: id('hud-progress-text'),
         hudProgressLabel: id('hud-progress-label'),
         hudTime: id('hud-time'),
+        hudSplit: id('hud-split'),
         hudRelic: id('hud-relic'),
         hudDeathsWrap: id('hud-deaths-wrap'),
         hudDeaths: id('hud-deaths'),
@@ -63,6 +66,9 @@
         modalCharacters: id('modal-characters'),
         charGrid: id('char-grid'),
         charCurrentLabel: id('char-current-label'),
+        charTacticalToggle: id('char-tactical-toggle'),
+        charPaintRow: id('char-paint-row'),
+        charFxRow: id('char-fx-row'),
         tabSocialAccount: id('tab-social-account'),
         tabSocialFriends: id('tab-social-friends'),
         tabSocialPk: id('tab-social-pk'),
@@ -120,6 +126,7 @@
         setShakeToggle: id('set-shake-toggle'),
         setInstantRespawnToggle: id('set-instant-respawn-toggle'),
         setShowGhostToggle: id('set-show-ghost-toggle'),
+        setTacticalPerksToggle: id('set-tactical-perks-toggle'),
         setTouchMode: id('set-touch-mode'),
         setPlayerName: id('set-player-name'),
         pauseBgmToggle: id('pause-bgm-toggle'),
@@ -489,6 +496,22 @@
       bindToggle(this.els.setShakeToggle, 'screenShake');
       bindToggle(this.els.setInstantRespawnToggle, 'instantRespawn');
       bindToggle(this.els.setShowGhostToggle, 'showGhost');
+      bindToggle(this.els.setTacticalPerksToggle, 'tacticalPerks');
+      if (this.els.charTacticalToggle) {
+        this.els.charTacticalToggle.addEventListener('change', () => {
+          this.game.audio.unlock();
+          this.game.setTacticalPerks(this.els.charTacticalToggle.checked);
+          this._syncSettingsUI();
+          this.game.audio.playUiClick();
+          this.showToast(
+            this.els.charTacticalToggle.checked
+              ? '已启用角色专属战术模组（单人模式生效）'
+              : '已切换为标准公平物理模式'
+          );
+          this.openCharacterSelect();
+        });
+      }
+      click('btn-char-preview-flip', () => this._triggerHangarFlipPreview());
       bindRange(this.els.setBgmVol, 'bgmVolume');
       bindRange(this.els.setSfxVol, 'sfxVolume');
 
@@ -519,6 +542,8 @@
       if (this.els.setShakeToggle) this.els.setShakeToggle.checked = s.screenShake;
       if (this.els.setInstantRespawnToggle) this.els.setInstantRespawnToggle.checked = s.instantRespawn;
       if (this.els.setShowGhostToggle) this.els.setShowGhostToggle.checked = s.showGhost;
+      if (this.els.setTacticalPerksToggle) this.els.setTacticalPerksToggle.checked = s.tacticalPerks !== false;
+      if (this.els.charTacticalToggle) this.els.charTacticalToggle.checked = s.tacticalPerks !== false;
       if (this.els.setBgmVol) this.els.setBgmVol.value = String(s.bgmVolume);
       if (this.els.setSfxVol) this.els.setSfxVol.value = String(s.sfxVolume);
       if (this.els.setTouchMode) this.els.setTouchMode.value = s.touchControls;
@@ -575,12 +600,38 @@
       }
     }
 
+    _triggerHangarFlipPreview() {
+      this._previewGravityDir = (this._previewGravityDir || 1) === 1 ? -1 : 1;
+      this._previewFlipFlash = 1.0;
+      if (!this._previewParticles && GS.ParticleSystem) {
+        this._previewParticles = new GS.ParticleSystem();
+      }
+      if (this._previewParticles) {
+        const ch = GS.Characters.getById(this.game.getSelectedCharacterId());
+        const paintId = this.game.getSelectedPaintId();
+        const fxId = this.game.getSelectedFlipFxId();
+        const col = GS.Characters.getColors(ch, this._previewGravityDir, paintId).accent;
+        this._previewParticles.spawnGravityFlip(48, 48, this._previewGravityDir, fxId, col);
+      }
+      this.game.audio.playGravityFlip(this._previewGravityDir);
+    }
+
     openCharacterSelect() {
       if (!GS.Characters || !this.els.charGrid) return;
       const selectedId = this.game.getSelectedCharacterId();
+      const paintId = this.game.getSelectedPaintId();
+      const fxId = this.game.getSelectedFlipFxId();
+      const tacticalOn = this.game.isTacticalPerksEnabled();
       const currentDef = GS.Characters.getById(selectedId);
+      const currentPaint = GS.Characters.getPaintById(paintId);
+      const currentFx = GS.Characters.getFlipFxById(fxId);
+      const unlockStats = this.game.getUnlockStats();
+
+      if (this.els.charTacticalToggle) {
+        this.els.charTacticalToggle.checked = tacticalOn;
+      }
       if (this.els.charCurrentLabel) {
-        this.els.charCurrentLabel.textContent = `当前出战：${currentDef.code} · ${currentDef.name}`;
+        this.els.charCurrentLabel.textContent = `当前出战：${currentDef.code} · ${currentDef.name} ｜ ${currentPaint.name} ｜ ${currentFx.name}`;
       }
 
       this.els.charGrid.innerHTML = '';
@@ -588,6 +639,7 @@
 
       GS.Characters.LIST.forEach((ch) => {
         const isSelected = ch.id === selectedId;
+        const colors = GS.Characters.getColors(ch, 1, paintId);
         const card = document.createElement('button');
         card.type = 'button';
         card.className = 'char-card' + (isSelected ? ' is-selected' : '');
@@ -598,24 +650,95 @@
           </div>
           <div class="char-card-body">
             <div class="char-card-head">
-              <span class="level-code" style="color:${ch.accentNormal}">${ch.code}</span>
+              <span class="level-code" style="color:${colors.accent}">${ch.code}</span>
               <span class="char-tag">${ch.tag}</span>
             </div>
             <div class="char-name">${ch.name}</div>
             <div class="char-desc">${ch.desc}</div>
+            <div class="char-perk-box ${tacticalOn ? '' : 'is-dim'}">
+              <span class="char-perk-badge">${ch.perk.badge}</span>
+              <span class="char-perk-desc">${ch.perk.desc}</span>
+            </div>
           </div>
         `;
         const cvs = card.querySelector('canvas');
-        this._charPreviewCanvases.push({ cvs, ctx: cvs.getContext('2d'), charDef: ch });
+        this._charPreviewCanvases.push({ cvs, ctx: cvs.getContext('2d'), charDef: ch, isSelected });
 
         card.addEventListener('click', () => {
           this.game.audio.playUiClick();
           this.game.setSelectedCharacter(ch.id);
-          this.showToast(`已切换出战角色：${ch.name} (${ch.code})`);
+          this.showToast(`已切换出战角色：${ch.name} (${ch.perk.badge})`);
           this.openCharacterSelect();
         });
         this.els.charGrid.appendChild(card);
       });
+
+      // Render Unlockable Paint Colorways
+      if (this.els.charPaintRow) {
+        this.els.charPaintRow.innerHTML = '';
+        GS.Characters.PAINTS.forEach((pt) => {
+          const unlocked = pt.isUnlocked(unlockStats);
+          const active = pt.id === paintId;
+          const btn = document.createElement('button');
+          btn.type = 'button';
+          btn.className =
+            'cosmetic-chip' + (active ? ' is-selected' : '') + (unlocked ? '' : ' is-locked');
+          btn.title = unlocked ? `点击装备：${pt.name}` : `解锁条件：${pt.unlockText}`;
+          btn.innerHTML = `
+            <span class="paint-swatch" style="background:linear-gradient(135deg,${pt.swatch[0]},${pt.swatch[1]})"></span>
+            <span class="cosmetic-meta">
+              <strong>${pt.name}</strong>
+              <small>${unlocked ? (active ? '✓ 已装备' : '已解锁') : '🔒 ' + pt.unlockText}</small>
+            </span>
+          `;
+          btn.addEventListener('click', () => {
+            if (!unlocked) {
+              this.game.audio.playUiClick();
+              this.showToast(`未解锁「${pt.name}」：${pt.unlockText}`, 'danger');
+              return;
+            }
+            this.game.audio.playUiClick();
+            this.game.setSelectedPaint(pt.id);
+            this.showToast(`已切换机体涂装：${pt.name}`);
+            this.openCharacterSelect();
+          });
+          this.els.charPaintRow.appendChild(btn);
+        });
+      }
+
+      // Render Unlockable Gravity Flip VFX
+      if (this.els.charFxRow) {
+        this.els.charFxRow.innerHTML = '';
+        GS.Characters.FLIP_FX.forEach((fx) => {
+          const unlocked = fx.isUnlocked(unlockStats);
+          const active = fx.id === fxId;
+          const btn = document.createElement('button');
+          btn.type = 'button';
+          btn.className =
+            'cosmetic-chip' + (active ? ' is-selected' : '') + (unlocked ? '' : ' is-locked');
+          btn.title = unlocked ? `点击装备并试看：${fx.name}` : `解锁条件：${fx.unlockText}`;
+          btn.innerHTML = `
+            <span class="fx-icon-badge">${fx.icon}</span>
+            <span class="cosmetic-meta">
+              <strong>${fx.name}</strong>
+              <small>${unlocked ? (active ? '✓ 已装备' : '点击装备') : '🔒 ' + fx.unlockText}</small>
+            </span>
+          `;
+          btn.addEventListener('click', () => {
+            if (!unlocked) {
+              this.game.audio.playUiClick();
+              this.showToast(`未解锁「${fx.name}」：${fx.unlockText}`, 'danger');
+              return;
+            }
+            this.game.audio.playUiClick();
+            this.game.setSelectedFlipFx(fx.id);
+            this.showToast(`已装备翻转特效：${fx.name}`);
+            this.openCharacterSelect();
+            this._triggerHangarFlipPreview();
+          });
+          this.els.charFxRow.appendChild(btn);
+        });
+      }
 
       this.openModal(this.els.modalCharacters);
       this._startCharPreviewLoop();
@@ -623,44 +746,68 @@
 
     _startCharPreviewLoop() {
       this._stopCharPreviewLoop();
-      const start = performance.now();
+      if (!this._previewGravityDir) this._previewGravityDir = 1;
+      if (typeof this._previewFlipVisual !== 'number') this._previewFlipVisual = 1;
+      if (!this._previewParticles && GS.ParticleSystem) {
+        this._previewParticles = new GS.ParticleSystem();
+      }
+      let lastNow = performance.now();
+      const start = lastNow;
       const tick = (now) => {
         if (!this.els.modalCharacters || !this.els.modalCharacters.classList.contains('is-open')) {
           this._charPreviewRaf = null;
           return;
         }
+        const dt = Math.min(0.05, Math.max(0.001, (now - lastNow) / 1000));
+        lastNow = now;
         const t = (now - start) / 1000;
+        const paintId = this.game.getSelectedPaintId();
+        const tacticalOn = this.game.isTacticalPerksEnabled();
+
+        const targetVis = this._previewGravityDir || 1;
+        this._previewFlipVisual += (targetVis - this._previewFlipVisual) * Math.min(1, dt * 16);
+        if (this._previewFlipFlash > 0) this._previewFlipFlash = Math.max(0, this._previewFlipFlash - dt * 2.5);
+        if (this._previewParticles) this._previewParticles.update(dt);
+
         for (const item of this._charPreviewCanvases || []) {
-          const { ctx, charDef } = item;
+          const { ctx, charDef, isSelected } = item;
+          const gDir = isSelected ? targetVis : 1;
+          const colors = GS.Characters.getColors(charDef, gDir, paintId);
           ctx.clearRect(0, 0, 96, 96);
 
-          // Subtle pedestal ring
+          // Subtle pedestal ring (moves to ceiling when preview gravity is inverted!)
           ctx.save();
-          ctx.strokeStyle = charDef.accentNormal + '44';
+          ctx.strokeStyle = colors.accent + '44';
           ctx.lineWidth = 1.5;
           ctx.beginPath();
-          ctx.ellipse(48, 76, 26, 7, 0, 0, Math.PI * 2);
+          ctx.ellipse(48, gDir === -1 ? 20 : 76, 26, 7, 0, 0, Math.PI * 2);
           ctx.stroke();
 
           ctx.translate(48, 48);
-          ctx.scale(1.55, 1.55);
+          ctx.scale(1.5, 1.5);
           const mock = {
             x: -13,
             y: -19,
             w: 26,
             h: 38,
             facing: 1,
-            gravityDir: 1,
-            flipVisual: 1,
-            flipFlash: 0,
+            gravityDir: gDir,
+            flipVisual: isSelected ? this._previewFlipVisual : 1,
+            flipFlash: isSelected ? this._previewFlipFlash || 0 : 0,
             airFlipsLeft: 1,
             grounded: true,
+            shieldReady: tacticalOn && charDef.id === 'explorer',
+            gliding: tacticalOn && charDef.id === 'valkyrie' && gDir === -1,
             runCycle: t * 5.2,
             vx: 140,
             vy: 0,
           };
-          GS.Characters.draw(ctx, mock, t, charDef.id);
+          GS.Characters.draw(ctx, mock, t, charDef.id, paintId);
           ctx.restore();
+
+          if (isSelected && this._previewParticles) {
+            this._previewParticles.render(ctx);
+          }
         }
         this._charPreviewRaf = requestAnimationFrame(tick);
       };
@@ -1149,6 +1296,51 @@
       if (this.els.hudScore) this.els.hudScore.textContent = String(world.score);
       if (this.els.hudCrystals) this.els.hudCrystals.textContent = `${world.crystalsCollected} / ${world.totalCrystals}`;
       if (this.els.hudTime) this.els.hudTime.textContent = formatTime(world.levelElapsed);
+
+      // Speedrun Split Delta vs. PB / PK Ghost
+      if (this.els.hudSplit) {
+        const delta = this.game.getSplitDelta ? this.game.getSplitDelta() : null;
+        if (typeof delta === 'number' && Number.isFinite(delta)) {
+          const ahead = delta <= 0;
+          this.els.hudSplit.style.display = 'inline-block';
+          this.els.hudSplit.textContent = `${ahead ? '' : '+'}${delta.toFixed(2)}s`;
+          this.els.hudSplit.className = 'hud-split ' + (ahead ? 'is-ahead' : 'is-behind');
+        } else {
+          this.els.hudSplit.style.display = 'none';
+        }
+      }
+
+      // Active Tactical Perk or Fair Competitive Badge
+      if (this.els.hudPerkPill && this.els.hudPerkText) {
+        if (world.perkId && GS.Characters) {
+          const ch = GS.Characters.getById(world.characterId);
+          let label = ch.perk.badge;
+          let spent = false;
+          if (world.perkId === 'shield') {
+            label = p.shieldReady ? '🛡 护盾就绪' : '🛡 护盾已耗';
+            spent = !p.shieldReady;
+          } else if (world.perkId === 'double_jump') {
+            label = p.grounded || p.doubleJumpLeft > 0 ? '▲▲ 二段就绪' : '▲▲ 二段冷却';
+            spent = !p.grounded && p.doubleJumpLeft <= 0;
+          } else if (world.perkId === 'double_flip') {
+            label = `⇅×${p.grounded ? 2 : p.airFlipsLeft}`;
+            spent = !p.grounded && p.airFlipsLeft <= 0;
+          } else if (world.perkId === 'glide' && p.gliding) {
+            label = '✦ 滑翔中';
+          }
+          this.els.hudPerkText.textContent = label;
+          this.els.hudPerkPill.style.display = 'inline-flex';
+          this.els.hudPerkPill.classList.toggle('is-spent', spent);
+          this.els.hudPerkPill.classList.remove('is-fair');
+        } else if (this.game.mode === 'PK_ACCEPT' || this.game.mode === 'PK_CHALLENGE' || this.game.mode === 'DAILY') {
+          this.els.hudPerkText.textContent = '⚖ 公平物理';
+          this.els.hudPerkPill.style.display = 'inline-flex';
+          this.els.hudPerkPill.classList.remove('is-spent');
+          this.els.hudPerkPill.classList.add('is-fair');
+        } else {
+          this.els.hudPerkPill.style.display = 'none';
+        }
+      }
 
       const isInv = p.gravityDir === -1;
       if (this.els.hudGravity) this.els.hudGravity.textContent = isInv ? '反向 ▲' : '正常 ▼';

@@ -24,6 +24,12 @@
       accentInvert: '#c084fc',
       trailNormal: '#00e5ff',
       trailInvert: '#a855f7',
+      perk: {
+        id: 'shield',
+        name: '应急护盾',
+        badge: '🛡 应急护盾',
+        desc: '每次复活获得 1 次陷阱免死护盾（抵消激光/无人机致命撞击并短暂无敌）。',
+      },
     },
     {
       id: 'phantom',
@@ -35,6 +41,12 @@
       accentInvert: '#f43f5e',
       trailNormal: '#38bdf8',
       trailInvert: '#fb7185',
+      perk: {
+        id: 'speed',
+        name: '暗影疾行',
+        badge: '⚡ 暗影疾行',
+        desc: '水平极速提升 +11%，起步与转身急停加速度大幅增强。',
+      },
     },
     {
       id: 'valkyrie',
@@ -46,6 +58,12 @@
       accentInvert: '#38bdf8',
       trailNormal: '#fde047',
       trailInvert: '#38bdf8',
+      perk: {
+        id: 'glide',
+        name: '光翼滑翔',
+        badge: '✦ 光翼滑翔',
+        desc: '滞空下落时按住跳跃键展开光翼缓降，精准落点极其稳定。',
+      },
     },
     {
       id: 'neko',
@@ -57,6 +75,12 @@
       accentInvert: '#22d3ee',
       trailNormal: '#f472b6',
       trailInvert: '#22d3ee',
+      perk: {
+        id: 'double_jump',
+        name: '灵动二段跳',
+        badge: '▲▲ 二段跳',
+        desc: '离地后额外拥有 1 次空中二段跳，探索隐藏数据核心更轻松。',
+      },
     },
     {
       id: 'titan',
@@ -68,6 +92,12 @@
       accentInvert: '#34d399',
       trailNormal: '#fb923c',
       trailInvert: '#34d399',
+      perk: {
+        id: 'anchor',
+        name: '重甲稳态',
+        badge: '◆ 重甲稳态',
+        desc: '碎裂平台塌陷延迟延长 85%，并免疫低重力场漂移影响。',
+      },
     },
     {
       id: 'specter',
@@ -79,6 +109,117 @@
       accentInvert: '#00e5ff',
       trailNormal: '#c084fc',
       trailInvert: '#00e5ff',
+      perk: {
+        id: 'double_flip',
+        name: '双重极性',
+        badge: '⇅×2 双重极性',
+        desc: '空中引力反转充能上限提升至 2 次，立体地形自由穿行。',
+      },
+    },
+  ];
+
+  // Unlockable Paint Schemes (work across all 6 character models!)
+  const PAINTS = [
+    {
+      id: 'default',
+      name: '原厂涂装',
+      swatch: ['#00e5ff', '#a855f7'],
+      unlockText: '默认已解锁',
+      isUnlocked: () => true,
+    },
+    {
+      id: 'cyber_gold',
+      name: '赛博流金',
+      swatch: ['#fbbf24', '#f59e0b'],
+      accentNormal: '#fbbf24',
+      accentInvert: '#fb7185',
+      trailNormal: '#fde047',
+      trailInvert: '#fb7185',
+      unlockText: '收集 ≥ 1 枚隐藏数据核心 或 任意关 S 评级',
+      isUnlocked: (st) => st.relics >= 1 || st.sRanks >= 1,
+    },
+    {
+      id: 'crimson_overdrive',
+      name: '深空猩红',
+      swatch: ['#ff2a6d', '#fb923c'],
+      accentNormal: '#ff2a6d',
+      accentInvert: '#fb923c',
+      trailNormal: '#fb7185',
+      trailInvert: '#fdba74',
+      unlockText: '通关 ≥ 2 个区域 或 赢得 1 场好友 PK',
+      isUnlocked: (st) => st.clearedLevels >= 2 || st.pkWins >= 1,
+    },
+    {
+      id: 'aurora_prism',
+      name: '极光全息',
+      swatch: ['#2dd4bf', '#e879f9'],
+      accentNormal: '#2dd4bf',
+      accentInvert: '#e879f9',
+      trailNormal: '#5eead4',
+      trailInvert: '#f0abfc',
+      unlockText: '解锁 ≥ 3 枚荣誉勋章',
+      isUnlocked: (st) => st.achievements >= 3,
+    },
+    {
+      id: 'emerald_matrix',
+      name: '矩阵翠绿',
+      swatch: ['#34d399', '#38bdf8'],
+      accentNormal: '#34d399',
+      accentInvert: '#38bdf8',
+      trailNormal: '#6ee7b7',
+      trailInvert: '#7dd3fc',
+      unlockText: '无尽奔袭 ≥ 50m 或 通关 ≥ 5 关',
+      isUnlocked: (st) => st.endlessMeters >= 50 || st.clearedLevels >= 5,
+    },
+    {
+      id: 'void_omega',
+      name: '奇点终焉',
+      swatch: ['#ffffff', '#a855f7'],
+      accentNormal: '#f8fafc',
+      accentInvert: '#c084fc',
+      trailNormal: '#e2e8f0',
+      trailInvert: '#a855f7',
+      unlockText: '全 8 关通关 或 收集 ≥ 5 枚核心 或 ≥ 8 枚勋章',
+      isUnlocked: (st) => st.clearedLevels >= 8 || st.relics >= 5 || st.achievements >= 8,
+    },
+  ];
+
+  // Unlockable Gravity-Flip Particle VFX Styles
+  const FLIP_FX = [
+    {
+      id: 'classic',
+      name: '经典极性环',
+      icon: '◎',
+      unlockText: '默认已解锁',
+      isUnlocked: () => true,
+    },
+    {
+      id: 'prism_shards',
+      name: '棱镜碎片',
+      icon: '◈',
+      unlockText: '解锁 ≥ 1 枚荣誉勋章',
+      isUnlocked: (st) => st.achievements >= 1,
+    },
+    {
+      id: 'nova_vortex',
+      name: '双环超新星',
+      icon: '✺',
+      unlockText: '收集 ≥ 2 枚数据核心 或 通关 ≥ 3 关',
+      isUnlocked: (st) => st.relics >= 2 || st.clearedLevels >= 3,
+    },
+    {
+      id: 'plasma_bolt',
+      name: '量子电弧',
+      icon: '⚡',
+      unlockText: '无尽奔袭 ≥ 50m 或 PK 胜场 ≥ 1',
+      isUnlocked: (st) => st.endlessMeters >= 50 || st.pkWins >= 1,
+    },
+    {
+      id: 'cherry_quantum',
+      name: '星樱粒子',
+      icon: '✿',
+      unlockText: '收集 ≥ 4 枚数据核心 或 ≥ 6 枚勋章',
+      isUnlocked: (st) => st.relics >= 4 || st.achievements >= 6,
     },
   ];
 
@@ -86,8 +227,42 @@
     return CHARACTERS.find((c) => c.id === id) || CHARACTERS[0];
   }
 
-  function getColors(charDef, gravityDir) {
+  function getPaintById(id) {
+    return PAINTS.find((p) => p.id === id) || PAINTS[0];
+  }
+
+  function getFlipFxById(id) {
+    return FLIP_FX.find((f) => f.id === id) || FLIP_FX[0];
+  }
+
+  function computeUnlockStats(storage, account) {
+    const levels = storage && storage.data && storage.data.levels ? storage.data.levels : {};
+    let clearedLevels = 0;
+    let sRanks = 0;
+    for (const k of Object.keys(levels)) {
+      clearedLevels++;
+      if (levels[k] && levels[k].bestRank === 'S') sRanks++;
+    }
+    const relics = storage ? storage.getTotalRelics() : 0;
+    const achievements = storage ? Object.keys(storage.getAchievements()).length : 0;
+    const endlessMeters = storage ? (storage.getEndlessStats().bestMeters || 0) : 0;
+    let pkWins = 0;
+    if (account && account.getPkHistory) {
+      pkWins = account.getPkHistory().filter((h) => h.outcome === 'WIN').length;
+    }
+    return { clearedLevels, sRanks, relics, achievements, endlessMeters, pkWins };
+  }
+
+  function getColors(charDef, gravityDir, paintId) {
     const isInv = gravityDir === -1;
+    const paint = paintId && paintId !== 'default' ? getPaintById(paintId) : null;
+    if (paint && paint.accentNormal) {
+      return {
+        accent: isInv ? paint.accentInvert : paint.accentNormal,
+        trail: isInv ? paint.trailInvert : paint.trailNormal,
+        isInv,
+      };
+    }
     const accent = isInv ? charDef.accentInvert : charDef.accentNormal;
     const trail = isInv ? charDef.trailInvert : charDef.trailNormal;
     return { accent, trail, isInv };
@@ -271,11 +446,15 @@
   }
 
   function drawValkyrie(ctx, p, accent, coreReady, stride, time) {
-    // Twin translucent energy wings (flare wider when airborne!)
-    const wingOpen = p.grounded ? 0.65 + Math.sin(time * 4) * 0.08 : 1.15 + Math.sin(time * 14) * 0.12;
+    // Twin translucent energy wings (flare extra wide while gliding!)
+    const wingOpen = p.gliding
+      ? 1.55 + Math.sin(time * 22) * 0.14
+      : p.grounded
+      ? 0.65 + Math.sin(time * 4) * 0.08
+      : 1.15 + Math.sin(time * 14) * 0.12;
     ctx.save();
     ctx.fillStyle = accent;
-    ctx.globalAlpha = 0.28;
+    ctx.globalAlpha = p.gliding ? 0.48 : 0.28;
     ctx.beginPath();
     ctx.moveTo(-6, -3);
     ctx.lineTo(-20 * wingOpen, -14 * wingOpen);
@@ -622,14 +801,32 @@
   /**
    * Main character render entry point used by Gameplay, Main Menu & Hangar Preview canvases.
    */
-  function drawCharacter(ctx, p, time, characterId) {
+  function drawCharacter(ctx, p, time, characterId, paintId) {
     const charDef = getCharacterById(characterId);
-    const { accent } = getColors(charDef, p.gravityDir);
+    const { accent } = getColors(charDef, p.gravityDir, paintId);
     const cx = p.x + p.w * 0.5;
     const cy = p.y + p.h * 0.5;
 
     ctx.save();
     ctx.translate(cx, cy);
+
+    // Invulnerability flicker after shield absorption
+    if (p.invulnTimer > 0 && Math.floor(time * 24) % 2 === 0) {
+      ctx.globalAlpha = 0.45;
+    }
+
+    // Active emergency shield bubble (Explorer tactical perk)
+    if (p.shieldReady) {
+      ctx.save();
+      ctx.strokeStyle = '#38bdf8';
+      ctx.lineWidth = 1.6;
+      ctx.globalAlpha = 0.52 + Math.sin(time * 5) * 0.14;
+      ctx.setLineDash([6, 4]);
+      ctx.beginPath();
+      ctx.arc(0, 0, 24, time * 1.4, time * 1.4 + Math.PI * 2);
+      ctx.stroke();
+      ctx.restore();
+    }
 
     // Flip energy flash ring
     if (p.flipFlash > 0.05) {
@@ -688,7 +885,12 @@
 
   GS.Characters = {
     LIST: CHARACTERS,
+    PAINTS,
+    FLIP_FX,
     getById: getCharacterById,
+    getPaintById,
+    getFlipFxById,
+    computeUnlockStats,
     getColors,
     draw: drawCharacter,
   };

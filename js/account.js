@@ -395,6 +395,9 @@
           dailyBest: storage.data.dailyBest,
           achievements: storage.data.achievements,
           characterId: storage.getSettings().characterId || 'explorer',
+          paintId: storage.getSettings().paintId || 'default',
+          flipFxId: storage.getSettings().flipFxId || 'classic',
+          tacticalPerks: storage.getSettings().tacticalPerks !== false,
         };
         await callRpc('gs_sync_save', {
           p_token: this.cloudSession.token,

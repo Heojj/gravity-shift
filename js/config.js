@@ -28,6 +28,7 @@
     COYOTE_TIME: 0.11,
     JUMP_BUFFER: 0.12,
     FLIP_BUFFER: 0.12,
+    CORNER_CORRECTION: 7,
     MAX_STEP_DIST: 5,
 
     // Scoring

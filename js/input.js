@@ -13,10 +13,12 @@
       this.touchHeld = {
         left: false,
         right: false,
+        jump: false,
       };
       this.padHeld = {
         left: false,
         right: false,
+        jump: false,
       };
       this._padPrev = {
         jump: false,
@@ -84,7 +86,10 @@
 
           if (action === 'left') this.touchHeld.left = true;
           else if (action === 'right') this.touchHeld.right = true;
-          else if (action === 'jump') this.triggerJump();
+          else if (action === 'jump') {
+            this.touchHeld.jump = true;
+            this.triggerJump();
+          }
           else if (action === 'flip') this.triggerFlip();
           else if (action === 'pause' && this.callbacks.pause) this.callbacks.pause();
           else if (action === 'restart' && this.callbacks.restart) this.callbacks.restart();
@@ -112,12 +117,15 @@
     _recomputeTouchMove() {
       let left = false;
       let right = false;
+      let jump = false;
       for (const entry of this._touchPointers.values()) {
         if (entry.action === 'left') left = true;
         if (entry.action === 'right') right = true;
+        if (entry.action === 'jump') jump = true;
       }
       this.touchHeld.left = left;
       this.touchHeld.right = right;
+      this.touchHeld.jump = jump;
     }
 
     _onKeyDown(e) {
@@ -127,6 +135,7 @@
         'KeyD',
         'KeyW',
         'KeyR',
+        'Tab',
         'ArrowLeft',
         'ArrowRight',
         'ArrowUp',
@@ -161,8 +170,9 @@
         if (!e.repeat && this.callbacks.pause) {
           this.callbacks.pause();
         }
-      } else if (code === 'KeyR') {
-        if (!e.repeat && this.callbacks.restart) {
+      } else if (code === 'KeyR' || code === 'Tab') {
+        const tag = e.target && e.target.tagName;
+        if (tag !== 'INPUT' && tag !== 'TEXTAREA' && !e.repeat && this.callbacks.restart) {
           this.callbacks.restart();
         }
       }
@@ -193,8 +203,10 @@
       this.held.flip = false;
       this.touchHeld.left = false;
       this.touchHeld.right = false;
+      this.touchHeld.jump = false;
       this.padHeld.left = false;
       this.padHeld.right = false;
+      this.padHeld.jump = false;
       this.jumpBufferTimer = 0;
       this.flipBufferTimer = 0;
       for (const entry of this._touchPointers.values()) {
@@ -224,6 +236,7 @@
       if (!pad) {
         this.padHeld.left = false;
         this.padHeld.right = false;
+        this.padHeld.jump = false;
         return;
       }
 
@@ -234,6 +247,7 @@
       this.padHeld.right = axisX > 0.35 || btn(15);
 
       const jumpNow = btn(0); // A / Cross
+      this.padHeld.jump = jumpNow;
       const flipNow = btn(2) || btn(5) || btn(7) || btn(4); // X / Square / RB / RT / LB
       const pauseNow = btn(9); // Start
       const restartNow = btn(3) || btn(8); // Y / Triangle / Back
@@ -256,6 +270,10 @@
       const left = this.held.left || this.touchHeld.left || this.padHeld.left;
       const right = this.held.right || this.touchHeld.right || this.padHeld.right;
       return (right ? 1 : 0) - (left ? 1 : 0);
+    }
+
+    isJumpHeld() {
+      return Boolean(this.held.jump || this.touchHeld.jump || this.padHeld.jump);
     }
 
     consumeJump() {

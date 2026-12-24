@@ -13,6 +13,9 @@
     touchControls: 'auto', // 'auto' | 'on' | 'off'
     playerName: '探索者',
     characterId: 'explorer',
+    paintId: 'default',
+    flipFxId: 'classic',
+    tacticalPerks: true,
   };
 
   function createEmptySave() {
@@ -92,6 +95,15 @@
       }
       if (typeof blob.characterId === 'string' && blob.characterId) {
         this.data.settings.characterId = blob.characterId;
+      }
+      if (typeof blob.paintId === 'string' && blob.paintId) {
+        this.data.settings.paintId = blob.paintId;
+      }
+      if (typeof blob.flipFxId === 'string' && blob.flipFxId) {
+        this.data.settings.flipFxId = blob.flipFxId;
+      }
+      if (typeof blob.tacticalPerks === 'boolean') {
+        this.data.settings.tacticalPerks = blob.tacticalPerks;
       }
       this.save();
     }

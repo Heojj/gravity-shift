@@ -23,11 +23,102 @@
       this.particles.push(p);
     }
 
-    spawnGravityFlip(x, y, gravityDir) {
-      const color = gravityDir === 1 ? '#00e5ff' : '#a855f7';
+    spawnGravityFlip(x, y, gravityDir, fxId, accentColor) {
+      const color = accentColor || (gravityDir === 1 ? '#00e5ff' : '#a855f7');
       const secondary = gravityDir === 1 ? '#7dd3fc' : '#e879f9';
+      const style = fxId || 'classic';
 
-      // Expanding polarity shock ring
+      if (style === 'prism_shards') {
+        this.rings.push({ x, y, r: 8, maxR: 74, color, life: 0.36, maxLife: 0.36, lineWidth: 3 });
+        for (let i = 0; i < 24; i++) {
+          const angle = (Math.PI * 2 * i) / 24 + (Math.random() - 0.5) * 0.16;
+          const speed = 95 + Math.random() * 210;
+          this._pushParticle({
+            x,
+            y,
+            vx: Math.cos(angle) * speed,
+            vy: Math.sin(angle) * speed + gravityDir * 55,
+            size: 2.6 + Math.random() * 3.0,
+            color: i % 3 === 0 ? '#ffffff' : i % 2 === 0 ? secondary : color,
+            life: 0.3 + Math.random() * 0.28,
+            maxLife: 0.58,
+            drag: 2.4,
+            gravity: 0,
+            shape: 'diamond',
+          });
+        }
+        return;
+      }
+
+      if (style === 'nova_vortex') {
+        this.rings.push({ x, y, r: 6, maxR: 84, color, life: 0.42, maxLife: 0.42, lineWidth: 3.4 });
+        this.rings.push({ x, y, r: 44, maxR: 12, color: secondary, life: 0.3, maxLife: 0.3, lineWidth: 2.2, implode: true });
+        for (let i = 0; i < 26; i++) {
+          const baseA = (Math.PI * 2 * i) / 26;
+          const swirlA = baseA + 0.55;
+          const speed = 80 + Math.random() * 175;
+          this._pushParticle({
+            x: x + Math.cos(baseA) * 10,
+            y: y + Math.sin(baseA) * 10,
+            vx: Math.cos(swirlA) * speed,
+            vy: Math.sin(swirlA) * speed,
+            size: 2.2 + Math.random() * 2.8,
+            color: i % 3 === 0 ? '#fde047' : i % 2 === 0 ? secondary : color,
+            life: 0.32 + Math.random() * 0.28,
+            maxLife: 0.6,
+            drag: 2.1,
+            gravity: 0,
+            shape: 'streak',
+          });
+        }
+        return;
+      }
+
+      if (style === 'plasma_bolt') {
+        this.rings.push({ x, y, r: 10, maxR: 72, color: '#38bdf8', life: 0.28, maxLife: 0.28, lineWidth: 3.2 });
+        for (let i = 0; i < 18; i++) {
+          const angle = (Math.PI * 2 * i) / 18 + (Math.random() - 0.5) * 0.3;
+          const speed = 135 + Math.random() * 210;
+          this._pushParticle({
+            x,
+            y,
+            vx: Math.cos(angle) * speed,
+            vy: Math.sin(angle) * speed,
+            size: 2.2 + Math.random() * 2.2,
+            color: i % 2 === 0 ? '#ffffff' : color,
+            life: 0.2 + Math.random() * 0.2,
+            maxLife: 0.4,
+            drag: 3.6,
+            gravity: 0,
+            shape: 'bolt',
+          });
+        }
+        return;
+      }
+
+      if (style === 'cherry_quantum') {
+        this.rings.push({ x, y, r: 8, maxR: 68, color: '#f472b6', life: 0.38, maxLife: 0.38, lineWidth: 2.6 });
+        for (let i = 0; i < 24; i++) {
+          const angle = Math.random() * Math.PI * 2;
+          const speed = 60 + Math.random() * 160;
+          this._pushParticle({
+            x: x + (Math.random() - 0.5) * 14,
+            y: y + (Math.random() - 0.5) * 16,
+            vx: Math.cos(angle) * speed,
+            vy: Math.sin(angle) * speed + gravityDir * 45,
+            size: 2.6 + Math.random() * 2.6,
+            color: i % 3 === 0 ? '#fbcfe8' : i % 2 === 0 ? '#f472b6' : color,
+            life: 0.42 + Math.random() * 0.35,
+            maxLife: 0.77,
+            drag: 2.2,
+            gravity: gravityDir * 60,
+            shape: 'petal',
+          });
+        }
+        return;
+      }
+
+      // Classic: Expanding polarity shock ring + directional warp streaks
       this.rings.push({
         x,
         y,
@@ -39,7 +130,6 @@
         lineWidth: 3,
       });
 
-      // Directional warp streaks
       for (let i = 0; i < 22; i++) {
         const angle = (Math.PI * 2 * i) / 22 + (Math.random() - 0.5) * 0.25;
         const speed = 75 + Math.random() * 195;
@@ -57,6 +147,44 @@
           shape: 'streak',
         });
       }
+    }
+
+    spawnShieldBreak(x, y) {
+      this.rings.push({
+        x,
+        y,
+        r: 12,
+        maxR: 78,
+        color: '#38bdf8',
+        life: 0.42,
+        maxLife: 0.42,
+        lineWidth: 3.5,
+      });
+      for (let i = 0; i < 24; i++) {
+        const a = (Math.PI * 2 * i) / 24;
+        const spd = 95 + Math.random() * 165;
+        this._pushParticle({
+          x,
+          y,
+          vx: Math.cos(a) * spd,
+          vy: Math.sin(a) * spd,
+          size: 2.4 + Math.random() * 2.5,
+          color: i % 2 === 0 ? '#e0f2fe' : '#38bdf8',
+          life: 0.35 + Math.random() * 0.25,
+          maxLife: 0.6,
+          drag: 2.5,
+          gravity: 0,
+          shape: 'diamond',
+        });
+      }
+      this.popups.push({
+        x,
+        y: y - 18,
+        text: '🛡 护盾吸收伤害',
+        color: '#7dd3fc',
+        life: 1.2,
+        maxLife: 1.2,
+      });
     }
 
     spawnJump(x, y, gravityDir) {
@@ -540,6 +668,22 @@
           ctx.moveTo(p.x, p.y);
           ctx.lineTo(p.x - p.vx * 0.032, p.y - p.vy * 0.032);
           ctx.stroke();
+        } else if (p.shape === 'bolt') {
+          ctx.strokeStyle = p.color;
+          ctx.lineWidth = Math.max(1.4, p.size * 0.7);
+          const dx = -p.vx * 0.04;
+          const dy = -p.vy * 0.04;
+          ctx.beginPath();
+          ctx.moveTo(p.x, p.y);
+          ctx.lineTo(p.x + dx * 0.5 - dy * 0.28, p.y + dy * 0.5 + dx * 0.28);
+          ctx.lineTo(p.x + dx, p.y + dy);
+          ctx.stroke();
+        } else if (p.shape === 'petal') {
+          ctx.translate(p.x, p.y);
+          ctx.rotate(Math.atan2(p.vy, p.vx) + alpha * 2.5);
+          ctx.beginPath();
+          ctx.ellipse(0, 0, p.size * 1.35, p.size * 0.65, 0, 0, Math.PI * 2);
+          ctx.fill();
         } else {
           ctx.beginPath();
           ctx.arc(p.x, p.y, p.size * (0.4 + 0.6 * alpha), 0, Math.PI * 2);

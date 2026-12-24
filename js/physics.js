@@ -13,8 +13,9 @@
   class PhysicsEngine {
     /**
      * Create a fresh runtime world from a level blueprint.
+     * options?: { characterId?: string, tacticalPerks?: boolean }
      */
-    static createWorld(levelDef) {
+    static createWorld(levelDef, options) {
       const T = GS.CONFIG.TILE;
       const rows = levelDef.grid.length;
       const cols = levelDef.grid[0].length;
@@ -217,9 +218,19 @@
         gravityDir: levelDef.spawn.gravityDir === -1 ? -1 : 1,
       };
 
+      const charId = options && options.characterId ? options.characterId : 'explorer';
+      const tacticalEnabled = Boolean(options && options.tacticalPerks);
+      const perkId =
+        tacticalEnabled && GS.Characters && GS.Characters.getById(charId).perk
+          ? GS.Characters.getById(charId).perk.id
+          : null;
+
       const world = {
         levelId: levelDef.id,
         levelDef,
+        characterId: charId,
+        tacticalPerks: tacticalEnabled,
+        perkId,
         width: cols * T,
         height: rows * T,
         grid: levelDef.grid,
@@ -247,14 +258,15 @@
         totalCrystals: crystals.length,
         relicCollected: false,
         score: 0,
-        player: PhysicsEngine.createPlayer(spawn),
+        player: PhysicsEngine.createPlayer(spawn, perkId),
         events: [],
       };
 
       return world;
     }
 
-    static createPlayer(spawn) {
+    static createPlayer(spawn, perkId) {
+      const maxAirFlips = perkId === 'double_flip' ? 2 : 1;
       return {
         x: spawn.x,
         y: spawn.y,
@@ -266,7 +278,13 @@
         grounded: false,
         coyoteTimer: 0,
         flipCooldown: 0,
-        airFlipsLeft: 1,
+        maxAirFlips,
+        airFlipsLeft: maxAirFlips,
+        doubleJumpLeft: perkId === 'double_jump' ? 1 : 0,
+        shieldReady: perkId === 'shield',
+        invulnTimer: 0,
+        gliding: false,
+        perkId: perkId || null,
         facing: 1,
         runCycle: 0,
         flipVisual: spawn.gravityDir === -1 ? -1 : 1, // smooth animated orientation -1..1
@@ -280,7 +298,7 @@
     }
 
     static respawnPlayer(world) {
-      world.player = PhysicsEngine.createPlayer(world.activeCheckpoint);
+      world.player = PhysicsEngine.createPlayer(world.activeCheckpoint, world.perkId);
       // Reset transient device cooldowns & crumble platforms so respawn is always fair
       for (const f of world.fluxRings) f.cooldown = 0;
       for (const b of world.boostPads) b.cooldown = 0;
@@ -433,19 +451,25 @@
       if (p.flipCooldown > 0) p.flipCooldown = Math.max(0, p.flipCooldown - dt);
       if (p.boostTimer > 0) p.boostTimer = Math.max(0, p.boostTimer - dt);
       if (p.flipFlash > 0) p.flipFlash = Math.max(0, p.flipFlash - dt);
+      if (p.invulnTimer > 0) p.invulnTimer = Math.max(0, p.invulnTimer - dt);
+      p.gliding = false;
 
       if (p.grounded) {
         p.coyoteTimer = C.COYOTE_TIME;
-        p.airFlipsLeft = 1;
+        p.airFlipsLeft = p.maxAirFlips || 1;
+        p.doubleJumpLeft = p.perkId === 'double_jump' ? 1 : 0;
       } else if (p.coyoteTimer > 0) {
         p.coyoteTimer = Math.max(0, p.coyoteTimer - dt);
       }
 
-      // Horizontal movement
+      // Horizontal movement (KAGE-07 speed perk grants +11% top speed & snappier acceleration)
       const moveAxis = input.getMoveAxis();
-      const maxSpeed = p.boostTimer > 0 ? C.MAX_BOOST_SPEED : C.MAX_RUN_SPEED;
-      const accel = p.grounded ? C.MOVE_ACCEL_GROUND : C.MOVE_ACCEL_AIR;
-      const friction = p.grounded ? C.MOVE_FRICTION_GROUND : C.MOVE_FRICTION_AIR;
+      const speedMult = p.perkId === 'speed' ? 1.11 : 1.0;
+      const accelMult = p.perkId === 'speed' ? 1.35 : 1.0;
+      const fricMult = p.perkId === 'speed' ? 1.25 : 1.0;
+      const maxSpeed = p.boostTimer > 0 ? C.MAX_BOOST_SPEED * speedMult : C.MAX_RUN_SPEED * speedMult;
+      const accel = (p.grounded ? C.MOVE_ACCEL_GROUND : C.MOVE_ACCEL_AIR) * accelMult;
+      const friction = (p.grounded ? C.MOVE_FRICTION_GROUND : C.MOVE_FRICTION_AIR) * fricMult;
 
       if (moveAxis !== 0) {
         p.facing = moveAxis;
@@ -459,7 +483,7 @@
         else p.vx -= Math.sign(p.vx) * decel;
       }
 
-      // Gravity Flip (Space) — grounded/coyote or 1 mid-air charge, with brief cooldown
+      // Gravity Flip (Space) — grounded/coyote or air-flip charges, with brief cooldown
       const canFlip = p.flipCooldown <= 0 && (p.grounded || p.coyoteTimer > 0 || p.airFlipsLeft > 0);
       if (canFlip && input.consumeFlip()) {
         const wasGrounded = p.grounded || p.coyoteTimer > 0;
@@ -488,17 +512,29 @@
         });
       }
 
-      // Jump (W / ArrowUp) — launches opposite to active gravity direction
-      if ((p.grounded || p.coyoteTimer > 0) && input.consumeJump()) {
-        p.vy = -p.gravityDir * C.JUMP_SPEED;
-        p.grounded = false;
-        p.coyoteTimer = 0;
-        p.ridingPlatform = null;
+      // Jump (W / ArrowUp) — launches opposite to active gravity direction (+ NEKO-9 double jump!)
+      if (p.grounded || p.coyoteTimer > 0) {
+        if (input.consumeJump()) {
+          p.vy = -p.gravityDir * C.JUMP_SPEED;
+          p.grounded = false;
+          p.coyoteTimer = 0;
+          p.ridingPlatform = null;
+          events.push({
+            type: 'jump',
+            x: p.x + p.w * 0.5,
+            y: p.gravityDir === 1 ? p.y + p.h : p.y,
+            gravityDir: p.gravityDir,
+          });
+        }
+      } else if (p.doubleJumpLeft > 0 && input.consumeJump()) {
+        p.doubleJumpLeft -= 1;
+        p.vy = -p.gravityDir * C.JUMP_SPEED * 0.85;
         events.push({
           type: 'jump',
           x: p.x + p.w * 0.5,
           y: p.gravityDir === 1 ? p.y + p.h : p.y,
           gravityDir: p.gravityDir,
+          isDoubleJump: true,
         });
       }
 
@@ -508,11 +544,13 @@
         const inside = aabbOverlap(p, gz);
         if (inside) {
           if (gz.mode === 'lowg') {
-            inLowG = true;
+            if (p.perkId !== 'anchor') {
+              inLowG = true;
+            }
             if (!gz.triggered) {
               gz.triggered = true;
-              p.airFlipsLeft = 1;
-              p.vy *= 0.55;
+              p.airFlipsLeft = p.maxAirFlips || 1;
+              if (p.perkId !== 'anchor') p.vy *= 0.55;
             }
           } else if (gz.mode === 'invert' && p.gravityDir !== -1 && !gz.triggered) {
             gz.triggered = true;
@@ -534,9 +572,19 @@
         }
       }
 
-      // Apply gravity (reduced inside Low-G drift fields)
+      // Apply gravity (reduced inside Low-G drift fields; VALK-09 glide caps fall speed while holding Jump)
       const activeGravity = inLowG ? C.GRAVITY * 0.34 : C.GRAVITY;
-      const maxFall = inLowG ? C.MAX_FALL_SPEED * 0.45 : C.MAX_FALL_SPEED;
+      let maxFall = inLowG ? C.MAX_FALL_SPEED * 0.45 : C.MAX_FALL_SPEED;
+      const wantsGlide =
+        p.perkId === 'glide' &&
+        !p.grounded &&
+        typeof input.isJumpHeld === 'function' &&
+        input.isJumpHeld() &&
+        p.vy * p.gravityDir > 35;
+      if (wantsGlide) {
+        p.gliding = true;
+        maxFall = Math.min(maxFall, 185);
+      }
       p.vy += p.gravityDir * activeGravity * dt;
       if (p.vy > maxFall) p.vy = maxFall;
       if (p.vy < -maxFall) p.vy = -maxFall;
@@ -572,12 +620,35 @@
           }
         }
 
-        // Vertical axis
+        // Vertical axis (with Celeste-style Corner Correction when barely clipping an overhead corner!)
         if (stepDy !== 0) {
           const prevVy = p.vy;
           p.y += stepDy;
+          const isAscending = stepDy * p.gravityDir < 0;
+          const cornerMax = C.CORNER_CORRECTION || 7;
           for (const solid of solids) {
             if (aabbOverlap(p, solid)) {
+              if (isAscending) {
+                // Try gentle horizontal corner nudge if only grazing an edge by <= cornerMax px
+                const nudgeLeft = p.x + p.w - solid.x;
+                const nudgeRight = solid.x + solid.w - p.x;
+                let nudged = false;
+                if (nudgeLeft > 0 && nudgeLeft <= cornerMax) {
+                  const testRect = { x: p.x - nudgeLeft - 0.1, y: p.y, w: p.w, h: p.h };
+                  if (testRect.x >= 0 && !solids.some((s2) => aabbOverlap(testRect, s2))) {
+                    p.x = testRect.x;
+                    nudged = true;
+                  }
+                } else if (nudgeRight > 0 && nudgeRight <= cornerMax) {
+                  const testRect = { x: p.x + nudgeRight + 0.1, y: p.y, w: p.w, h: p.h };
+                  if (testRect.x + p.w <= world.width && !solids.some((s2) => aabbOverlap(testRect, s2))) {
+                    p.x = testRect.x;
+                    nudged = true;
+                  }
+                }
+                if (nudged) continue;
+              }
+              const crumbleMult = p.perkId === 'anchor' ? 1.85 : 1.0;
               if (stepDy > 0) {
                 p.y = solid.y - p.h;
                 if (p.gravityDir === 1) {
@@ -585,7 +656,7 @@
                   if (solid.type === 'platform') p.ridingPlatform = solid;
                   if (solid.type === 'crumble' && solid.state === 'intact') {
                     solid.state = 'shaking';
-                    solid.timer = solid.shakeDur;
+                    solid.timer = solid.shakeDur * crumbleMult;
                   }
                   if (!wasGroundedBefore) landedImpact = Math.max(landedImpact, Math.abs(prevVy));
                 }
@@ -596,7 +667,7 @@
                   if (solid.type === 'platform') p.ridingPlatform = solid;
                   if (solid.type === 'crumble' && solid.state === 'intact') {
                     solid.state = 'shaking';
-                    solid.timer = solid.shakeDur;
+                    solid.timer = solid.shakeDur * crumbleMult;
                   }
                   if (!wasGroundedBefore) landedImpact = Math.max(landedImpact, Math.abs(prevVy));
                 }
@@ -746,7 +817,8 @@
         const dy = pyCenter - f.y;
         if (dx * dx + dy * dy <= (f.r + 16) * (f.r + 16)) {
           f.cooldown = 0.65;
-          p.airFlipsLeft = 1;
+          p.airFlipsLeft = p.maxAirFlips || 1;
+          p.doubleJumpLeft = p.perkId === 'double_jump' ? 1 : 0;
           p.flipCooldown = 0;
           p.boostTimer = 0.65;
           if (f.boostX !== 0) {
@@ -766,7 +838,8 @@
           if (b.vy !== 0) p.vy = b.vy;
           p.grounded = false;
           p.ridingPlatform = null;
-          p.airFlipsLeft = 1;
+          p.airFlipsLeft = p.maxAirFlips || 1;
+          p.doubleJumpLeft = p.perkId === 'double_jump' ? 1 : 0;
           p.boostTimer = 0.55;
           events.push({ type: 'boost', x: b.x + b.w * 0.5, y: b.y + b.h * 0.5 });
         }
@@ -786,7 +859,8 @@
             p.y = target.y - p.h * 0.5;
             p.grounded = false;
             p.ridingPlatform = null;
-            p.airFlipsLeft = 1;
+            p.airFlipsLeft = p.maxAirFlips || 1;
+            p.doubleJumpLeft = p.perkId === 'double_jump' ? 1 : 0;
             p.boostTimer = 0.45;
             if (target.exitVx !== 0) p.vx = target.exitVx;
             if (target.exitVy !== 0) p.vy = target.exitVy;
@@ -856,32 +930,46 @@
         }
       }
 
-      // 8. Hazard checks (forgiving inner player hitbox by 3px for fair near-misses)
-      const hurtbox = { x: p.x + 3, y: p.y + 3, w: p.w - 6, h: p.h - 6 };
+      // 8. Hazard checks (forgiving inner player hitbox by 3px; UNIT-01 shield absorbs 1 lethal hit)
+      if (p.invulnTimer <= 0) {
+        const hurtbox = { x: p.x + 3, y: p.y + 3, w: p.w - 6, h: p.h - 6 };
+        let hitReason = null;
 
-      for (const l of world.lasers) {
-        if (!l.active) continue;
-        if (aabbOverlap(hurtbox, l)) {
-          p.dead = true;
-          events.push({ type: 'death', reason: 'laser', x: pxCenter, y: pyCenter });
-          return events;
+        for (const l of world.lasers) {
+          if (l.active && aabbOverlap(hurtbox, l)) {
+            hitReason = 'laser';
+            break;
+          }
         }
-      }
-
-      for (const g of world.gates) {
-        if (!g.open && g.hazard && aabbOverlap(hurtbox, g)) {
-          p.dead = true;
-          events.push({ type: 'death', reason: 'laser_gate', x: pxCenter, y: pyCenter });
-          return events;
+        if (!hitReason) {
+          for (const g of world.gates) {
+            if (!g.open && g.hazard && aabbOverlap(hurtbox, g)) {
+              hitReason = 'laser_gate';
+              break;
+            }
+          }
         }
-      }
+        if (!hitReason) {
+          for (const d of world.drones) {
+            const dBox = { x: d.x + 4, y: d.y + 4, w: d.w - 8, h: d.h - 8 };
+            if (aabbOverlap(hurtbox, dBox)) {
+              hitReason = 'drone';
+              break;
+            }
+          }
+        }
 
-      for (const d of world.drones) {
-        const dBox = { x: d.x + 4, y: d.y + 4, w: d.w - 8, h: d.h - 8 };
-        if (aabbOverlap(hurtbox, dBox)) {
-          p.dead = true;
-          events.push({ type: 'death', reason: 'drone', x: pxCenter, y: pyCenter });
-          return events;
+        if (hitReason) {
+          if (p.shieldReady) {
+            p.shieldReady = false;
+            p.invulnTimer = 1.0;
+            p.vy = -p.gravityDir * 240;
+            events.push({ type: 'shield_break', reason: hitReason, x: pxCenter, y: pyCenter });
+          } else {
+            p.dead = true;
+            events.push({ type: 'death', reason: hitReason, x: pxCenter, y: pyCenter });
+            return events;
+          }
         }
       }
 

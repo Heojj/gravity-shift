@@ -186,7 +186,7 @@
       this.dailyKey = null;
     }
 
-    createWorld(dailyDateKey) {
+    createWorld(dailyDateKey, physicsOptions) {
       this.chunksSpawned = 0;
       this.lastTemplateIdx = -1;
       this.purgeX = -160;
@@ -248,7 +248,7 @@
         relics: [],
       };
 
-      const world = GS.PhysicsEngine.createWorld(baseDef);
+      const world = GS.PhysicsEngine.createWorld(baseDef, physicsOptions);
       world.isEndless = true;
       world.isDaily = isDaily;
       world.dailyKey = this.dailyKey;

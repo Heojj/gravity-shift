@@ -23,6 +23,9 @@
           <strong id="hud-gravity">正常 ▼</strong>
           <span id="hud-air-charge" class="air-charge-dot is-ready" title="空中引力反转已就绪"></span>
         </div>
+        <div id="hud-perk-pill" class="hud-chip hud-perk-chip" style="display:none">
+          <strong id="hud-perk-text"></strong>
+        </div>
       </div>
 
       <div class="hud-group hud-center">
@@ -54,6 +57,7 @@
         <div class="hud-chip hud-time-chip">
           <span class="hud-label">用时</span>
           <strong id="hud-time">00:00.0</strong>
+          <span id="hud-split" class="hud-split" style="display:none"></span>
         </div>
         <button id="btn-hud-restart" class="hud-icon-btn" type="button" title="重新开始 (R)" aria-label="重新开始">↻</button>
         <button id="btn-hud-pause" class="hud-icon-btn" type="button" title="暂停游戏 (ESC)" aria-label="暂停游戏">❚❚</button>
@@ -103,7 +107,7 @@
 
       <div class="menu-layout">
         <div class="menu-brand">
-          <div class="brand-badge">EXPERIMENTAL FACILITY // NODE-09 · v1.7 CLOUD</div>
+          <div class="brand-badge">EXPERIMENTAL FACILITY // NODE-09 · v1.8 CLOUD</div>
           <h1 class="game-logo">
             <span class="logo-top">GRAVITY</span>
             <span class="logo-bottom">SHIFT</span>
@@ -120,7 +124,7 @@
             </button>
             <div class="menu-actions-grid">
               <button id="btn-social-hub" class="btn btn-pk" type="button">⚔ 好友 PK / 账号 <span id="menu-pk-badge" class="unread-badge" style="display:none">0</span></button>
-              <button id="btn-characters" class="btn btn-accent" type="button">◈ 角色机库 (6款)</button>
+              <button id="btn-characters" class="btn btn-accent" type="button">◈ 角色与装扮机库</button>
               <button id="btn-daily" class="btn btn-gold" type="button">⚡ 每日挑战</button>
               <button id="btn-endless" class="btn btn-accent" type="button">∞ 无尽奔袭</button>
               <button id="btn-levels" class="btn btn-secondary" type="button">关卡选择</button>
@@ -184,7 +188,7 @@
               <li><kbd>SPACE</kbd><span>反转重力方向（地面 ↔ 天花板）</span></li>
               <li><kbd>W</kbd> 或 <kbd>▲</kbd><span>沿反重力方向跳跃</span></li>
               <li><kbd>ESC</kbd><span>暂停 / 继续游戏</span></li>
-              <li><kbd>R</kbd><span>快速重新开始当前关卡</span></li>
+              <li><kbd>R</kbd> / <kbd>TAB</kbd><span>速通一键重开当前关卡</span></li>
             </ul>
             <p class="help-note">支持触屏虚拟按键与 Xbox / PS / Switch 手柄即插即玩（左摇杆移动、A 跳跃、X/RB 反转重力、Start 暂停）。</p>
           </div>
@@ -246,8 +250,12 @@
             <input id="set-instant-respawn-toggle" type="checkbox" class="toggle-switch" />
           </div>
           <div class="setting-row">
-            <label for="set-show-ghost-toggle">历史幽灵残影竞速</label>
+            <label for="set-show-ghost-toggle">历史幽灵残影竞速与分段差值</label>
             <input id="set-show-ghost-toggle" type="checkbox" class="toggle-switch" />
+          </div>
+          <div class="setting-row">
+            <label for="set-tactical-perks-toggle">角色专属战术模组（单人启用 / PK自动公平）</label>
+            <input id="set-tactical-perks-toggle" type="checkbox" class="toggle-switch" />
           </div>
           <div class="setting-row">
             <label for="set-touch-mode">虚拟触屏按键</label>
@@ -349,13 +357,35 @@
       <div class="modal-card modal-wide">
         <div class="modal-header">
           <div>
-            <div class="modal-eyebrow">EXPLORER HANGAR // 6 MODELS</div>
-            <h2 id="char-modal-title">角色机库 · 选择出战机体</h2>
+            <div class="modal-eyebrow">EXPLORER HANGAR // MODELS · PERKS · COSMETICS</div>
+            <h2 id="char-modal-title">角色与装扮机库</h2>
             <span id="char-current-label" class="ach-progress-pill">当前出战：UNIT-01 · 零界探索者</span>
           </div>
           <button class="btn-close" type="button" data-close-modal aria-label="关闭">✕</button>
         </div>
+        <div class="char-toolbar">
+          <label class="char-tactical-switch">
+            <input id="char-tactical-toggle" type="checkbox" class="toggle-switch" />
+            <span>
+              <strong>启用角色专属战术模组</strong>
+              <small>单人剧情/无尽生效；好友 PK 与每日挑战自动锁定「标准公平物理」</small>
+            </span>
+          </label>
+          <button id="btn-char-preview-flip" class="btn btn-secondary btn-sm" type="button">⇅ 测试翻转与特效</button>
+        </div>
         <div id="char-grid" class="char-grid"></div>
+        <div class="cosmetic-section">
+          <div class="cosmetic-head">
+            <h3>机体涂装配色 <small>（全角色通用 · 通过通关、遗物、勋章与 PK 解锁）</small></h3>
+          </div>
+          <div id="char-paint-row" class="cosmetic-row"></div>
+        </div>
+        <div class="cosmetic-section">
+          <div class="cosmetic-head">
+            <h3>重力翻转特效 <small>（点击已解锁特效立即在机库实时试看）</small></h3>
+          </div>
+          <div id="char-fx-row" class="cosmetic-row"></div>
+        </div>
       </div>
     </div>
 
