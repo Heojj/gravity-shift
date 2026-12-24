@@ -524,14 +524,34 @@
       this._sendActivityHeartbeat();
     }
 
+    getMyTier() {
+      const stats = this.getMyProfileStats();
+      const hist = this.account ? this.account.getPkHistory() : [];
+      const pkWins = hist.filter((h) => h.outcome === 'WIN').length;
+      const relics = this.storage ? this.storage.getTotalRelics() : 0;
+      return GS.Social && GS.Social.computeTier
+        ? GS.Social.computeTier({
+            totalScore: stats.totalScore,
+            unlockedLevel: stats.unlockedLevel,
+            endlessBest: stats.endlessBest,
+            relics,
+            pkWins,
+          })
+        : { id: 'BRONZE', icon: '🥉', name: '青铜探索者', color: '#fb923c', bg: 'rgba(251,146,60,0.18)', points: 0 };
+    }
+
     getRealtimeProfile() {
       const user = this.account ? this.account.getCurrentUser() : null;
       const settings = this.storage.getSettings();
+      const tier = this.getMyTier();
       return {
         name: user ? user.username : settings.playerName || '探索者',
         avatar: user ? user.avatar : 0,
         characterId: this.getSelectedCharacterId(),
         paintId: this.getSelectedPaintId(),
+        tierIcon: tier.icon,
+        tierName: tier.name,
+        tierColor: tier.color,
       };
     }
 

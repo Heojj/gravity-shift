@@ -2527,6 +2527,20 @@ kbd {
 /* ============================================================
    MOBILE TOUCH CONTROLS
    ============================================================ */
+.tier-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 2px 8px;
+  border-radius: 999px;
+  font-size: 11px;
+  font-weight: 700;
+  white-space: nowrap;
+  border: 1px solid rgba(251, 146, 60, 0.45);
+  background: rgba(251, 146, 60, 0.16);
+  color: #fb923c;
+}
+
 .touch-controls {
   position: absolute;
   left: 16px;
@@ -2659,6 +2673,21 @@ kbd {
   background: rgba(245, 158, 11, 0.25);
   color: #fef08a;
   box-shadow: 0 0 12px rgba(251, 191, 36, 0.35);
+}
+
+.tier-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  padding: 1px 7px;
+  border-radius: 999px;
+  font-size: 10px;
+  font-weight: 700;
+  line-height: 1.4;
+  border: 1px solid rgba(251, 146, 60, 0.4);
+  background: rgba(251, 146, 60, 0.16);
+  color: #fdba74;
+  white-space: nowrap;
 }
 
 .touch-btn small {

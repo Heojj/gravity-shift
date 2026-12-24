@@ -1728,17 +1728,18 @@
         }
         ctx.restore();
 
-        // Crisp floating nameplate above remote racer
+        // Crisp floating nameplate above remote racer (with explorer tier badge)
         const cx = r.x + r.w * 0.5;
         const tagY = r.y - 16;
-        const label = r.finished ? `🏁 ${r.name}` : `${r.name} · ${r.pct}%`;
+        const tierPrefix = r.tierIcon ? r.tierIcon + ' ' : '';
+        const label = r.finished ? `🏁 ${tierPrefix}${r.name}` : `${tierPrefix}${r.name} · ${r.pct}%`;
         ctx.save();
         ctx.font = '700 11px "Segoe UI", "PingFang SC", "Microsoft YaHei", sans-serif';
         const tw = ctx.measureText(label).width;
         const bw = tw + 14;
         const bh = 18;
         ctx.fillStyle = 'rgba(6, 13, 28, 0.82)';
-        ctx.strokeStyle = r.finished ? 'rgba(251, 191, 36, 0.85)' : 'rgba(56, 189, 248, 0.72)';
+        ctx.strokeStyle = r.finished ? 'rgba(251, 191, 36, 0.85)' : (r.tierColor || 'rgba(56, 189, 248, 0.72)');
         ctx.lineWidth = 1.2;
         this._roundRect(ctx, cx - bw * 0.5, tagY - bh * 0.5, bw, bh, 9);
         ctx.fill();

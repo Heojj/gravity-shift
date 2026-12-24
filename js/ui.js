@@ -68,6 +68,7 @@
         menuAccountPill: id('menu-account-pill'),
         menuAccountAvatar: id('menu-account-avatar'),
         menuAccountName: id('menu-account-name'),
+        menuAccountTier: id('menu-account-tier'),
         menuAccountCode: id('menu-account-code'),
         menuPkBadge: id('menu-pk-badge'),
         tabPkBadge: id('tab-pk-badge'),
@@ -627,12 +628,35 @@
       click('btn-hud-pause', () => this.game.togglePause());
       click('btn-hud-restart', () => this.game.restartLevel());
 
-      // Close modal buttons
+      // Close modal buttons (plus clicking backdrop or pressing Escape on menu sub-modals)
       document.querySelectorAll('[data-close-modal]').forEach((btn) => {
         btn.addEventListener('click', () => {
           this.game.audio.playUiClick();
           this.closeSubModals();
         });
+      });
+
+      const subModalIds = new Set(['modal-pause', 'modal-complete', 'modal-failed']);
+      document.querySelectorAll('.modal-overlay').forEach((overlay) => {
+        if (subModalIds.has(overlay.id)) return;
+        overlay.addEventListener('click', (e) => {
+          if (e.target === overlay) {
+            this.game.audio.playUiClick();
+            this.closeSubModals();
+          }
+        });
+      });
+
+      window.addEventListener('keydown', (e) => {
+        if (e.key === 'Escape' && this.game && this.game.state === GS.CONFIG.STATE.MENU) {
+          const openSub = document.querySelector(
+            '.modal-overlay.is-open:not(#modal-pause):not(#modal-complete):not(#modal-failed)'
+          );
+          if (openSub) {
+            this.game.audio.playUiClick();
+            this.closeSubModals();
+          }
+        }
       });
 
       // Pause actions
@@ -820,6 +844,7 @@
       if (this.game && this.game.input) this.game.input.cancelKeyCapture();
       [
         this.els.screenMenu,
+        this.els.modalUpdates,
         this.els.modalLevels,
         this.els.modalHelp,
         this.els.modalSettings,
@@ -837,11 +862,16 @@
       ].forEach((el) => {
         if (el) el.classList.remove('is-open');
       });
+      if (typeof document !== 'undefined') {
+        document.querySelectorAll('.modal-overlay.is-open').forEach((el) => el.classList.remove('is-open'));
+      }
       this._stopCharPreviewLoop();
     }
 
     closeSubModals() {
+      if (this.game && this.game.input) this.game.input.cancelKeyCapture();
       [
+        this.els.modalUpdates,
         this.els.modalLevels,
         this.els.modalHelp,
         this.els.modalSettings,
@@ -856,6 +886,11 @@
       ].forEach((el) => {
         if (el) el.classList.remove('is-open');
       });
+      if (typeof document !== 'undefined') {
+        document
+          .querySelectorAll('.modal-overlay.is-open:not(#modal-pause):not(#modal-complete):not(#modal-failed)')
+          .forEach((el) => el.classList.remove('is-open'));
+      }
       this._stopCharPreviewLoop();
     }
 
@@ -1543,6 +1578,13 @@
 
       const user = this.game.account ? this.game.account.getCurrentUser() : null;
       const avs = GS.AccountCodec ? GS.AccountCodec.AVATARS : [];
+      const myTier = this.game.getMyTier ? this.game.getMyTier() : null;
+      if (this.els.menuAccountTier && myTier) {
+        this.els.menuAccountTier.textContent = `${myTier.icon} ${myTier.name}`;
+        this.els.menuAccountTier.style.color = myTier.color;
+        this.els.menuAccountTier.style.background = myTier.bg;
+        this.els.menuAccountTier.style.borderColor = myTier.color;
+      }
       if (this.els.menuAccountAvatar && this.els.menuAccountName && this.els.menuAccountCode) {
         if (user) {
           const av = avs[user.avatar] || avs[0] || { glyph: '◈', color: '#00e5ff' };
@@ -1623,7 +1665,9 @@
         if (this.els.profileName) this.els.profileName.textContent = user.username;
         if (this.els.profileCode) this.els.profileCode.textContent = `探索者 ID：${user.friendCode}`;
         if (this.els.profileStats) {
+          const myTier = this.game.getMyTier ? this.game.getMyTier() : null;
           this.els.profileStats.innerHTML = `
+            ${myTier ? `<div class="stat-chip"><span>当前段位</span><strong style="color:${myTier.color}">${myTier.icon} ${myTier.name}</strong></div>` : ''}
             <div class="stat-chip"><span>剧情总分</span><strong>${stats.totalScore}</strong></div>
             <div class="stat-chip"><span>无尽纪录</span><strong>${stats.endlessBest}</strong></div>
             <div class="stat-chip"><span>PK 战绩</span><strong>${wins} 胜 / ${losses} 负</strong></div>
@@ -1647,13 +1691,16 @@
         this.els.friendsList.innerHTML = '';
         friends.forEach((f) => {
           const av = avs[f.avatar] || avs[0];
+          const fTier = GS.Social && GS.Social.computeTier
+            ? GS.Social.computeTier({ totalScore: f.totalScore || 0, unlockedLevel: f.unlockedLevel || 1, endlessBest: f.endlessBest || 0, pkWins: f.wins || 0 })
+            : null;
           const row = document.createElement('div');
           row.className = 'friend-card';
           row.innerHTML = `
             <div class="friend-left">
               <div class="friend-avatar" style="color:${av.color}">${av.glyph}</div>
               <div>
-                <div class="friend-name">${f.username} ${f.isTrainer ? '<span class="tag tag-gold">实时陪练</span>' : ''}</div>
+                <div class="friend-name">${f.username} ${fTier ? `<span class="tier-pill" style="color:${fTier.color};background:${fTier.bg};border-color:${fTier.color}">${fTier.icon} ${fTier.name}</span>` : ''} ${f.isTrainer ? '<span class="tag tag-gold">实时陪练</span>' : ''}</div>
                 <div class="friend-meta">${f.friendCode} · 战力 ${f.totalScore || 0} · PK ${f.wins || 0}胜 ${f.losses || 0}负</div>
               </div>
             </div>
@@ -1963,8 +2010,8 @@
                     <span class="level-code" style="color:${ch.accentNormal}">${ch.code}</span>
                     <span class="live-ready-pill ${pl.isHost || pl.ready ? 'is-ready' : ''}">${pl.isHost ? '👑 房主' : pl.ready ? '✓ 已准备' : '等待中'}</span>
                   </div>
-                  <div class="live-roster-name">${pl.name}${isSelf ? ' (我)' : ''}</div>
-                  <div class="live-roster-sub">${ch.name}</div>
+                  <div class="live-roster-name">${pl.tierIcon ? pl.tierIcon + ' ' : ''}${pl.name}${isSelf ? ' (我)' : ''}</div>
+                  <div class="live-roster-sub">${ch.name}${pl.tierName ? ' · ' + pl.tierName : ''}</div>
                 </div>
               `;
             })

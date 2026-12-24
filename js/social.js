@@ -101,6 +101,33 @@
     { id: 'architect', icon: '⚒', title: '设施架构师', desc: '在关卡工坊试玩或发布自定义关卡' },
   ];
 
+  // 6 Competitive Explorer Tiers (deterministic from score, progression, relics & PK wins)
+  const TIERS = [
+    { id: 'ARCHITECT', icon: '👑', name: '零界架构师', color: '#fbbf24', bg: 'rgba(245, 158, 11, 0.22)', minPoints: 28000 },
+    { id: 'DIAMOND', icon: '💎', name: '量子大师', color: '#38bdf8', bg: 'rgba(56, 189, 248, 0.22)', minPoints: 19000 },
+    { id: 'PLATINUM', icon: '💠', name: '铂金脉冲师', color: '#c084fc', bg: 'rgba(192, 132, 252, 0.22)', minPoints: 12000 },
+    { id: 'GOLD', icon: '🥇', name: '黄金跃迁者', color: '#facc15', bg: 'rgba(250, 204, 21, 0.18)', minPoints: 6500 },
+    { id: 'SILVER', icon: '🥈', name: '白银引力手', color: '#cbd5e1', bg: 'rgba(148, 163, 184, 0.2)', minPoints: 2500 },
+    { id: 'BRONZE', icon: '🥉', name: '青铜探索者', color: '#fb923c', bg: 'rgba(251, 146, 60, 0.18)', minPoints: 0 },
+  ];
+
+  function computeTier(stats) {
+    const s = stats || {};
+    const totalScore = Number(s.totalScore ?? s.total_score ?? 0) || 0;
+    const unlocked = Number(s.unlockedLevel ?? s.unlocked_level ?? 1) || 1;
+    const endlessBest = Number(s.endlessBest ?? s.endless_best ?? 0) || 0;
+    const relics = Number(s.relics ?? s.relics_count ?? 0) || 0;
+    const pkWins = Number(s.pkWins ?? s.pk_wins ?? 0) || 0;
+    // Composite mastery power
+    const points = Math.round(totalScore + (unlocked - 1) * 450 + endlessBest * 0.5 + relics * 400 + pkWins * 600);
+    for (const tier of TIERS) {
+      if (points >= tier.minPoints) {
+        return Object.assign({ points }, tier);
+      }
+    }
+    return Object.assign({ points }, TIERS[TIERS.length - 1]);
+  }
+
   const PUBLIC_BASE_URL = 'https://heojj.github.io/gravity-shift/';
 
   function buildShareUrl(paramName, code) {
@@ -113,6 +140,8 @@
     encodeChallengeCard,
     decodeChallengeCard,
     ACHIEVEMENTS,
+    TIERS,
+    computeTier,
     buildShareUrl,
   };
 })(typeof window !== 'undefined' ? window : globalThis);

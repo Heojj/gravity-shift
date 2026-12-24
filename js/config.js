@@ -179,8 +179,25 @@
     ],
   };
 
-  GS.APP_VERSION = '2.2.0';
+  GS.APP_VERSION = '2.3.1';
   GS.RELEASE_NOTES = [
+    {
+      version: '2.3.1',
+      tag: 'UI MODAL FIX',
+      highlights: [
+        '修复「实时更新与新推送中心」弹窗点击右上角 × 无法退出的问题',
+        '所有主菜单二级弹窗新增点击遮罩空白处关闭与按 ESC 快捷关闭支持',
+      ],
+    },
+    {
+      version: '2.3.0',
+      tag: 'EXPLORER TIERS & OMEGA RELEASE',
+      highlights: [
+        '全新 6 阶全服段位徽章体系（青铜探索者 → 零界架构师），主菜单、好友榜与实时联机头顶名牌全同步展示',
+        '桌面独立单文件 EXE 与离线分享包同步更新至 v2.3.0，断网也可畅玩最新全部特性',
+        '后台运维驾驶舱升级 2.0：支持 7 日活跃/注册趋势图与玩家全量档案详情抽屉',
+      ],
+    },
     {
       version: '2.2.0',
       tag: 'CONTROLS & VISUALS 2.0',
