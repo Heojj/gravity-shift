@@ -55,7 +55,7 @@
     /**
      * Render animated futuristic background for Main Menu.
      */
-    renderMenuScene(time) {
+    renderMenuScene(time, characterId) {
       const ctx = this.ctx;
       const w = this.viewW;
       const h = this.viewH;
@@ -162,7 +162,10 @@
         vy: 0,
         trail: [],
       };
-      this._drawRobot(ctx, fakePlayer, time, theme);
+      ctx.save();
+      ctx.scale(1.45, 1.45);
+      this._drawRobot(ctx, fakePlayer, time, theme, characterId);
+      ctx.restore();
       ctx.restore();
 
       // Rising / falling ambient motes
@@ -179,7 +182,7 @@
     /**
      * Render active gameplay world with camera transform & visual FX.
      */
-    renderWorld(world, camera, particles, screenFlash, chromaticFlash, ghostPose) {
+    renderWorld(world, camera, particles, screenFlash, chromaticFlash, ghostPose, characterId) {
       const ctx = this.ctx;
       const w = this.viewW;
       const h = this.viewH;
@@ -255,10 +258,10 @@
         this._drawGhost(ctx, ghostPose, time);
       }
 
-      // Player motion trail & Robot Explorer
+      // Player motion trail & Selected Character Model
       if (!world.player.dead) {
-        this._drawPlayerTrail(ctx, world.player);
-        this._drawRobot(ctx, world.player, time, theme);
+        this._drawPlayerTrail(ctx, world.player, characterId);
+        this._drawRobot(ctx, world.player, time, theme, characterId);
       }
 
       // Additive volumetric neon bloom pass (lasers, crystals, relics, portal, player core)
@@ -1394,11 +1397,16 @@
       ctx.restore();
     }
 
-    _drawPlayerTrail(ctx, p) {
+    _drawPlayerTrail(ctx, p, characterId) {
+      const charDef = GS.Characters ? GS.Characters.getById(characterId) : null;
       for (const t of p.trail) {
         ctx.save();
         ctx.globalAlpha = Math.max(0, t.alpha * 0.42);
-        const col = t.gravityDir === 1 ? '#00e5ff' : '#a855f7';
+        const col = charDef
+          ? GS.Characters.getColors(charDef, t.gravityDir).trail
+          : t.gravityDir === 1
+          ? '#00e5ff'
+          : '#a855f7';
         ctx.fillStyle = col;
         this._roundRect(ctx, t.x + 3, t.y + 3, p.w - 6, p.h - 6, 6);
         ctx.fill();
@@ -1406,122 +1414,11 @@
       }
     }
 
-    _drawRobot(ctx, p, time, theme) {
-      const cx = p.x + p.w * 0.5;
-      const cy = p.y + p.h * 0.5;
-      const isInverted = p.gravityDir === -1;
-      const accent = isInverted ? '#c084fc' : '#00e5ff';
-      const glowCol = isInverted ? 'rgba(168, 85, 247, 0.36)' : 'rgba(0, 229, 255, 0.34)';
-
-      ctx.save();
-      ctx.translate(cx, cy);
-
-      // Flip energy flash ring
-      if (p.flipFlash > 0.05) {
-        ctx.strokeStyle = accent;
-        ctx.globalAlpha = p.flipFlash * 0.7;
-        ctx.lineWidth = 2.5;
-        ctx.beginPath();
-        ctx.arc(0, 0, 22 + (1 - p.flipFlash) * 16, 0, Math.PI * 2);
-        ctx.stroke();
-        ctx.globalAlpha = 1;
+    _drawRobot(ctx, p, time, _theme, characterId) {
+      if (GS.Characters && GS.Characters.draw) {
+        GS.Characters.draw(ctx, p, time, characterId);
+        return;
       }
-
-      // Soft ambient robot aura
-      const aura = ctx.createRadialGradient(0, 0, 4, 0, 0, 26);
-      aura.addColorStop(0, glowCol);
-      aura.addColorStop(1, 'rgba(0,0,0,0)');
-      ctx.fillStyle = aura;
-      ctx.beginPath();
-      ctx.arc(0, 0, 26, 0, Math.PI * 2);
-      ctx.fill();
-
-      // Smooth vertical flip transform (keeps symmetric hitbox aligned)
-      const visualScaleY = Math.abs(p.flipVisual) < 0.14 ? (p.flipVisual >= 0 ? 0.14 : -0.14) : p.flipVisual;
-      ctx.scale(p.facing, visualScaleY);
-
-      // Subtle lean into velocity
-      const lean = Math.max(-0.14, Math.min(0.14, (p.vx * p.facing) / 2200));
-      ctx.rotate(lean);
-
-      // Animated legs / magnetic boots
-      const stride = p.grounded && Math.abs(p.vx) > 20 ? Math.sin(p.runCycle) * 5 : 0;
-      ctx.strokeStyle = '#94a3b8';
-      ctx.lineWidth = 3.2;
-      ctx.lineCap = 'round';
-      // Back leg
-      ctx.beginPath();
-      ctx.moveTo(-3, 7);
-      ctx.lineTo(-4 - stride, 16);
-      ctx.stroke();
-      // Front leg
-      ctx.beginPath();
-      ctx.moveTo(3, 7);
-      ctx.lineTo(4 + stride, 16);
-      ctx.stroke();
-
-      // Magnetic boot pads (glow bright when grounded)
-      ctx.fillStyle = p.grounded ? accent : '#64748b';
-      ctx.fillRect(-7 - stride, 15, 6, 3);
-      ctx.fillRect(1 + stride, 15, 6, 3);
-
-      // Jetpack / anti-grav dorsal fin
-      ctx.fillStyle = '#1e293b';
-      ctx.strokeStyle = accent;
-      ctx.lineWidth = 1.2;
-      this._roundRect(ctx, -12, -5, 5, 12, 2);
-      ctx.fill();
-      ctx.stroke();
-
-      // Main armored torso
-      ctx.fillStyle = '#e2e8f0';
-      this._roundRect(ctx, -8, -5, 16, 14, 4);
-      ctx.fill();
-      ctx.strokeStyle = '#334155';
-      ctx.lineWidth = 1.3;
-      ctx.stroke();
-
-      // Chest Anti-Gravity Core (bright when air flip ready, dim when spent)
-      const coreReady = p.grounded || p.airFlipsLeft > 0;
-      ctx.fillStyle = coreReady ? accent : '#334155';
-      ctx.beginPath();
-      ctx.arc(1, 2, 3.6, 0, Math.PI * 2);
-      ctx.fill();
-      if (coreReady) {
-        ctx.fillStyle = '#ffffff';
-        ctx.beginPath();
-        ctx.arc(1, 2, 1.5, 0, Math.PI * 2);
-        ctx.fill();
-      }
-
-      // Sleek sci-fi helmet head
-      ctx.fillStyle = '#f1f5f9';
-      this._roundRect(ctx, -9, -18, 18, 13, 5);
-      ctx.fill();
-      ctx.strokeStyle = '#334155';
-      ctx.lineWidth = 1.3;
-      ctx.stroke();
-
-      // Visor screen
-      ctx.fillStyle = '#090f1d';
-      this._roundRect(ctx, -3, -15, 11, 7, 2.5);
-      ctx.fill();
-
-      // Glowing cyber optic strip
-      ctx.fillStyle = accent;
-      ctx.fillRect(0, -13, 6.5, 3);
-      ctx.fillStyle = '#ffffff';
-      ctx.fillRect(3, -12.5, 2.5, 1.8);
-
-      // Tiny dorsal antenna
-      ctx.strokeStyle = accent;
-      ctx.lineWidth = 1.5;
-      ctx.beginPath();
-      ctx.moveTo(-4, -18);
-      ctx.lineTo(-6, -22);
-      ctx.stroke();
-
-      ctx.restore();
     }
 
     _roundRect(ctx, x, y, w, h, r) {

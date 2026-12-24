@@ -815,6 +815,105 @@ body {
   text-align: center;
 }
 
+/* ============================================================
+   CHARACTER SELECT HANGAR
+   ============================================================ */
+.char-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(225px, 1fr));
+  gap: 12px;
+}
+
+.char-card {
+  text-align: left;
+  padding: 12px;
+  border-radius: 14px;
+  background: rgba(10, 18, 36, 0.86);
+  border: 1px solid rgba(148, 163, 184, 0.22);
+  color: var(--text-main);
+  cursor: pointer;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  transition: transform 0.14s ease, border-color 0.16s ease, box-shadow 0.16s ease;
+}
+
+.char-card:hover {
+  transform: translateY(-2px);
+  border-color: var(--cyan);
+  box-shadow: 0 10px 26px rgba(0, 229, 255, 0.16);
+}
+
+.char-card.is-selected {
+  border-color: var(--cyan);
+  background: linear-gradient(155deg, rgba(0, 229, 255, 0.14), rgba(168, 85, 247, 0.14));
+  box-shadow: 0 0 24px rgba(0, 229, 255, 0.24);
+}
+
+.char-preview-box {
+  position: relative;
+  height: 102px;
+  border-radius: 10px;
+  background: radial-gradient(circle at 50% 45%, rgba(18, 34, 66, 0.9), rgba(4, 8, 20, 0.95));
+  border: 1px solid rgba(148, 163, 184, 0.16);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  overflow: hidden;
+}
+
+.char-preview-canvas {
+  width: 96px;
+  height: 96px;
+}
+
+.char-equip-pill {
+  position: absolute;
+  top: 7px;
+  right: 7px;
+  padding: 2px 8px;
+  border-radius: 99px;
+  font-size: 10px;
+  font-weight: 700;
+  background: rgba(15, 23, 42, 0.85);
+  border: 1px solid rgba(148, 163, 184, 0.3);
+  color: var(--text-muted);
+}
+
+.char-card.is-selected .char-equip-pill {
+  background: rgba(0, 229, 255, 0.2);
+  border-color: var(--cyan);
+  color: var(--cyan-soft);
+}
+
+.char-card-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.char-tag {
+  font-size: 10px;
+  padding: 2px 7px;
+  border-radius: 5px;
+  background: rgba(148, 163, 184, 0.14);
+  color: #cbd5e1;
+}
+
+.char-name {
+  font-size: 16px;
+  font-weight: 700;
+  margin-top: 3px;
+}
+
+.char-desc {
+  font-size: 12px;
+  color: var(--text-muted);
+  line-height: 1.48;
+  margin-top: 4px;
+}
+
 .short-name-input {
   width: 150px;
 }

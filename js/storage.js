@@ -12,6 +12,7 @@
     showGhost: true,
     touchControls: 'auto', // 'auto' | 'on' | 'off'
     playerName: '探索者',
+    characterId: 'explorer',
   };
 
   function createEmptySave() {
@@ -88,6 +89,9 @@
       }
       if (blob.achievements && typeof blob.achievements === 'object') {
         this.data.achievements = Object.assign({}, blob.achievements, this.data.achievements);
+      }
+      if (typeof blob.characterId === 'string' && blob.characterId) {
+        this.data.settings.characterId = blob.characterId;
       }
       this.save();
     }

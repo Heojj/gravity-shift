@@ -60,6 +60,9 @@
         modalAchievements: id('modal-achievements'),
         modalSocialHub: id('modal-social-hub'),
         modalPkResult: id('modal-pk-result'),
+        modalCharacters: id('modal-characters'),
+        charGrid: id('char-grid'),
+        charCurrentLabel: id('char-current-label'),
         tabSocialAccount: id('tab-social-account'),
         tabSocialFriends: id('tab-social-friends'),
         tabSocialPk: id('tab-social-pk'),
@@ -177,6 +180,7 @@
       click('btn-endless', () => this.game.startEndless());
       click('btn-daily', () => this.game.startDailyChallenge());
       click('btn-social-hub', () => this.openSocialHub('friends'));
+      click('btn-characters', () => this.openCharacterSelect());
       click('menu-account-pill', () => this.openSocialHub('account'));
       click('btn-editor', () => this.openEditor());
       click('btn-achievements', () => this.openAchievements());
@@ -537,12 +541,14 @@
         this.els.modalAchievements,
         this.els.modalSocialHub,
         this.els.modalPkResult,
+        this.els.modalCharacters,
         this.els.modalPause,
         this.els.modalComplete,
         this.els.modalFailed,
       ].forEach((el) => {
         if (el) el.classList.remove('is-open');
       });
+      this._stopCharPreviewLoop();
     }
 
     closeSubModals() {
@@ -555,9 +561,110 @@
         this.els.modalAchievements,
         this.els.modalSocialHub,
         this.els.modalPkResult,
+        this.els.modalCharacters,
       ].forEach((el) => {
         if (el) el.classList.remove('is-open');
       });
+      this._stopCharPreviewLoop();
+    }
+
+    _stopCharPreviewLoop() {
+      if (this._charPreviewRaf) {
+        cancelAnimationFrame(this._charPreviewRaf);
+        this._charPreviewRaf = null;
+      }
+    }
+
+    openCharacterSelect() {
+      if (!GS.Characters || !this.els.charGrid) return;
+      const selectedId = this.game.getSelectedCharacterId();
+      const currentDef = GS.Characters.getById(selectedId);
+      if (this.els.charCurrentLabel) {
+        this.els.charCurrentLabel.textContent = `当前出战：${currentDef.code} · ${currentDef.name}`;
+      }
+
+      this.els.charGrid.innerHTML = '';
+      this._charPreviewCanvases = [];
+
+      GS.Characters.LIST.forEach((ch) => {
+        const isSelected = ch.id === selectedId;
+        const card = document.createElement('button');
+        card.type = 'button';
+        card.className = 'char-card' + (isSelected ? ' is-selected' : '');
+        card.innerHTML = `
+          <div class="char-preview-box">
+            <canvas class="char-preview-canvas" width="96" height="96"></canvas>
+            <span class="char-equip-pill">${isSelected ? '✓ 出战中' : '点击装备'}</span>
+          </div>
+          <div class="char-card-body">
+            <div class="char-card-head">
+              <span class="level-code" style="color:${ch.accentNormal}">${ch.code}</span>
+              <span class="char-tag">${ch.tag}</span>
+            </div>
+            <div class="char-name">${ch.name}</div>
+            <div class="char-desc">${ch.desc}</div>
+          </div>
+        `;
+        const cvs = card.querySelector('canvas');
+        this._charPreviewCanvases.push({ cvs, ctx: cvs.getContext('2d'), charDef: ch });
+
+        card.addEventListener('click', () => {
+          this.game.audio.playUiClick();
+          this.game.setSelectedCharacter(ch.id);
+          this.showToast(`已切换出战角色：${ch.name} (${ch.code})`);
+          this.openCharacterSelect();
+        });
+        this.els.charGrid.appendChild(card);
+      });
+
+      this.openModal(this.els.modalCharacters);
+      this._startCharPreviewLoop();
+    }
+
+    _startCharPreviewLoop() {
+      this._stopCharPreviewLoop();
+      const start = performance.now();
+      const tick = (now) => {
+        if (!this.els.modalCharacters || !this.els.modalCharacters.classList.contains('is-open')) {
+          this._charPreviewRaf = null;
+          return;
+        }
+        const t = (now - start) / 1000;
+        for (const item of this._charPreviewCanvases || []) {
+          const { ctx, charDef } = item;
+          ctx.clearRect(0, 0, 96, 96);
+
+          // Subtle pedestal ring
+          ctx.save();
+          ctx.strokeStyle = charDef.accentNormal + '44';
+          ctx.lineWidth = 1.5;
+          ctx.beginPath();
+          ctx.ellipse(48, 76, 26, 7, 0, 0, Math.PI * 2);
+          ctx.stroke();
+
+          ctx.translate(48, 48);
+          ctx.scale(1.55, 1.55);
+          const mock = {
+            x: -13,
+            y: -19,
+            w: 26,
+            h: 38,
+            facing: 1,
+            gravityDir: 1,
+            flipVisual: 1,
+            flipFlash: 0,
+            airFlipsLeft: 1,
+            grounded: true,
+            runCycle: t * 5.2,
+            vx: 140,
+            vy: 0,
+          };
+          GS.Characters.draw(ctx, mock, t, charDef.id);
+          ctx.restore();
+        }
+        this._charPreviewRaf = requestAnimationFrame(tick);
+      };
+      this._charPreviewRaf = requestAnimationFrame(tick);
     }
 
     openAchievements() {

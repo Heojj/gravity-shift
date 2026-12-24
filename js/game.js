@@ -390,6 +390,17 @@
       return updated;
     }
 
+    getSelectedCharacterId() {
+      return this.storage.getSettings().characterId || 'explorer';
+    }
+
+    setSelectedCharacter(characterId) {
+      this.storage.updateSettings({ characterId });
+      if (this.account && this.account.isCloudLoggedIn()) {
+        this.account.syncCloudSaveAsync(this.storage).catch(() => {});
+      }
+    }
+
     _triggerShake(mag, duration) {
       if (!this.storage.getSettings().screenShake) return;
       this.camera.shakeMag = Math.max(this.camera.shakeMag, mag);
@@ -742,9 +753,10 @@
       // Poll connected gamepads every frame (Xbox / PlayStation / Switch)
       this.input.pollGamepad();
 
+      const charId = this.getSelectedCharacterId();
       if (this.state === GS.CONFIG.STATE.MENU) {
         this.menuTime += dt;
-        this.renderer.renderMenuScene(this.menuTime);
+        this.renderer.renderMenuScene(this.menuTime, charId);
       } else if (this.world) {
         // Strictly freeze ALL simulation, timers, particles & camera shake while PAUSED
         if (this.state === GS.CONFIG.STATE.PLAYING) {
@@ -830,7 +842,8 @@
           this.particles,
           this.screenFlash,
           this.chromaticFlash,
-          this.ghostPose
+          this.ghostPose,
+          charId
         );
       }
 

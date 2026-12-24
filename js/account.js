@@ -394,6 +394,7 @@
           endless: storage.data.endless,
           dailyBest: storage.data.dailyBest,
           achievements: storage.data.achievements,
+          characterId: storage.getSettings().characterId || 'explorer',
         };
         await callRpc('gs_sync_save', {
           p_token: this.cloudSession.token,
