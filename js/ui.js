@@ -2491,8 +2491,10 @@
       if (this.els.compTitle) {
         this.els.compTitle.textContent = isCustom
           ? `工坊关卡突破 · ${result.levelName}`
+          : result.levelId === 13
+          ? `Ω 终极奇点飞升 · SINGULARITY-Ω 已彻底终结`
           : result.levelId === 10
-          ? `🏆 真结局达成 · AEGIS-IX 已关闭 · 全设施恢复稳定`
+          ? `🏆 第三章突破 · AEGIS-IX 已关闭 · 第四章相位裂隙开启`
           : hasNext
           ? `区域突破 · ${result.levelName}`
           : `终极奇点突破 · 全设施已稳定`;

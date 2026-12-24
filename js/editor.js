@@ -8,8 +8,9 @@
   // Compact brush legend stored directly in a single 40x15 char matrix
   // '#' solid, '.' empty, 'S' spawn, 'P' portal, 'C' crystal, 'L' laser,
   // 'T' timed laser, 'K' crumble platform, 'F' flux ring, 'B' boost pad,
-  // 'G' low-g zone, 'V' invert-g field, 'D' drone, 'W' paired wormhole
-  const VALID_CHARS = new Set(['#', '.', 'S', 'P', 'C', 'L', 'T', 'K', 'F', 'B', 'G', 'V', 'D', 'W']);
+  // 'G' low-g zone, 'V' invert-g field, 'D' drone, 'W' paired wormhole,
+  // 'X' cyan phase block (normal G solid), 'Z' purple phase block (inverted G solid)
+  const VALID_CHARS = new Set(['#', '.', 'S', 'P', 'C', 'L', 'T', 'K', 'F', 'B', 'G', 'V', 'D', 'W', 'X', 'Z']);
   const MAX_HISTORY = 40;
 
   function cloneMatrix(m) {
@@ -159,6 +160,7 @@
     const fluxRings = [];
     const boostPads = [];
     const gravityZones = [];
+    const phaseBlocks = [];
     const wormholeCoords = [];
 
     for (let r = 0; r < ROWS; r++) {
@@ -176,6 +178,8 @@
         else if (ch === 'B') boostPads.push({ x: c, y: r + 0.55, w: 1, h: 0.45, vx: 160, vy: -680 });
         else if (ch === 'G') gravityZones.push({ x: c, y: r, w: 1, h: 1, mode: 'lowg' });
         else if (ch === 'V') gravityZones.push({ x: c, y: r, w: 1, h: 1, mode: 'invert' });
+        else if (ch === 'X') phaseBlocks.push({ x: c, y: r, w: 1, h: 1, polarity: 1 });
+        else if (ch === 'Z') phaseBlocks.push({ x: c, y: r, w: 1, h: 1, polarity: -1 });
         else if (ch === 'W') wormholeCoords.push({ x: c, y: r });
         else if (ch === 'D') {
           drones.push({
@@ -219,6 +223,7 @@
       crumblePlatforms,
       wormholes,
       gravityZones,
+      phaseBlocks,
       lasers,
       drones,
       switches: [],
@@ -245,6 +250,8 @@
     V: 'rgba(232, 121, 249, 0.42)',
     D: '#f43f5e',
     W: '#f59e0b',
+    X: '#06b6d4',
+    Z: '#a855f7',
   };
 
   function renderThumbnail(canvas, matrix) {
@@ -452,6 +459,8 @@
         V: 'rgba(232, 121, 249, 0.42)',
         D: '#f43f5e',
         W: '#f59e0b',
+        X: '#06b6d4',
+        Z: '#a855f7',
       };
 
       for (let r = 0; r < ROWS; r++) {

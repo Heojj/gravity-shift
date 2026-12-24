@@ -176,11 +176,56 @@
         tileEdge: '#ff2a6d',
         pillar: 'rgba(62, 14, 34, 0.75)',
       },
+      {
+        name: 'SECTOR 11 // PHASE RIFT',
+        bgTop: '#030a18',
+        bgBottom: '#13092b',
+        grid: 'rgba(0, 229, 255, 0.085)',
+        accent: '#00e5ff',
+        accentAlt: '#c084fc',
+        tileFill: '#0e1730',
+        tileInner: '#172547',
+        tileEdge: '#22d3ee',
+        pillar: 'rgba(18, 28, 60, 0.7)',
+      },
+      {
+        name: 'SECTOR 12 // QUANTUM WEAVE',
+        bgTop: '#070518',
+        bgBottom: '#1a0a30',
+        grid: 'rgba(192, 132, 252, 0.09)',
+        accent: '#c084fc',
+        accentAlt: '#00e5ff',
+        tileFill: '#160e2e',
+        tileInner: '#231747',
+        tileEdge: '#c084fc',
+        pillar: 'rgba(36, 18, 68, 0.72)',
+      },
+      {
+        name: 'SECTOR 13 // SINGULARITY OMEGA',
+        bgTop: '#090212',
+        bgBottom: '#200729',
+        grid: 'rgba(232, 121, 249, 0.095)',
+        accent: '#e879f9',
+        accentAlt: '#00e5ff',
+        tileFill: '#190a26',
+        tileInner: '#2a1240',
+        tileEdge: '#e879f9',
+        pillar: 'rgba(48, 12, 64, 0.75)',
+      },
     ],
   };
 
-  GS.APP_VERSION = '2.5.1';
+  GS.APP_VERSION = '2.6.0';
   GS.RELEASE_NOTES = [
+    {
+      version: '2.6.0',
+      tag: 'CHAPTER 4 · PHASE RIFT (LV 11-13)',
+      highlights: [
+        '全新第四章「相位裂隙」第 11–13 关正式开放，迎战 4 节点相位终极 Boss「SINGULARITY-Ω」',
+        '全新标志性机关「青(▼)/紫(▲)重力相位同步块」：反转重力瞬间交替虚实转换，并具备防卡墙延迟实体保护',
+        '创意工坊编辑器同步开放「青相位 X」与「紫相位 Z」新画笔，新增 2 枚第四章探索成就',
+      ],
+    },
     {
       version: '2.5.1',
       tag: 'MOBILE PERFORMANCE & DISPLAY FIX',

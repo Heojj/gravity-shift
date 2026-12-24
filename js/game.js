@@ -1425,6 +1425,8 @@
       if (result.levelId === 1) this.unlockAchievement('sector1_clear');
       if (result.levelId === 9) this.unlockAchievement('tide_rider');
       if (result.levelId === 10) this.unlockAchievement('boss_slayer');
+      if (result.levelId === 11) this.unlockAchievement('phase_walker');
+      if (result.levelId === 13) this.unlockAchievement('omega_ascendant');
       if (result.deaths === 0) this.unlockAchievement('flawless_run');
       if (result.rank === 'S') this.unlockAchievement('s_rank_master');
       const totalRelics = this.storage.getTotalRelics();

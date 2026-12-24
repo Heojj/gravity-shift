@@ -205,6 +205,22 @@
         triggered: false,
       }));
 
+      // v2.6 Chapter 4: Gravity Phase Blocks (polarity 1 = cyan solid in normal G; -1 = purple solid in inverted G)
+      const initG = levelDef.spawn && levelDef.spawn.gravityDir === -1 ? -1 : 1;
+      const phaseBlocks = (levelDef.phaseBlocks || []).map((pb, idx) => {
+        const pol = pb.polarity === -1 ? -1 : 1;
+        return {
+          id: 'phase_' + idx,
+          x: pb.x * T,
+          y: pb.y * T,
+          w: (pb.w || 1) * T,
+          h: (pb.h || 1) * T,
+          polarity: pol,
+          solidActive: pol === initG,
+          type: 'phase',
+        };
+      });
+
       // v2.0 Chapter 3: Periodic Global Gravity Tide Pulse (Level 9)
       const gravityPulse = levelDef.gravityPulse
         ? {
@@ -291,6 +307,7 @@
         wormholes,
         crumblePlatforms,
         gravityZones,
+        phaseBlocks,
         gravityPulse,
         boss,
         portal,
@@ -353,6 +370,9 @@
         cp.timer = 0;
       }
       for (const gz of world.gravityZones) gz.triggered = false;
+      for (const pb of world.phaseBlocks || []) {
+        pb.solidActive = pb.polarity === world.player.gravityDir;
+      }
       if (world.gravityPulse) {
         world.gravityPulse.timer = world.gravityPulse.period;
         world.gravityPulse.warning = false;
@@ -379,6 +399,9 @@
       }
       for (const cp of world.crumblePlatforms) {
         if (cp.state !== 'broken') list.push(cp);
+      }
+      for (const pb of world.phaseBlocks || []) {
+        if (pb.solidActive) list.push(pb);
       }
       for (const g of world.gates) {
         if (!g.open && !g.hazard) {
@@ -739,6 +762,16 @@
       p.vy += p.gravityDir * activeGravity * dt;
       if (p.vy > maxFall) p.vy = maxFall;
       if (p.vy < -maxFall) p.vy = -maxFall;
+
+      // Sync Gravity Phase Blocks with active polarity (Ghost-Inside safe: never trap player inside)
+      for (const pb of world.phaseBlocks || []) {
+        const wantSolid = pb.polarity === p.gravityDir;
+        if (!wantSolid) {
+          pb.solidActive = false;
+        } else if (!pb.solidActive && !aabbOverlap(p, pb)) {
+          pb.solidActive = true;
+        }
+      }
 
       // 5. Sub-stepped swept AABB movement & collision resolution (guarantees no tunneling/clipping)
       const solids = PhysicsEngine.getAllSolids(world);

@@ -289,9 +289,10 @@
       // Tiles
       this._drawTiles(ctx, world, theme, visLeft, visRight);
 
-      // Moving platforms & Timed Crumble platforms
+      // Moving platforms, Timed Crumble platforms & Gravity Phase Blocks
       this._drawPlatforms(ctx, world, theme, time);
       this._drawCrumblePlatforms(ctx, world, time);
+      this._drawPhaseBlocks(ctx, world, time, visLeft, visRight);
 
       // Checkpoints
       this._drawCheckpoints(ctx, world, time);
@@ -974,6 +975,56 @@
         ctx.fill();
         ctx.restore();
       }
+    }
+
+    _drawPhaseBlocks(ctx, world, time, visLeft, visRight) {
+      const blocks = world.phaseBlocks || [];
+      if (!blocks.length) return;
+      ctx.save();
+      for (const pb of blocks) {
+        if (pb.x + pb.w < visLeft || pb.x > visRight) continue;
+        const isCyan = pb.polarity === 1;
+        const mainCol = isCyan ? '#00e5ff' : '#c084fc';
+        const fillSolid = isCyan ? 'rgba(0, 229, 255, 0.28)' : 'rgba(192, 132, 252, 0.30)';
+        const fillGhost = isCyan ? 'rgba(0, 229, 255, 0.06)' : 'rgba(192, 132, 252, 0.07)';
+        if (pb.solidActive) {
+          ctx.fillStyle = '#0c1930';
+          this._roundRect(ctx, pb.x + 1, pb.y + 1, pb.w - 2, pb.h - 2, 5);
+          ctx.fill();
+          ctx.fillStyle = fillSolid;
+          this._roundRect(ctx, pb.x + 1, pb.y + 1, pb.w - 2, pb.h - 2, 5);
+          ctx.fill();
+          ctx.strokeStyle = mainCol;
+          ctx.lineWidth = 2;
+          ctx.setLineDash([]);
+          this._roundRect(ctx, pb.x + 1.5, pb.y + 1.5, pb.w - 3, pb.h - 3, 5);
+          ctx.stroke();
+          // Polarity chevron center marker
+          ctx.fillStyle = '#ffffff';
+          ctx.font = '800 11px monospace';
+          ctx.textAlign = 'center';
+          ctx.textBaseline = 'middle';
+          ctx.fillText(isCyan ? '▼' : '▲', pb.x + pb.w * 0.5, pb.y + pb.h * 0.5 + 0.5);
+        } else {
+          const wantButBlocked = pb.polarity === world.player.gravityDir;
+          ctx.fillStyle = fillGhost;
+          this._roundRect(ctx, pb.x + 2, pb.y + 2, pb.w - 4, pb.h - 4, 5);
+          ctx.fill();
+          ctx.strokeStyle = isCyan ? 'rgba(0, 229, 255, 0.45)' : 'rgba(192, 132, 252, 0.48)';
+          ctx.lineWidth = wantButBlocked ? 2 : 1.4;
+          ctx.setLineDash([5, 5]);
+          ctx.lineDashOffset = -time * 18;
+          this._roundRect(ctx, pb.x + 2, pb.y + 2, pb.w - 4, pb.h - 4, 5);
+          ctx.stroke();
+          ctx.setLineDash([]);
+          ctx.fillStyle = isCyan ? 'rgba(103, 232, 249, 0.48)' : 'rgba(216, 180, 254, 0.5)';
+          ctx.font = '700 10px monospace';
+          ctx.textAlign = 'center';
+          ctx.textBaseline = 'middle';
+          ctx.fillText(isCyan ? '▽' : '△', pb.x + pb.w * 0.5, pb.y + pb.h * 0.5 + 0.5);
+        }
+      }
+      ctx.restore();
     }
 
     _drawCheckpoints(ctx, world, time) {

@@ -1094,6 +1094,310 @@
     };
   }
 
+  // =========================================================================
+  // LEVEL 11: 相位觉醒 (Phase Rift) — Chapter 4 Introduction
+  // Cyan phase blocks solidify in normal gravity (▼); Purple in inverted (▲)!
+  // =========================================================================
+  function buildLevel11() {
+    const g = createGrid(86, 17).border(true, true);
+    g.fill(1, 15, 84, 16, '#');
+    g.fill(1, 0, 84, 1, '#');
+
+    // Pit 1 (cols 12..25): floor laser trench bridged by Cyan/Purple phase pads
+    g.clear(12, 15, 25, 15);
+    // Pit 2 (cols 34..49): ceiling laser trench + mid wall divider
+    g.clear(34, 1, 49, 1);
+    g.fill(42, 7, 42, 14, '#');
+    // Pit 3 (cols 57..75): dual-polarity staircase canyon
+    g.clear(57, 15, 75, 15);
+    g.clear(62, 1, 72, 1);
+
+    return {
+      id: 11,
+      code: 'SECTOR 11',
+      name: '相位觉醒',
+      subtitle: 'Phase Rift',
+      description: '第四章开启：青色相位块(▼)仅在正向重力实体化，紫色相位块(▲)仅在反向重力实体化！',
+      themeIndex: 10,
+      parTime: 62,
+      spawn: { x: 2, y: 14, gravityDir: 1 },
+      portal: { x: 82, y: 13 },
+      grid: g.build(),
+      hints: [
+        { x: 9, y: 12, text: '青色块(▼)正向实心 · 紫色块(▲)反向实心！' },
+        { x: 37, y: 11.5, text: '利用虚化相位板穿行 · 切重力后踩上实体台' },
+        { x: 63, y: 10.5, text: '交替切换正反重力跨越双相位深渊' },
+      ],
+      platforms: [],
+      crumblePlatforms: [],
+      phaseBlocks: [
+        // Section 1: Cyan floor steps + Purple ceiling steps
+        { x: 13, y: 12.5, w: 3.5, h: 0.7, polarity: 1 },
+        { x: 18, y: 6.5, w: 4.0, h: 0.7, polarity: -1 },
+        { x: 22.5, y: 12.5, w: 3.0, h: 0.7, polarity: 1 },
+        // Section 2: Climb over col 42 divider using alternating phase decks
+        { x: 35, y: 11, w: 3.5, h: 0.7, polarity: 1 },
+        { x: 38.5, y: 5.5, w: 5.0, h: 0.7, polarity: -1 },
+        { x: 45, y: 10.5, w: 3.5, h: 0.7, polarity: 1 },
+        // Section 3: Alternating phase canyon
+        { x: 58, y: 12.5, w: 3.2, h: 0.7, polarity: 1 },
+        { x: 62.5, y: 5.5, w: 3.6, h: 0.7, polarity: -1 },
+        { x: 67, y: 11.5, w: 3.4, h: 0.7, polarity: 1 },
+        { x: 71.5, y: 6.0, w: 3.4, h: 0.7, polarity: -1 },
+      ],
+      wormholes: [],
+      gravityZones: [],
+      lasers: [
+        { x: 12.1, y: 15.35, w: 13.8, h: 0.35, period: 0 },
+        { x: 34.1, y: 1.3, w: 15.8, h: 0.35, period: 0 },
+        { x: 57.1, y: 15.35, w: 18.8, h: 0.35, period: 0 },
+        { x: 62.1, y: 1.3, w: 10.8, h: 0.35, period: 0 },
+      ],
+      drones: [
+        { x: 29, y: 5, endX: 29, endY: 12, w: 0.75, h: 0.75, speed: 1.35, phase: 0 },
+        { x: 53, y: 12, endX: 53, endY: 5, w: 0.75, h: 0.75, speed: 1.4, phase: 0.7 },
+      ],
+      switches: [],
+      gates: [],
+      fluxRings: [
+        { x: 20, y: 9.5, boostX: 240 },
+        { x: 65, y: 8.5, boostX: 260 },
+      ],
+      boostPads: [
+        { x: 31, y: 14.55, w: 1.4, h: 0.45, vx: 220, vy: -600 },
+      ],
+      checkpoints: [
+        { x: 28, y: 13.5, gravityDir: 1 },
+        { x: 52, y: 13.5, gravityDir: 1 },
+      ],
+      crystals: [
+        { x: 14.5, y: 10.8 },
+        { x: 20, y: 8.0 },
+        { x: 24, y: 10.8 },
+        { x: 36.5, y: 9.2 },
+        { x: 41, y: 4.0 },
+        { x: 46.5, y: 8.8 },
+        { x: 59.5, y: 10.8 },
+        { x: 64, y: 7.2 },
+        { x: 68.5, y: 9.8 },
+        { x: 73, y: 7.6 },
+        { x: 78, y: 13.5 },
+      ],
+      relics: [
+        { x: 41, y: 2.8 }, // Hovering above purple phase deck over col 42 divider
+      ],
+    };
+  }
+
+  // =========================================================================
+  // LEVEL 12: 量子编织 (Quantum Weave) — Phase Blocks + Wormholes + Crumble
+  // =========================================================================
+  function buildLevel12() {
+    const g = createGrid(88, 17).border(true, true);
+    g.fill(1, 15, 86, 16, '#');
+    g.fill(1, 0, 86, 1, '#');
+
+    // Weave 1: Vertical phase shaft + wormhole chamber (cols 12..34)
+    g.clear(12, 15, 30, 15);
+    g.fill(22, 2, 22, 10, '#');
+    // Weave 2: Mid-air phase + crumble laser corridor (cols 38..62)
+    g.clear(38, 15, 62, 15);
+    g.clear(42, 1, 58, 1);
+    // Weave 3: Final precision phase tunnel (cols 66..80)
+    g.fill(71, 2, 71, 9, '#');
+    g.fill(77, 8, 77, 14, '#');
+
+    return {
+      id: 12,
+      code: 'SECTOR 12',
+      name: '量子编织',
+      subtitle: 'Quantum Weave',
+      description: '相位同步块、空间虫洞与脉冲激光交织，利用虚实切换与空间跃迁穿梭高危实验室。',
+      themeIndex: 11,
+      parTime: 72,
+      spawn: { x: 2, y: 14, gravityDir: 1 },
+      portal: { x: 84, y: 13 },
+      grid: g.build(),
+      hints: [
+        { x: 10, y: 12, text: '青/紫相位台与虫洞配合跃迁' },
+        { x: 45, y: 11, text: '穿过虚化块 · 紧抓碎裂桥落脚时机' },
+      ],
+      platforms: [],
+      crumblePlatforms: [
+        { x: 44, y: 11.5, w: 2.6, h: 0.48, shakeDur: 0.7, respawnDur: 2.4 },
+        { x: 54, y: 11.5, w: 2.6, h: 0.48, shakeDur: 0.7, respawnDur: 2.4 },
+      ],
+      phaseBlocks: [
+        { x: 13, y: 12.5, w: 3.2, h: 0.7, polarity: 1 },
+        { x: 17.5, y: 8.5, w: 3.2, h: 0.7, polarity: -1 },
+        { x: 25, y: 12.0, w: 3.5, h: 0.7, polarity: 1 },
+        // Weave 2 alternating decks
+        { x: 39, y: 12.0, w: 3.2, h: 0.7, polarity: 1 },
+        { x: 48.5, y: 6.0, w: 4.0, h: 0.7, polarity: -1 },
+        { x: 58, y: 11.5, w: 3.2, h: 0.7, polarity: 1 },
+        // Weave 3 tunnel
+        { x: 67, y: 11.5, w: 3.0, h: 0.7, polarity: 1 },
+        { x: 72.5, y: 5.5, w: 3.5, h: 0.7, polarity: -1 },
+      ],
+      wormholes: [
+        { id: 'wh_12a', pairId: 'weave1', slot: 'A', x: 19, y: 4.5, exitVx: 180, exitVy: 0 },
+        { id: 'wh_12b', pairId: 'weave1', slot: 'B', x: 26.5, y: 6.0, exitVx: 200, exitVy: 0 },
+      ],
+      gravityZones: [
+        { x: 64, y: 4, w: 3, h: 9, mode: 'lowg' },
+      ],
+      lasers: [
+        { x: 12.1, y: 15.35, w: 18.8, h: 0.35, period: 0 },
+        { x: 38.1, y: 15.35, w: 24.8, h: 0.35, period: 0 },
+        { x: 42.1, y: 1.3, w: 16.8, h: 0.35, period: 0 },
+        { x: 50.35, y: 7.0, w: 0.3, h: 7.5, period: 2.6, onDuration: 1.0, phase: 0.4 },
+      ],
+      drones: [
+        { x: 33, y: 4, endX: 33, endY: 12, w: 0.75, h: 0.75, speed: 1.5, phase: 0 },
+        { x: 60, y: 4, endX: 60, endY: 11, w: 0.75, h: 0.75, speed: 1.45, phase: 1.1 },
+        { x: 80, y: 5, endX: 80, endY: 13, w: 0.75, h: 0.75, speed: 1.4, phase: 0.5 },
+      ],
+      switches: [],
+      gates: [],
+      fluxRings: [
+        { x: 29, y: 9.0, boostX: 260 },
+        { x: 47, y: 9.0, boostX: 260 },
+        { x: 74, y: 9.0, boostX: 260 },
+      ],
+      boostPads: [
+        { x: 35.5, y: 14.55, w: 1.4, h: 0.45, vx: 220, vy: -600 },
+      ],
+      checkpoints: [
+        { x: 32, y: 13.5, gravityDir: 1 },
+        { x: 63.5, y: 13.5, gravityDir: 1 },
+      ],
+      crystals: [
+        { x: 14.5, y: 10.5 },
+        { x: 19, y: 7.0 },
+        { x: 26.5, y: 10.2 },
+        { x: 40.5, y: 10.2 },
+        { x: 45, y: 9.5 },
+        { x: 50.5, y: 4.2 },
+        { x: 55, y: 9.5 },
+        { x: 59.5, y: 9.8 },
+        { x: 68.5, y: 9.8 },
+        { x: 74, y: 4.0 },
+        { x: 81.5, y: 13.5 },
+      ],
+      relics: [
+        { x: 26.5, y: 3.2 }, // Grabbed right after exiting Wormhole B
+      ],
+    };
+  }
+
+  // =========================================================================
+  // LEVEL 13: 奇点终焉 (SINGULARITY-Ω) — Chapter 4 Final Phase Boss Arena!
+  // 4 Overdrive Nodes guarded by alternating Cyan/Purple Phase Decks!
+  // =========================================================================
+  function buildLevel13() {
+    const g = createGrid(90, 19).border(true, true);
+    g.fill(1, 17, 88, 18, '#');
+    g.fill(1, 0, 88, 1, '#');
+
+    // Act 1: Phase Gauntlet Approach (cols 10..36)
+    g.clear(10, 17, 25, 17);
+    g.fill(29, 2, 29, 10, '#');
+    g.fill(34, 9, 34, 16, '#');
+
+    // Act 2: SINGULARITY-Ω Phase Boss Arena (cols 42..79)
+    g.fill(80, 2, 80, 12, '#'); // Boss vault bulkhead (gate_omega_exit at rows 13..16)
+
+    return {
+      id: 13,
+      code: 'SECTOR 13',
+      name: '奇点终焉',
+      subtitle: 'SINGULARITY-Ω // Phase Boss',
+      description: '第四章终极决战：在双极相位竞技场迎战「SINGULARITY-Ω」，借青/紫相位台引爆全部 4 座过载节点终结奇点危机！',
+      themeIndex: 12,
+      parTime: 96,
+      spawn: { x: 2, y: 16, gravityDir: 1 },
+      portal: { x: 85, y: 15 },
+      grid: g.build(),
+      hints: [
+        { x: 10, y: 13.5, text: '穿越相位裂隙，迎战终极核心 SINGULARITY-Ω！' },
+        { x: 45, y: 14.5, text: '利用青(▼)/紫(▲)相位台引爆 4 座过载节点！' },
+      ],
+      boss: {
+        name: 'SINGULARITY-Ω // 相位奇点',
+        x: 61,
+        y: 10.5,
+        triggerX: 41,
+        arenaLeft: 42,
+        arenaRight: 80,
+        exitGateId: 'gate_omega_exit',
+        firePeriod: 2.1,
+        laserPeriod: 4.5,
+        nodes: [
+          { id: 'omega_nw', x: 46, y: 2.1, w: 1.1, h: 1.1 },
+          { id: 'omega_sw', x: 52, y: 15.85, w: 1.1, h: 1.1 },
+          { id: 'omega_ne', x: 74, y: 2.1, w: 1.1, h: 1.1 },
+          { id: 'omega_se', x: 69, y: 15.85, w: 1.1, h: 1.1 },
+        ],
+      },
+      platforms: [],
+      crumblePlatforms: [],
+      phaseBlocks: [
+        // Approach phase bridge
+        { x: 11.5, y: 14, w: 3.4, h: 0.7, polarity: 1 },
+        { x: 16.5, y: 8.5, w: 3.6, h: 0.7, polarity: -1 },
+        { x: 21.5, y: 14, w: 3.4, h: 0.7, polarity: 1 },
+        // Boss arena dual-polarity cover & staging decks
+        { x: 45, y: 11.5, w: 4.2, h: 0.7, polarity: 1 },
+        { x: 51, y: 6.5, w: 4.2, h: 0.7, polarity: -1 },
+        { x: 59, y: 13.0, w: 4.2, h: 0.7, polarity: 1 },
+        { x: 66, y: 6.5, w: 4.2, h: 0.7, polarity: -1 },
+        { x: 72, y: 11.5, w: 4.2, h: 0.7, polarity: 1 },
+      ],
+      wormholes: [],
+      gravityZones: [],
+      lasers: [
+        { x: 10.1, y: 17.35, w: 15.8, h: 0.35, period: 0 },
+        { x: 31.35, y: 2, w: 0.3, h: 14.5, period: 2.4, onDuration: 0.95, phase: 0.2 },
+      ],
+      drones: [
+        { x: 18, y: 4, endX: 23, endY: 4, w: 0.75, h: 0.75, speed: 1.5, phase: 0 },
+      ],
+      switches: [],
+      gates: [
+        { id: 'gate_omega_exit', x: 80.25, y: 13, w: 0.5, h: 4, hazard: true },
+      ],
+      fluxRings: [
+        { x: 36.5, y: 6.5, boostX: 280 },
+        { x: 48.5, y: 7.5, boostX: 0 },
+        { x: 61, y: 4.8, boostX: 0 },
+        { x: 73.5, y: 7.5, boostX: 0 },
+      ],
+      boostPads: [
+        { x: 45, y: 16.55, w: 1.4, h: 0.45, vx: 0, vy: -640 },
+        { x: 75, y: 16.55, w: 1.4, h: 0.45, vx: 0, vy: -640 },
+      ],
+      checkpoints: [
+        { x: 26.5, y: 15.5, gravityDir: 1 },
+        { x: 39.5, y: 15.5, gravityDir: 1 },
+      ],
+      crystals: [
+        { x: 13, y: 12 },
+        { x: 18, y: 6.5 },
+        { x: 23, y: 12 },
+        { x: 31, y: 14 },
+        { x: 47, y: 9.8 },
+        { x: 53, y: 4.8 },
+        { x: 61, y: 11.2 },
+        { x: 68, y: 4.8 },
+        { x: 74, y: 9.8 },
+        { x: 82.5, y: 15 },
+      ],
+      relics: [
+        { x: 61, y: 2.8 }, // Crown above SINGULARITY-Ω core!
+      ],
+    };
+  }
+
   GS.LEVELS = [
     buildLevel1(),
     buildLevel2(),
@@ -1105,5 +1409,8 @@
     buildLevel8(),
     buildLevel9(),
     buildLevel10(),
+    buildLevel11(),
+    buildLevel12(),
+    buildLevel13(),
   ];
 })(typeof window !== 'undefined' ? window : globalThis);
