@@ -417,6 +417,35 @@
       }
     }
 
+    getClientInstanceId() {
+      if (!this._clientInstanceId) {
+        this._clientInstanceId =
+          'gs_' + Math.random().toString(36).slice(2, 10) + '_' + Date.now().toString(36).slice(-5);
+      }
+      return this._clientInstanceId;
+    }
+
+    async pingActivityAsync(meta) {
+      if (typeof fetch !== 'function') return false;
+      try {
+        const m = meta || {};
+        await callRpc('gs_ping_activity', {
+          p_client_id: this.getClientInstanceId(),
+          p_token: this.cloudSession && this.cloudSession.token ? this.cloudSession.token : null,
+          p_display_name: m.displayName || '游客',
+          p_state: m.state || 'MENU',
+          p_mode: m.mode || 'MENU',
+          p_level_id: typeof m.levelId === 'number' ? m.levelId : null,
+          p_character_id: m.characterId || 'explorer',
+          p_room_code: m.roomCode || null,
+          p_app_version: '1.9.1',
+        });
+        return true;
+      } catch (_err) {
+        return false;
+      }
+    }
+
     async addFriendAsync(rawInput, storageStatsLookup) {
       if (!this.currentUser) {
         throw new Error('请先注册或登录游戏账号后再添加好友');

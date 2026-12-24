@@ -87,7 +87,32 @@
       this.ui.showMenu();
       this._checkUrlDeepLinks();
       this._initCloudSession();
+      this._startActivityHeartbeat();
       this.startLoop();
+    }
+
+    _startActivityHeartbeat() {
+      if (typeof setInterval === 'undefined') return;
+      this._sendActivityHeartbeat();
+      this._heartbeatTimer = setInterval(() => {
+        if (typeof document !== 'undefined' && document.hidden) return;
+        this._sendActivityHeartbeat();
+      }, 25000);
+    }
+
+    _sendActivityHeartbeat() {
+      if (!this.account || !this.account.pingActivityAsync) return;
+      const user = this.account.getCurrentUser();
+      const settings = this.storage.getSettings();
+      const roomCode = this.realtime && this.realtime.isActiveInRoom() ? this.realtime.roomCode : null;
+      this.account.pingActivityAsync({
+        displayName: user ? user.username : settings.playerName || '游客',
+        state: this.state || 'MENU',
+        mode: this.state === GS.CONFIG.STATE.MENU ? (roomCode ? 'LIVE_LOBBY' : 'MENU') : this.mode,
+        levelId: this.world && this.world.levelDef ? this.world.levelDef.id : null,
+        characterId: this.getSelectedCharacterId(),
+        roomCode,
+      });
     }
 
     async _initCloudSession() {
@@ -160,6 +185,7 @@
       if (isCloud) {
         this.account.syncCloudSaveAsync(this.storage).catch(() => {});
       }
+      this._sendActivityHeartbeat();
       return { user, isCloud };
     }
 
@@ -172,6 +198,7 @@
       if (isCloud) {
         this.account.syncCloudSaveAsync(this.storage).catch(() => {});
       }
+      this._sendActivityHeartbeat();
       return { user, isCloud };
     }
 
@@ -325,6 +352,7 @@
       this._snapCameraToPlayer();
       this.ui.showGameplay(this.world);
       this._applyTouchControlsVisibility();
+      this._sendActivityHeartbeat();
     }
 
     getRealtimeProfile() {
@@ -470,6 +498,7 @@
       this.audio.setGravityMood(false);
       this.ui.showMenu();
       this._applyTouchControlsVisibility();
+      this._sendActivityHeartbeat();
     }
 
     updateSettings(partial) {
