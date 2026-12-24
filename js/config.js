@@ -215,10 +215,10 @@
     ],
   };
 
-  GS.APP_VERSION = '2.7.0';
+  GS.APP_VERSION = '2.7.1';
   GS.APP_VERSIONS = {
-    desktop: '2.7.0',
-    mobile: '2.7.0',
+    desktop: '2.7.1',
+    mobile: '2.7.1',
   };
 
   GS.getClientPlatform = function (env) {
@@ -272,6 +272,14 @@
   };
 
   GS.RELEASE_NOTES = [
+    {
+      version: '2.7.1',
+      tag: 'HOT-UPDATE CACHE FIX',
+      highlights: [
+        '彻底修复点击「立即更新」仍显示旧版本的问题：点击更新时自动清空全部 Cache Storage、注销旧 Service Worker 并绕过 10 分钟 HTTP 强缓存',
+        '所有 JS / CSS 静态资源自动附加版本号查询戳（?v=x.y.z），HTML 导航改为网络优先，从此每次热更新 100% 秒切最新版',
+      ],
+    },
     {
       version: '2.7.0',
       tag: 'SEASON 1 · MISSIONS · HIDDEN MODELS · TRAILS',
