@@ -172,7 +172,7 @@
     { level: 17, kind: 'paint', refId: 'supernova_flare', icon: '🔥', label: '涂装 · 超新星耀斑', detail: '炽阳流金与深红日冕双极限定涂装' },
     { level: 18, kind: 'trail', refId: 'solar_corona', icon: '☀', label: '拖尾 · 日冕焰流', detail: '炽热等离子星环与金色耀斑拖尾' },
     { level: 19, kind: 'character', refId: 'solaris', icon: '☀', label: '隐藏机甲 · 超新星行者', detail: 'SOLARIS-V 解锁（专属模组：炽阳推进）' },
-    { level: 20, kind: 'title', icon: '👑', label: '满级荣耀 · S2 超新星主宰', detail: '完成第二赛季全部 20 级通行证终极试炼' },
+    { level: 20, kind: 'title', icon: '👑', label: '满级荣耀 · 超新星主宰', detail: '完成第二赛季全部 20 级通行证终极试炼' },
   ];
 
   function getWeekKey(weekOrDateOverride) {
