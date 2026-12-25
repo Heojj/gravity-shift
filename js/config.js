@@ -42,6 +42,10 @@
     // Particles cap for stable 60 FPS
     MAX_PARTICLES: 260,
 
+    // Optional domestic / custom mirror URL (e.g. Cloudflare Pages / EdgeOne Pages)
+    // When set, Desktop EXE & Android APK share links automatically use this fast mirror.
+    MIRROR_PUBLIC_URL: '',
+
     // Storage key
     STORAGE_KEY: 'gravity_shift_save_v1',
 
