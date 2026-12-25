@@ -4184,6 +4184,11 @@ kbd {
 }
 
 /* v3.0.0 3-Second Passwordless Quick-Claim Login & Conversion UI */
+.account-pill-info strong,
+.account-pill-info small {
+  white-space: nowrap;
+}
+
 .account-pill.is-guest-cta {
   border-color: rgba(251, 191, 36, 0.58);
   background: linear-gradient(135deg, rgba(14, 28, 56, 0.92), rgba(52, 34, 14, 0.58));

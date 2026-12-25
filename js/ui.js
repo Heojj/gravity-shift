@@ -299,7 +299,7 @@
       click('menu-account-pill', () => {
         if (!this.game.account || !this.game.account.getCurrentUser()) {
           this.openQuickLogin({
-            title: '⚡ 3 秒领号 · 存档上云领限定涂装',
+            title: '⚡ 3 秒领号 · 上云领涂装',
             sub: '无需设置密码！选一个酷炫探索者代号即可自动建档，当前游客进度与分数 100% 保留。',
           });
         } else {
@@ -2213,7 +2213,7 @@
         onSkip: typeof cfg.onSkip === 'function' ? cfg.onSkip : null,
       };
       if (this.els.quickLoginTitle) {
-        this.els.quickLoginTitle.textContent = cfg.title || '⚡ 3 秒领号 · 存档上云领涂装';
+        this.els.quickLoginTitle.textContent = cfg.title || '⚡ 3 秒领号 · 上云领涂装';
       }
       if (this.els.quickLoginSub) {
         this.els.quickLoginSub.textContent =
