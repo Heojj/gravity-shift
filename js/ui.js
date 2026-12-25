@@ -538,15 +538,31 @@
         btn.addEventListener('click', () => this.game.sendLiveEmote(btn.dataset.emote));
       });
       click('btn-live-sabotage', () => this.game.triggerSabotagePulse());
+      click('btn-live-spectate', () => this.game.enterLiveSpectate());
+      click('btn-spectate-prev', () => this.game.cycleSpectateTarget(-1));
+      click('btn-spectate-leader', () => this.game.followSpectateLeader());
+      click('btn-spectate-next', () => this.game.cycleSpectateTarget(1));
+      click('btn-spectate-podium', () => this.game.exitLiveSpectate(true));
       window.addEventListener('keydown', (e) => {
-        if (!this.game || this.game.state !== GS.CONFIG.STATE.PLAYING || this.game.mode !== 'LIVE_RACE') return;
+        if (!this.game || this.game.mode !== 'LIVE_RACE') return;
         const tag = e.target && e.target.tagName;
         if (tag === 'INPUT' || tag === 'TEXTAREA') return;
-        if (e.code === 'Digit1') this.game.sendLiveEmote('fire');
-        else if (e.code === 'Digit2') this.game.sendLiveEmote('zap');
-        else if (e.code === 'Digit3') this.game.sendLiveEmote('oof');
-        else if (e.code === 'Digit4') this.game.sendLiveEmote('crown');
-        else if (e.code === 'KeyE') this.game.triggerSabotagePulse();
+        const isSpectating = Boolean(this.game.spectateState && this.game.spectateState.active);
+        if (this.game.state === GS.CONFIG.STATE.PLAYING || isSpectating) {
+          if (e.code === 'Digit1') this.game.sendLiveEmote('fire');
+          else if (e.code === 'Digit2') this.game.sendLiveEmote('zap');
+          else if (e.code === 'Digit3') this.game.sendLiveEmote('oof');
+          else if (e.code === 'Digit4') this.game.sendLiveEmote('crown');
+          else if (this.game.state === GS.CONFIG.STATE.PLAYING && e.code === 'KeyE') this.game.triggerSabotagePulse();
+        }
+        if (isSpectating) {
+          if (e.code === 'KeyQ' || e.code === 'ArrowLeft') this.game.cycleSpectateTarget(-1);
+          else if (e.code === 'KeyE' || e.code === 'ArrowRight') this.game.cycleSpectateTarget(1);
+          else if (e.code === 'Escape' || e.code === 'Tab') {
+            e.preventDefault();
+            this.game.exitLiveSpectate(true);
+          }
+        }
       });
 
       click('btn-live-rematch', () => this.game.returnToLiveLobby());
@@ -1433,6 +1449,23 @@
       if (!this.els.globalBody) return;
       this.els.globalBody.innerHTML = '<tr><td colspan="5" class="empty-row">正在拉取全服实时排行榜…</td></tr>';
       let mode = this.els.globalModeSelect ? this.els.globalModeSelect.value : 'CAMPAIGN_TOTAL';
+      if (mode === 'WEEKLY_WORKSHOP' && GS.WeeklyWorkshop && this.game.account && this.game.account.fetchWeeklyWorkshopLeaderboardAsync) {
+        const weekKey = GS.WeeklyWorkshop.getCurrentWeekKey();
+        const wRows = await this.game.account.fetchWeeklyWorkshopLeaderboardAsync(weekKey, 25);
+        if (!wRows.length) {
+          this.els.globalBody.innerHTML = `<tr><td colspan="5" class="empty-row">本周（${weekKey}）工坊挑战赛暂无成绩，前往创意工坊抢占全服第一并解锁「周赛耀金」涂装！</td></tr>`;
+          return;
+        }
+        const me = this.game.account.getCurrentUser();
+        this.els.globalBody.innerHTML = wRows
+          .map((r, idx) => {
+            const isMe = me && r.friend_code && me.friendCode === r.friend_code;
+            const medals = ['🥇', '🥈', '🥉'];
+            return `<tr class="${isMe ? 'self-row' : ''}"><td>${medals[idx] || '#' + (idx + 1)}</td><td>${r.player_name}${isMe ? ' (我)' : ''}</td><td>${r.friend_code || '游客'}</td><td class="num-accent">${r.best_score}</td><td>${Number(r.best_time).toFixed(2)}s · ${r.deaths || 0}死</td></tr>`;
+          })
+          .join('');
+        return;
+      }
       if (mode === 'DAILY_TODAY' && GS.Social) {
         mode = 'DAILY_' + GS.Social.getTodayDateKey();
       }
@@ -1484,6 +1517,111 @@
       else this.editor.render();
     }
 
+    async _renderWeeklyWorkshopBanner(levels) {
+      const banner = typeof document !== 'undefined' ? document.getElementById('workshop-weekly-banner') : null;
+      if (!banner || !GS.WeeklyWorkshop || !Array.isArray(levels) || !levels.length) {
+        if (banner) banner.style.display = 'none';
+        return;
+      }
+      const weekKey = GS.WeeklyWorkshop.getCurrentWeekKey();
+      const weeklyMap = GS.WeeklyWorkshop.pickWeeklyFeaturedMap(levels, weekKey);
+      if (!weeklyMap) {
+        banner.style.display = 'none';
+        return;
+      }
+      const countdown = GS.WeeklyWorkshop.getWeekCountdownText();
+      const localStats = this.game.storage.getWeeklyWorkshopStats ? this.game.storage.getWeeklyWorkshopStats() : { clears: 0, weeks: {} };
+      const myWeek = localStats.weeks && localStats.weeks[weekKey];
+      const paintUnlocked = (localStats.clears || 0) >= 1;
+
+      banner.style.display = 'block';
+      banner.innerHTML = `
+        <div class="weekly-ws-top">
+          <div class="weekly-ws-badges">
+            <span class="workshop-featured-badge">🏆 本周官方工坊挑战赛 · ${weekKey}</span>
+            <span class="weekly-ws-timer">⏱ ${countdown}</span>
+          </div>
+          <span class="weekly-ws-reward">${paintUnlocked ? '✓ 已解锁限定涂装「周赛耀金」' : '🎁 首通解锁限定涂装「周赛耀金」+ 100 赛季经验'}</span>
+        </div>
+        <div class="weekly-ws-main">
+          <canvas class="workshop-thumb weekly-ws-thumb" width="240" height="90"></canvas>
+          <div class="weekly-ws-info">
+            <h3>${weeklyMap.title}</h3>
+            <p>作者：${weeklyMap.author_name} · 本周个人最佳：<strong>${myWeek ? myWeek.bestTime.toFixed(2) + 's (' + myWeek.bestScore + ' 分)' : '尚未参赛'}</strong></p>
+            <div class="weekly-ws-actions">
+              <button id="btn-weekly-ws-play" class="btn btn-gold btn-sm" type="button">⚡ 立即出战周赛</button>
+              <button id="btn-weekly-ws-board" class="btn btn-secondary btn-sm" type="button">🏆 查看完整周赛榜</button>
+            </div>
+          </div>
+          <div class="weekly-ws-top5">
+            <div class="weekly-ws-top5-head">本周全服 Top 5 最速</div>
+            <div id="weekly-ws-mini-rows" class="weekly-ws-mini-rows"><span class="help-note" style="margin:0">正在加载周赛榜单…</span></div>
+          </div>
+        </div>
+      `;
+
+      const thumbCanvas = banner.querySelector('.weekly-ws-thumb');
+      if (thumbCanvas && GS.CustomLevelCodec && GS.CustomLevelCodec.renderThumbnail) {
+        try {
+          const parsedThumb = GS.CustomLevelCodec.decodeShareCode(weeklyMap.share_code);
+          GS.CustomLevelCodec.renderThumbnail(thumbCanvas, parsedThumb.matrix);
+        } catch (_e) {
+          // ignore
+        }
+      }
+
+      const playBtn = banner.querySelector('#btn-weekly-ws-play');
+      if (playBtn) {
+        playBtn.addEventListener('click', () => {
+          try {
+            this.game.audio.playUiClick();
+            const parsed = GS.CustomLevelCodec.decodeShareCode(weeklyMap.share_code);
+            const def = GS.CustomLevelCodec.matrixToLevelDef(weeklyMap.title || parsed.title, parsed.matrix);
+            this.game.account.recordWorkshopRunAsync(weeklyMap.id, false, null, '').catch(() => {});
+            this.game.startCustomLevel(def, {
+              shareCode: weeklyMap.share_code,
+              workshopId: weeklyMap.id,
+              weeklyKey,
+            });
+          } catch (err) {
+            this.showToast('周赛地图载入失败：' + err.message, 'danger');
+          }
+        });
+      }
+
+      const boardBtn = banner.querySelector('#btn-weekly-ws-board');
+      if (boardBtn) {
+        boardBtn.addEventListener('click', () => {
+          this.game.audio.playUiClick();
+          if (this.els.globalModeSelect) this.els.globalModeSelect.value = 'WEEKLY_WORKSHOP';
+          this.openRecords('global');
+        });
+      }
+
+      // Async load Top 5 cloud leaderboard
+      const miniRows = banner.querySelector('#weekly-ws-mini-rows');
+      if (miniRows && this.game.account && this.game.account.fetchWeeklyWorkshopLeaderboardAsync) {
+        this.game.account
+          .fetchWeeklyWorkshopLeaderboardAsync(weekKey, 5)
+          .then((rows) => {
+            if (!rows || !rows.length) {
+              miniRows.innerHTML = '<span class="help-note" style="margin:0">暂无人上榜，立即出战拿下本周首杀！</span>';
+              return;
+            }
+            const medals = ['🥇', '🥈', '🥉', '#4', '#5'];
+            miniRows.innerHTML = rows
+              .map(
+                (r, idx) =>
+                  `<div class="weekly-mini-row"><span>${medals[idx] || '#' + (idx + 1)} ${r.player_name}</span><strong>${Number(r.best_time).toFixed(2)}s</strong></div>`
+              )
+              .join('');
+          })
+          .catch(() => {
+            miniRows.innerHTML = '<span class="help-note" style="margin:0">榜单加载暂不可用</span>';
+          });
+      }
+    }
+
     async _loadWorkshopPlaza() {
       if (!this.els.workshopList || !this.game.account) return;
       const sort = this.els.workshopSortSelect ? this.els.workshopSortSelect.value : 'hot';
@@ -1493,6 +1631,7 @@
         this.workshopLevelsCache = levels.slice();
         this._markWorkshopSeen(levels);
         this._populateLiveWorkshopOptions();
+        this._renderWeeklyWorkshopBanner(levels);
         if (!levels.length) {
           this.els.workshopList.innerHTML =
             '<div class="empty-inbox">工坊广场还没有地图！点击上方「⚒ 绘制与发布新图」成为全服第一位架构师吧！</div>';
@@ -2364,8 +2503,39 @@
 
     showLiveRaceResult(myResult, snap) {
       this.updateLiveEmoteBar(false, false, 0);
+      this.updateSpectateBar(false);
       this._renderLivePodium(snap, myResult);
       if (this.els.modalLiveResult) this.els.modalLiveResult.classList.add('is-open');
+    }
+
+    hideLiveResultForSpectate() {
+      if (this.els.modalLiveResult) this.els.modalLiveResult.classList.remove('is-open');
+    }
+
+    updateSpectateBar(visible, peer, isAutoLeader, totalCandidates) {
+      const bar = typeof document !== 'undefined' ? document.getElementById('spectate-bar') : null;
+      if (!bar) return;
+      bar.style.display = visible ? 'flex' : 'none';
+      if (!visible) return;
+      const nameEl = document.getElementById('spectate-target-name');
+      const metaEl = document.getElementById('spectate-target-meta');
+      const leaderBtn = document.getElementById('btn-spectate-leader');
+      const prevBtn = document.getElementById('btn-spectate-prev');
+      const nextBtn = document.getElementById('btn-spectate-next');
+      if (nameEl) {
+        nameEl.textContent = peer ? `${isAutoLeader ? '👑 ' : ''}${peer.name}` : '等待选手画面…';
+      }
+      if (metaEl) {
+        metaEl.textContent = peer
+          ? peer.finished
+            ? (peer.eliminated ? `已淘汰 · ${peer.pct || 0}%` : '已完赛 100%')
+            : `冲刺中 ${peer.pct || 0}%`
+          : '--';
+      }
+      if (leaderBtn) leaderBtn.classList.toggle('is-active', Boolean(isAutoLeader));
+      const canSwitch = (totalCandidates || 0) > 1;
+      if (prevBtn) prevBtn.disabled = !canSwitch;
+      if (nextBtn) nextBtn.disabled = !canSwitch;
     }
 
     updateLiveEmoteBar(visible, isRoyale, charge) {
@@ -2421,6 +2591,15 @@
         `);
       }
       this.els.livePodiumList.innerHTML = rows.join('');
+
+      const spectateBtn = typeof document !== 'undefined' ? document.getElementById('btn-live-spectate') : null;
+      if (spectateBtn) {
+        const activeOthers = (snap.players || []).filter((pl) => pl.peerId !== snap.peerId && !finishedIds.has(pl.peerId));
+        spectateBtn.style.display = activeOthers.length > 0 ? 'inline-flex' : 'none';
+        if (activeOthers.length > 0) {
+          spectateBtn.textContent = `👁 实时观战冲刺中对手 (${activeOthers.length}人)`;
+        }
+      }
     }
 
     showGameplay(world) {
@@ -2793,8 +2972,10 @@
             .join('');
         }
       }
-      this._switchRecordsTab(initialTab === 'rivals' ? 'rivals' : 'local');
+      const targetTab = initialTab === 'rivals' ? 'rivals' : initialTab === 'global' ? 'global' : 'local';
+      this._switchRecordsTab(targetTab);
       this.openModal(this.els.modalRecords);
+      if (targetTab === 'global') this._loadGlobalLeaderboard();
     }
 
     updateHud(world) {

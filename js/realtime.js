@@ -905,6 +905,52 @@
       return list;
     }
 
+    /**
+     * Return remote peers ordered for Live Spectate:
+     * active racing peers first (sorted by highest progress %), then finished/eliminated peers.
+     */
+    getSpectateCandidates() {
+      const peers = [];
+      for (const p of this.peers.values()) {
+        if (p.peerId === this.peerId) continue;
+        peers.push(p);
+      }
+      peers.sort((a, b) => {
+        const aActive = !a.finished && !a.eliminated;
+        const bActive = !b.finished && !b.eliminated;
+        if (aActive !== bActive) return aActive ? -1 : 1;
+        return (b.pct || 0) - (a.pct || 0);
+      });
+      return peers;
+    }
+
+    hasActiveRemoteRacers() {
+      for (const p of this.peers.values()) {
+        if (p.peerId !== this.peerId && !p.finished && !p.eliminated) return true;
+      }
+      return false;
+    }
+
+    getSpectateTarget(preferredPeerId, autoLeader) {
+      const candidates = this.getSpectateCandidates();
+      if (!candidates.length) return { peer: null, pose: null, candidates: [] };
+      let chosen = null;
+      if (!autoLeader && preferredPeerId) {
+        const match = candidates.find((p) => p.peerId === preferredPeerId && p.pose);
+        if (match && (!match.finished || !this.hasActiveRemoteRacers())) {
+          chosen = match;
+        }
+      }
+      if (!chosen) {
+        chosen = candidates.find((p) => p.pose) || candidates[0];
+      }
+      return {
+        peer: chosen,
+        pose: chosen && chosen.pose ? chosen.pose : null,
+        candidates,
+      };
+    }
+
     isActiveInRoom() {
       return this.status !== 'IDLE';
     }

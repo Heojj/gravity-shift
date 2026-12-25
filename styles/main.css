@@ -1057,6 +1057,135 @@ body {
   font-weight: 700;
 }
 
+/* Weekly Official Workshop Challenge Banner */
+.workshop-weekly-banner {
+  margin-bottom: 14px;
+  padding: 14px 16px;
+  border-radius: 14px;
+  background: linear-gradient(135deg, rgba(42, 24, 8, 0.78) 0%, rgba(15, 23, 52, 0.92) 55%, rgba(28, 12, 48, 0.88) 100%);
+  border: 1px solid rgba(251, 191, 36, 0.52);
+  box-shadow: 0 10px 28px rgba(0, 0, 0, 0.38), 0 0 24px rgba(251, 191, 36, 0.12);
+}
+
+.weekly-ws-top {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  margin-bottom: 10px;
+}
+
+.weekly-ws-badges {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+
+.weekly-ws-timer {
+  font-size: 11px;
+  font-weight: 700;
+  color: var(--cyan-soft);
+  padding: 2px 8px;
+  border-radius: 999px;
+  background: rgba(0, 229, 255, 0.12);
+  border: 1px solid rgba(0, 229, 255, 0.32);
+}
+
+.weekly-ws-reward {
+  font-size: 11px;
+  font-weight: 700;
+  color: #fde68a;
+}
+
+.weekly-ws-main {
+  display: grid;
+  grid-template-columns: 184px minmax(0, 1fr) 196px;
+  gap: 14px;
+  align-items: center;
+}
+
+.weekly-ws-thumb {
+  width: 100%;
+  border-color: rgba(251, 191, 36, 0.42);
+}
+
+.weekly-ws-info h3 {
+  font-size: 17px;
+  font-weight: 800;
+  color: #fffbeb;
+  margin-bottom: 5px;
+}
+
+.weekly-ws-info p {
+  font-size: 12px;
+  color: #cbd5e1;
+  margin-bottom: 10px;
+}
+
+.weekly-ws-info strong {
+  color: #fde047;
+}
+
+.weekly-ws-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.weekly-ws-top5 {
+  padding: 8px 10px;
+  border-radius: 10px;
+  background: rgba(5, 11, 24, 0.72);
+  border: 1px solid rgba(148, 163, 184, 0.18);
+}
+
+.weekly-ws-top5-head {
+  font-size: 11px;
+  font-weight: 700;
+  color: #fde68a;
+  margin-bottom: 5px;
+}
+
+.weekly-ws-mini-rows {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+}
+
+.weekly-mini-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+  font-size: 11px;
+  color: #e2e8f0;
+  font-variant-numeric: tabular-nums;
+}
+
+.weekly-mini-row span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.weekly-mini-row strong {
+  color: var(--cyan-soft);
+  flex-shrink: 0;
+}
+
+.spectate-bar {
+  bottom: 66px;
+  border-color: rgba(251, 191, 36, 0.55);
+  box-shadow: 0 12px 36px rgba(0, 0, 0, 0.6), 0 0 22px rgba(251, 191, 36, 0.18);
+}
+
+.spectate-tag {
+  background: linear-gradient(90deg, #fbbf24, #f59e0b);
+  color: #1c1004;
+}
+
 /* ============================================================
    OVERLAYS & MODALS
    ============================================================ */
@@ -3882,6 +4011,7 @@ kbd {
   .records-summary,
   .live-entry-grid,
   .workshop-grid,
+  .weekly-ws-main,
   .char-grid,
   .result-grid,
   .result-actions-grid {

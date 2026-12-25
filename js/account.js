@@ -399,6 +399,8 @@
           flipFxId: storage.getSettings().flipFxId || 'classic',
           trailId: storage.getSettings().trailId || 'default',
           season: storage.getSeasonState ? storage.getSeasonState() : null,
+          bossRush: storage.getBossRushStats ? storage.getBossRushStats() : null,
+          weeklyWorkshop: storage.getWeeklyWorkshopStats ? storage.getWeeklyWorkshopStats() : null,
           tacticalPerks: storage.getSettings().tacticalPerks !== false,
           keybinds: storage.getSettings().keybinds || null,
           touchScale: storage.getSettings().touchScale,
@@ -642,6 +644,42 @@
       }
     }
 
+    async submitWeeklyWorkshopScoreAsync(payload) {
+      if (!payload || !payload.weekKey || !payload.levelId) return null;
+      try {
+        const res = await callRpc('gs_submit_weekly_workshop_score', {
+          p_week_key: String(payload.weekKey),
+          p_level_id: Number(payload.levelId),
+          p_player_key: String(payload.playerKey || 'guest:explorer'),
+          p_player_name: String(payload.playerName || '探索者'),
+          p_friend_code: payload.friendCode || null,
+          p_character_id: payload.characterId || 'explorer',
+          p_paint_id: payload.paintId || 'default',
+          p_time: Number(Number(payload.time || 0).toFixed(2)),
+          p_score: Math.round(Number(payload.score) || 0),
+          p_deaths: Math.max(0, Math.round(Number(payload.deaths) || 0)),
+        });
+        this.cloudOnline = true;
+        return res;
+      } catch (_err) {
+        return null;
+      }
+    }
+
+    async fetchWeeklyWorkshopLeaderboardAsync(weekKey, limit) {
+      try {
+        const wk = weekKey || (GS.WeeklyWorkshop ? GS.WeeklyWorkshop.getCurrentWeekKey() : '');
+        const rows = await callRpc('gs_get_weekly_workshop_leaderboard', {
+          p_week_key: String(wk),
+          p_limit: Math.max(1, Math.min(50, Number(limit) || 20)),
+        });
+        this.cloudOnline = true;
+        return Array.isArray(rows) ? rows : [];
+      } catch (_err) {
+        return [];
+      }
+    }
+
     // ---- Synchronous Local Fallback Methods (also used in unit tests & offline mode) ----
     register(username, password, avatarIndex) {
       const name = String(username || '').trim();
@@ -812,6 +850,57 @@
       return outcome;
     }
   }
+
+  // Weekly Official Workshop Challenge rotation helpers (UTC ISO-8601 week)
+  function getIsoWeekInfo(dateOverride) {
+    const now = dateOverride ? new Date(dateOverride) : new Date();
+    const utc = new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), now.getUTCDate()));
+    const dayNum = utc.getUTCDay() || 7;
+    utc.setUTCDate(utc.getUTCDate() + 4 - dayNum);
+    const yearStart = new Date(Date.UTC(utc.getUTCFullYear(), 0, 1));
+    const weekNo = Math.ceil(((utc - yearStart) / 86400000 + 1) / 7);
+    const weekKey = `${utc.getUTCFullYear()}-W${String(weekNo).padStart(2, '0')}`;
+    const weekSeq = utc.getUTCFullYear() * 53 + weekNo;
+    return { weekKey, weekNo, year: utc.getUTCFullYear(), weekSeq };
+  }
+
+  function getWeekCountdownText(dateOverride) {
+    const now = dateOverride ? new Date(dateOverride) : new Date();
+    const day = now.getUTCDay() || 7; // Mon=1 .. Sun=7
+    const nextMondayUtc = Date.UTC(
+      now.getUTCFullYear(),
+      now.getUTCMonth(),
+      now.getUTCDate() + (8 - day),
+      0,
+      0,
+      0
+    );
+    const diffMs = Math.max(0, nextMondayUtc - now.getTime());
+    const days = Math.floor(diffMs / 86400000);
+    const hours = Math.floor((diffMs % 86400000) / 3600000);
+    return days > 0 ? `距下期换图 ${days} 天 ${hours} 小时` : `距下期换图 ${hours} 小时`;
+  }
+
+  function pickWeeklyFeaturedMap(levels, weekKeyOrDate) {
+    if (!Array.isArray(levels) || !levels.length) return null;
+    const pool = levels.filter((lv) => lv && lv.featured).sort((a, b) => (a.id || 0) - (b.id || 0));
+    const list = pool.length ? pool : levels.slice().sort((a, b) => (a.id || 0) - (b.id || 0));
+    let seq = 0;
+    if (typeof weekKeyOrDate === 'string' && /^\d{4}-W\d{2}$/.test(weekKeyOrDate)) {
+      const [y, w] = weekKeyOrDate.split('-W').map((n) => parseInt(n, 10) || 0);
+      seq = y * 53 + w;
+    } else {
+      seq = getIsoWeekInfo(weekKeyOrDate).weekSeq;
+    }
+    return list[Math.abs(seq) % list.length];
+  }
+
+  GS.WeeklyWorkshop = {
+    getCurrentWeekKey: (d) => getIsoWeekInfo(d).weekKey,
+    getIsoWeekInfo,
+    getWeekCountdownText,
+    pickWeeklyFeaturedMap,
+  };
 
   GS.AccountManager = AccountManager;
   GS.AccountCodec = {

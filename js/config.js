@@ -215,10 +215,10 @@
     ],
   };
 
-  GS.APP_VERSION = '2.9.5';
+  GS.APP_VERSION = '2.9.6';
   GS.APP_VERSIONS = {
-    desktop: '2.9.5',
-    mobile: '2.9.5',
+    desktop: '2.9.6',
+    mobile: '2.9.6',
   };
 
   // Strict semantic version comparison: returns >0 if a > b, 0 if equal, <0 if a < b
@@ -295,6 +295,15 @@
   };
 
   GS.RELEASE_NOTES = [
+    {
+      version: '2.9.6',
+      tag: 'LIVE SPECTATE · WEEKLY WORKSHOP CHALLENGE · SOLAR CHAMPION PAINT',
+      highlights: [
+        '实时联机新增「👁 一键实时观战」：在经典同屏竞速或净化光墙大逃杀完赛/被淘汰后，支持平滑跟随当前领跑对手或按 Q / E 自由切换观战视角，观战期间仍可按 1–4 实时发送快捷表情助威',
+        '创意工坊广场上线「🏆 每周官方工坊挑战赛」：按 ISO 周自动轮换官方精选赛道，接入独立全服云端周赛最速榜（广场置顶 Top 5 + 全服排行榜完整 Top 25）',
+        '新增周赛限定奖励涂装「周赛耀金（SOLAR CHAMPION）」：任意完成 1 次每周工坊挑战赛通关即永久解锁，且每周首通额外奖励 +100 赛季经验并云端同步存档',
+      ],
+    },
     {
       version: '2.9.5',
       tag: 'UI OVERHAUL · MINIMAP LEVEL SELECT · ADAPTIVE BGM · HOLOGRAM GUIDES',

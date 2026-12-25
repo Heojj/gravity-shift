@@ -220,6 +220,17 @@
       unlockText: '全 8 关通关 或 收集 ≥ 5 枚核心 或 ≥ 8 枚勋章',
       isUnlocked: (st) => st.clearedLevels >= 8 || st.relics >= 5 || st.achievements >= 8,
     },
+    {
+      id: 'solar_champion',
+      name: '周赛耀金',
+      swatch: ['#fde047', '#38bdf8'],
+      accentNormal: '#facc15',
+      accentInvert: '#38bdf8',
+      trailNormal: '#fef08a',
+      trailInvert: '#7dd3fc',
+      unlockText: '完成任意 1 次「每周工坊挑战赛」通关即可永久解锁',
+      isUnlocked: (st) => (st.weeklyWorkshopClears || 0) >= 1,
+    },
   ];
 
   // Unlockable Gravity-Flip Particle VFX Styles
@@ -340,11 +351,15 @@
     const seasonXp =
       storage && typeof storage.getSeasonState === 'function' ? Number(storage.getSeasonState().xp) || 0 : 0;
     const seasonLevel = GS.Missions ? GS.Missions.getSeasonProgress(seasonXp).level : 1;
+    const weeklyWorkshopClears =
+      storage && typeof storage.getWeeklyWorkshopStats === 'function'
+        ? Number(storage.getWeeklyWorkshopStats().clears) || 0
+        : 0;
     let pkWins = 0;
     if (account && account.getPkHistory) {
       pkWins = account.getPkHistory().filter((h) => h.outcome === 'WIN').length;
     }
-    return { clearedLevels, sRanks, relics, achievements, endlessMeters, pkWins, seasonXp, seasonLevel };
+    return { clearedLevels, sRanks, relics, achievements, endlessMeters, pkWins, seasonXp, seasonLevel, weeklyWorkshopClears };
   }
 
   function getColors(charDef, gravityDir, paintId) {

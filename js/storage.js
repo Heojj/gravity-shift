@@ -120,6 +120,22 @@
           clears: Math.max(curB.clears, Number(blob.bossRush.clears) || 0),
         };
       }
+      if (blob.weeklyWorkshop && typeof blob.weeklyWorkshop === 'object') {
+        const curW = this.getWeeklyWorkshopStats();
+        const mergedWeeks = Object.assign({}, curW.weeks || {});
+        const remoteWeeks = blob.weeklyWorkshop.weeks || {};
+        for (const wk of Object.keys(remoteWeeks)) {
+          const rw = remoteWeeks[wk];
+          const cw = mergedWeeks[wk];
+          if (!cw || (rw && rw.bestTime && (!cw.bestTime || rw.bestTime < cw.bestTime))) {
+            mergedWeeks[wk] = Object.assign({}, rw);
+          }
+        }
+        this.data.weeklyWorkshop = {
+          clears: Math.max(curW.clears || 0, Number(blob.weeklyWorkshop.clears) || 0, Object.keys(mergedWeeks).length),
+          weeks: mergedWeeks,
+        };
+      }
       if (blob.dailyBest && typeof blob.dailyBest === 'object') {
         for (const k of Object.keys(blob.dailyBest)) {
           const r = blob.dailyBest[k];
@@ -415,6 +431,40 @@
       };
       this.save();
       return { isNewBest, stats: this.data.bossRush };
+    }
+
+    getWeeklyWorkshopStats() {
+      const cur = this.data.weeklyWorkshop;
+      if (!cur || typeof cur !== 'object') {
+        return { clears: 0, weeks: {} };
+      }
+      return {
+        clears: Number(cur.clears) || 0,
+        weeks: cur.weeks && typeof cur.weeks === 'object' ? cur.weeks : {},
+      };
+    }
+
+    recordWeeklyWorkshopRun(weekKey, levelId, timeSec, score, deaths) {
+      const cur = this.getWeeklyWorkshopStats();
+      const prevWeek = cur.weeks[weekKey] || null;
+      const isFirstClearEver = (cur.clears || 0) === 0;
+      const isFirstThisWeek = !prevWeek;
+      const cleanTime = Number(Number(timeSec || 0).toFixed(2));
+      const cleanScore = Math.round(Number(score) || 0);
+      const isNewBest =
+        !prevWeek ||
+        cleanTime < prevWeek.bestTime ||
+        (cleanTime === prevWeek.bestTime && cleanScore > prevWeek.bestScore);
+      const nextWeeks = Object.assign({}, cur.weeks);
+      nextWeeks[weekKey] = isNewBest
+        ? { levelId, bestTime: cleanTime, bestScore: cleanScore, deaths: deaths || 0 }
+        : prevWeek;
+      this.data.weeklyWorkshop = {
+        clears: (cur.clears || 0) + 1,
+        weeks: nextWeeks,
+      };
+      this.save();
+      return { isNewBest, isFirstClearEver, isFirstThisWeek, stats: this.data.weeklyWorkshop };
     }
 
     getAchievements() {

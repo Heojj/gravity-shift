@@ -12,7 +12,7 @@
   <link rel="icon" type="image/png" sizes="192x192" href="icons/icon-192.png" />
   <link rel="apple-touch-icon" href="icons/icon-192.png" />
   <title>GRAVITY SHIFT · 零界引力</title>
-  <link rel="stylesheet" href="styles/main.css?v=2.9.5" />
+  <link rel="stylesheet" href="styles/main.css?v=2.9.6" />
 </head>
 <body>
   <div id="app" class="app-shell">
@@ -141,7 +141,7 @@
             <button id="btn-apply-update" class="btn btn-gold btn-sm" type="button">🚀 立即更新</button>
           </div>
 
-          <div id="menu-brand-badge" class="brand-badge">EXPERIMENTAL FACILITY // DESKTOP · v2.9.5</div>
+          <div id="menu-brand-badge" class="brand-badge">EXPERIMENTAL FACILITY // DESKTOP · v2.9.6</div>
           <h1 class="game-logo">
             <span class="logo-top">GRAVITY</span>
             <span class="logo-bottom">SHIFT</span>
@@ -151,7 +151,7 @@
           <button id="menu-live-strip" class="menu-live-strip" type="button" title="点击打开实时更新与新推送中心">
             <span class="live-pulse-dot" aria-hidden="true"></span>
             <span id="menu-live-tag" class="live-strip-tag">实时推送</span>
-            <span id="menu-live-text" class="live-strip-text">v2.9.5 已实装 · 全 UI 美化 · 微缩地形选关 · 动态 BGM</span>
+            <span id="menu-live-text" class="live-strip-text">v2.9.6 已实装 · 实时观战 · 每周工坊挑战赛 · 周赛耀金涂装</span>
             <span class="live-strip-more">详情 ▸</span>
           </button>
 
@@ -239,7 +239,7 @@
         <div class="modal-body">
         <div class="updates-status-bar">
           <div>
-            <strong id="updates-ver-status">当前运行版本：v2.9.5</strong>
+            <strong id="updates-ver-status">当前运行版本：v2.9.6</strong>
             <small id="updates-check-time" class="help-note" style="margin:2px 0 0">自动实时监听云端更新与推送中</small>
           </div>
           <div style="display:flex;gap:8px;flex-wrap:wrap">
@@ -480,6 +480,7 @@
               <option value="CAMPAIGN_TOTAL">主线总最高分榜</option>
               <option value="ENDLESS">无尽奔袭榜</option>
               <option value="DAILY_TODAY">今日每日挑战榜</option>
+              <option value="WEEKLY_WORKSHOP">🏆 本周工坊挑战赛榜</option>
             </select>
           </div>
           <div class="table-wrap">
@@ -845,6 +846,7 @@
         <div id="live-podium-list" class="live-podium-list"></div>
 
         <div class="result-actions">
+          <button id="btn-live-spectate" class="btn btn-gold" type="button" style="display:none">👁 实时观战冲刺中对手</button>
           <button id="btn-live-rematch" class="btn btn-primary" type="button">返回房间再来一局</button>
           <button id="btn-live-exit" class="btn btn-ghost" type="button">退出房间返回主页</button>
         </div>
@@ -887,6 +889,7 @@
         </div>
 
         <div id="pane-workshop-plaza">
+          <div id="workshop-weekly-banner" class="workshop-weekly-banner" style="display:none"></div>
           <div class="pk-level-bar" style="margin-bottom:12px;justify-content:space-between">
             <div style="display:flex;align-items:center;gap:8px">
               <span>排序方式：</span>
@@ -1048,6 +1051,19 @@
       <button id="btn-live-sabotage" class="sabotage-btn" type="button" style="display:none" title="快捷键 E">⚡ 干扰波 (0/3) [E]</button>
     </div>
 
+    <!-- Floating Live Spectate Control Bar -->
+    <div id="spectate-bar" class="replay-bar spectate-bar" style="display:none">
+      <span class="replay-tag spectate-tag">👁 LIVE SPECTATE</span>
+      <strong id="spectate-target-name">正在跟随领跑选手</strong>
+      <span id="spectate-target-meta" class="replay-time">0%</span>
+      <div class="replay-btns">
+        <button id="btn-spectate-prev" class="btn btn-ghost btn-sm" type="button" title="快捷键 Q">◀ 上一位</button>
+        <button id="btn-spectate-leader" class="btn btn-secondary btn-sm is-active" type="button">👑 跟随领跑</button>
+        <button id="btn-spectate-next" class="btn btn-ghost btn-sm" type="button" title="快捷键 E">下一位 ▶</button>
+        <button id="btn-spectate-podium" class="btn btn-primary btn-sm" type="button" title="快捷键 ESC">📊 返回结算榜</button>
+      </div>
+    </div>
+
     <!-- Floating Highlight Replay Control Bar -->
     <div id="replay-bar" class="replay-bar" style="display:none">
       <span class="replay-tag">🎬 HIGHLIGHT REPLAY</span>
@@ -1129,24 +1145,24 @@
   </div>
 
   <!-- Modular scripts (compatible with both HTTP server and direct file:// launch) -->
-  <script defer src="js/config.js?v=2.9.5"></script>
-  <script defer src="js/social.js?v=2.9.5"></script>
-  <script defer src="js/missions.js?v=2.9.5"></script>
-  <script defer src="js/account.js?v=2.9.5"></script>
-  <script defer src="js/storage.js?v=2.9.5"></script>
-  <script defer src="js/audio.js?v=2.9.5"></script>
-  <script defer src="js/input.js?v=2.9.5"></script>
-  <script defer src="js/particles.js?v=2.9.5"></script>
-  <script defer src="js/physics.js?v=2.9.5"></script>
-  <script defer src="js/levels.js?v=2.9.5"></script>
-  <script defer src="js/endless.js?v=2.9.5"></script>
-  <script defer src="js/editor.js?v=2.9.5"></script>
-  <script defer src="js/characters.js?v=2.9.5"></script>
-  <script defer src="js/realtime.js?v=2.9.5"></script>
-  <script defer src="js/poster.js?v=2.9.5"></script>
-  <script defer src="js/renderer.js?v=2.9.5"></script>
-  <script defer src="js/ui.js?v=2.9.5"></script>
-  <script defer src="js/game.js?v=2.9.5"></script>
-  <script defer src="js/main.js?v=2.9.5"></script>
+  <script defer src="js/config.js?v=2.9.6"></script>
+  <script defer src="js/social.js?v=2.9.6"></script>
+  <script defer src="js/missions.js?v=2.9.6"></script>
+  <script defer src="js/account.js?v=2.9.6"></script>
+  <script defer src="js/storage.js?v=2.9.6"></script>
+  <script defer src="js/audio.js?v=2.9.6"></script>
+  <script defer src="js/input.js?v=2.9.6"></script>
+  <script defer src="js/particles.js?v=2.9.6"></script>
+  <script defer src="js/physics.js?v=2.9.6"></script>
+  <script defer src="js/levels.js?v=2.9.6"></script>
+  <script defer src="js/endless.js?v=2.9.6"></script>
+  <script defer src="js/editor.js?v=2.9.6"></script>
+  <script defer src="js/characters.js?v=2.9.6"></script>
+  <script defer src="js/realtime.js?v=2.9.6"></script>
+  <script defer src="js/poster.js?v=2.9.6"></script>
+  <script defer src="js/renderer.js?v=2.9.6"></script>
+  <script defer src="js/ui.js?v=2.9.6"></script>
+  <script defer src="js/game.js?v=2.9.6"></script>
+  <script defer src="js/main.js?v=2.9.6"></script>
 </body>
 </html>

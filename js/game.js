@@ -621,6 +621,7 @@
       this.customLevelDef = levelDef;
       this.customShareCode = (meta && meta.shareCode) || '';
       this.activeWorkshopLevelId = (meta && meta.workshopId) || null;
+      this.activeWeeklyKey = (meta && meta.weeklyKey) || null;
       this.unlockAchievement('architect');
       this._launchWorld(levelDef, GS.PhysicsEngine.createWorld(levelDef, this._getPhysicsOptions(false)));
     }
@@ -749,6 +750,7 @@
     }
 
     returnToLiveLobby() {
+      this.exitLiveSpectate(false);
       this.raceCountdown = 0;
       this.ui.hideRaceCountdown();
       if (this.realtime && this.realtime.isActiveInRoom()) {
@@ -778,6 +780,8 @@
       const idx = Math.max(0, Math.min(GS.LEVELS.length - 1, Number(levelIndex) || 0));
       if (!targetDef) targetDef = GS.LEVELS[idx];
       this.mode = 'LIVE_RACE';
+      this.spectateState = { active: false, targetPeerId: null, autoLeader: true, notifiedAllDone: false };
+      if (this.ui && this.ui.updateSpectateBar) this.ui.updateSpectateBar(false);
       this.liveRaceMode = raceMode === 'PURGE_ROYALE' ? 'PURGE_ROYALE' : 'CLASSIC';
       this.currentLevelIndex = idx;
       this.raceCountdown = Number(countdownSec) || 3;
@@ -800,6 +804,71 @@
       if (this.mode !== 'LIVE_RACE' || !this.realtime || !this.realtime.isActiveInRoom()) return;
       const text = this.realtime.sendEmote(emoteId);
       if (text) this.audio.playUiClick();
+    }
+
+    enterLiveSpectate() {
+      if (this.mode !== 'LIVE_RACE' || !this.realtime || !this.world) return;
+      const res = this.realtime.getSpectateTarget(null, true);
+      if (!res.peer) {
+        this.ui.showToast('当前房间内暂无其他可观战选手');
+        return;
+      }
+      this.spectateState = {
+        active: true,
+        targetPeerId: res.peer.peerId,
+        autoLeader: true,
+        notifiedAllDone: false,
+      };
+      if (this.ui && this.ui.hideLiveResultForSpectate) {
+        this.ui.hideLiveResultForSpectate();
+      }
+      if (this.ui && this.ui.updateLiveEmoteBar) {
+        this.ui.updateLiveEmoteBar(true, false, 0);
+      }
+      if (this.ui && this.ui.updateSpectateBar) {
+        this.ui.updateSpectateBar(true, res.peer, true, res.candidates.length);
+      }
+      this.ui.showToast(`👁 已切入实时观战视角 · 跟随 ${res.peer.name}`);
+    }
+
+    cycleSpectateTarget(delta) {
+      if (!this.spectateState || !this.spectateState.active || !this.realtime) return;
+      const list = this.realtime.getSpectateCandidates();
+      if (!list.length) return;
+      const curIdx = list.findIndex((p) => p.peerId === this.spectateState.targetPeerId);
+      const nextIdx = (curIdx < 0 ? 0 : curIdx + delta + list.length) % list.length;
+      this.spectateState.targetPeerId = list[nextIdx].peerId;
+      this.spectateState.autoLeader = false;
+      this.audio.playUiClick();
+      if (this.ui && this.ui.updateSpectateBar) {
+        this.ui.updateSpectateBar(true, list[nextIdx], false, list.length);
+      }
+    }
+
+    followSpectateLeader() {
+      if (!this.spectateState || !this.spectateState.active || !this.realtime) return;
+      this.spectateState.autoLeader = true;
+      const res = this.realtime.getSpectateTarget(null, true);
+      if (res.peer) {
+        this.spectateState.targetPeerId = res.peer.peerId;
+        this.audio.playUiClick();
+        if (this.ui && this.ui.updateSpectateBar) {
+          this.ui.updateSpectateBar(true, res.peer, true, res.candidates.length);
+        }
+      }
+    }
+
+    exitLiveSpectate(reopenResult) {
+      if (this.spectateState) {
+        this.spectateState.active = false;
+      }
+      if (this.ui && this.ui.updateSpectateBar) {
+        this.ui.updateSpectateBar(false);
+      }
+      if (reopenResult && this.mode === 'LIVE_RACE' && this.realtime && this.ui) {
+        if (this.ui.updateLiveEmoteBar) this.ui.updateLiveEmoteBar(false, false, 0);
+        this.ui.showLiveRaceResult(null, this.realtime.getSnapshot());
+      }
     }
 
     triggerSabotagePulse() {
@@ -830,6 +899,7 @@
         this.startCustomLevel(this.customLevelDef, {
           shareCode: this.customShareCode,
           workshopId: this.activeWorkshopLevelId,
+          weeklyKey: this.activeWeeklyKey,
         });
       } else if (this.mode === 'PK_ACCEPT' && this.activePkChallenge) {
         this.acceptPkChallenge(this.activePkChallenge);
@@ -895,6 +965,7 @@
     }
 
     returnToMenu() {
+      this.exitLiveSpectate(false);
       if (this.mode === 'LIVE_RACE') {
         this.leaveLiveRoom();
       }
@@ -1077,13 +1148,26 @@
       if (!this.world) return;
       const visibleW = this.renderer.viewW / this.currentScale;
       const visibleH = this.renderer.viewH / this.currentScale;
-      const p = this.world.player;
-      const centerX = p.x + p.w * 0.5;
+      let targetX = this.world.player.x + this.world.player.w * 0.5;
+      let targetY = this.world.player.y + this.world.player.h * 0.5;
+      let targetVx = this.world.player.vx;
+
+      if (this.spectateState && this.spectateState.active && this.realtime) {
+        const sp = this.realtime.getSpectateTarget(this.spectateState.targetPeerId, this.spectateState.autoLeader);
+        if (sp.peer && sp.pose) {
+          this.spectateState.targetPeerId = sp.peer.peerId;
+          targetX = sp.pose.x + GS.CONFIG.PLAYER_W * 0.5;
+          targetY = sp.pose.y + GS.CONFIG.PLAYER_H * 0.5;
+          targetVx = sp.pose.vx || 0;
+        }
+      }
+
+      const centerX = targetX;
 
       // 1. Horizontal deadzone (±36px): quick left/right turns or micro-adjustments keep the screen rock-steady
       const deadzone = 36;
       if (Math.abs(centerX - this.camera.focusX) > 260) {
-        // Snap focus cleanly on wormhole warp
+        // Snap focus cleanly on wormhole warp or spectate target switch
         this.camera.focusX = centerX;
       } else if (centerX > this.camera.focusX + deadzone) {
         this.camera.focusX = centerX - deadzone;
@@ -1093,12 +1177,12 @@
 
       // 2. Gentle velocity-driven look-ahead (only engages on sustained running; never whips on facing flip!)
       const targetLookAhead =
-        Math.abs(p.vx) > 110 ? Math.max(-52, Math.min(52, p.vx * 0.16)) : 0;
+        Math.abs(targetVx) > 110 ? Math.max(-52, Math.min(52, targetVx * 0.16)) : 0;
       const lookSmooth = 1 - Math.exp(-2.2 * dt);
       this.camera.lookAheadX += (targetLookAhead - this.camera.lookAheadX) * lookSmooth;
 
       const desiredX = this.camera.focusX + this.camera.lookAheadX - visibleW * 0.5;
-      const desiredY = p.y + p.h * 0.5 - visibleH * 0.5;
+      const desiredY = targetY - visibleH * 0.5;
 
       const maxX = Math.max(0, this.world.width - visibleW);
       const maxY = Math.max(0, this.world.height - visibleH);
@@ -1546,6 +1630,49 @@
           this.verifiedEditorClearTime = result.time;
           this.ui.showToast('✓ 自验通关成功！返回工坊即可一键发布到全服广场！');
         }
+        if (this.activeWeeklyKey && this.activeWorkshopLevelId && this.storage.recordWeeklyWorkshopRun) {
+          const wkRes = this.storage.recordWeeklyWorkshopRun(
+            this.activeWeeklyKey,
+            this.activeWorkshopLevelId,
+            result.time,
+            result.score,
+            result.deaths
+          );
+          if (wkRes.isFirstThisWeek) {
+            this._grantSeasonXp(100, 'weekly_workshop');
+          }
+          if (wkRes.isFirstClearEver) {
+            this.ui.showToast('🏆 周赛首通达成！永久解锁限定涂装「周赛耀金」+ 100 赛季经验！');
+          } else if (wkRes.isNewBest) {
+            this.ui.showToast(`⚡ 刷新本周工坊挑战赛个人最速：${result.time.toFixed(2)}s！`);
+          }
+          if (this.account && this.account.submitWeeklyWorkshopScoreAsync) {
+            const u = this.account.getCurrentUser();
+            const playerKey = u && u.friendCode ? u.friendCode : `guest:${playerName}`;
+            this.account
+              .submitWeeklyWorkshopScoreAsync({
+                weekKey: this.activeWeeklyKey,
+                levelId: this.activeWorkshopLevelId,
+                playerKey,
+                playerName,
+                friendCode: u ? u.friendCode : null,
+                characterId: this.getSelectedCharacterId(),
+                paintId: this.getSelectedPaintId(),
+                time: result.time,
+                score: result.score,
+                deaths: result.deaths,
+              })
+              .then((res) => {
+                if (res && res.isNewBest && res.rank) {
+                  this.ui.showToast(`🏆 周赛成绩已上云 · 当前全服第 #${res.rank} 名！`);
+                }
+              })
+              .catch(() => {});
+          }
+          if (this.account && this.account.isCloudLoggedIn()) {
+            this.account.syncCloudSaveAsync(this.storage).catch(() => {});
+          }
+        }
         this._captureLastRunAndSubmitWr(result, this.world.levelDef.name);
         this.ui.showLevelComplete(result, false, false, true);
         return;
@@ -1876,6 +2003,24 @@
             }
             this._updateCamera(dt);
             if (this.ui && this.ui.updateReplayBar) this.ui.updateReplayBar(rs);
+          } else if (this.spectateState && this.spectateState.active && this.mode === 'LIVE_RACE' && this.realtime && this.world) {
+            this.world.time += dt;
+            if (this.world.hasPurgeWall && typeof this.world.endlessPurgeX === 'number') {
+              const wallSpeed = 120 + this.world.levelElapsed * 3.8;
+              this.world.endlessPurgeX += wallSpeed * dt;
+            }
+            this._updateCamera(dt);
+            const sp = this.realtime.getSpectateTarget(this.spectateState.targetPeerId, this.spectateState.autoLeader);
+            if (this.ui && this.ui.updateSpectateBar) {
+              this.ui.updateSpectateBar(true, sp.peer, this.spectateState.autoLeader, sp.candidates.length);
+            }
+            if (this.ui && this.ui.updateRaceStandings) {
+              this.ui.updateRaceStandings(this.realtime.getLiveStandings());
+            }
+            if (!this.realtime.hasActiveRemoteRacers() && !this.spectateState.notifiedAllDone) {
+              this.spectateState.notifiedAllDone = true;
+              this.ui.showToast('🏁 全员已完赛！点击「返回结算榜」查看最终排名');
+            }
           }
         }
 
