@@ -44,7 +44,7 @@
 
     // Optional domestic / custom mirror URL (e.g. Cloudflare Pages / EdgeOne Pages)
     // When set, Desktop EXE & Android APK share links automatically use this fast mirror.
-    MIRROR_PUBLIC_URL: '',
+    MIRROR_PUBLIC_URL: 'https://gravity-shift.edgeone.dev/',
 
     // Storage key
     STORAGE_KEY: 'gravity_shift_save_v1',
