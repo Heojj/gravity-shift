@@ -103,6 +103,7 @@
     { id: 'endless_50', icon: '∞', title: '深空冲刺', desc: '无尽或每日挑战突破 50 米' },
     { id: 'endless_150', icon: '⚡', title: '光墙逃逸', desc: '无尽或每日挑战突破 150 米' },
     { id: 'architect', icon: '⚒', title: '设施架构师', desc: '在关卡工坊试玩或发布自定义关卡' },
+    { id: 'star_guide', icon: '✧', title: '引路架构师', desc: '通过邀请链接与好友结伴探索，共启云端旅途' },
   ];
 
   // 6 Competitive Explorer Tiers (deterministic from score, progression, relics & PK wins)

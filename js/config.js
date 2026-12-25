@@ -255,10 +255,10 @@
     ],
   };
 
-  GS.APP_VERSION = '3.0.0';
+  GS.APP_VERSION = '3.1.0';
   GS.APP_VERSIONS = {
-    desktop: '3.0.0',
-    mobile: '3.0.0',
+    desktop: '3.1.0',
+    mobile: '3.1.0',
   };
 
   // Strict semantic version comparison: returns >0 if a > b, 0 if equal, <0 if a < b
@@ -335,6 +335,15 @@
   };
 
   GS.RELEASE_NOTES = [
+    {
+      version: '3.1.0',
+      tag: '7-DAY CHECK-IN · REFERRAL LOOP · NEBULA PAINT & STARLINK TRAIL',
+      highlights: [
+        '全新「🎁 7 日每日签到补给」上线：每日进任务面板一键领取高额赛季经验（+80 至 +250 XP），累计签到满 7 天免费永久解锁限定涂装「深空星云（NEBULA VOID）」！',
+        '全新「✧ 好友邀请裂变闭环」上线：通过专属邀请链接（?friend=GS-XXXXXX）进入的好友完成 3 秒领号后，自动互加好友并获赠 +150 邀请经验，解锁限定动态拖尾「量子星链」与「引路架构师」荣誉勋章',
+        '本地运维驾驶舱升级至 3.0：新增实时在线登录转化占比、24h 活跃留存、近 7 日拉新占比与全服 16 关主线推进热力分布',
+      ],
+    },
     {
       version: '3.0.0',
       tag: 'CHAPTER 5 · RESONANCE SPIRE · HYPERION-Σ · WORKSHOP 3.5',

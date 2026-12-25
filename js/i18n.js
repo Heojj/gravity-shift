@@ -74,6 +74,12 @@
     '赛博战绩分享海报': 'Victory Share Poster',
     '信号中断 · 探索者离线': 'Signal Lost',
 
+    '🎁 今日签到': '🎁 Daily Check-In',
+    '✓ 今日已签到': '✓ Checked In Today',
+    '↗ 复制专属邀请链接': '↗ Copy Invite Link',
+    '深空星云': 'Nebula Void',
+    '量子星链': 'Quantum Starlink',
+    '引路架构师': 'Star Guide',
     '3秒领涂装 +200XP': '3s Login + Paint & 200XP',
     '⚡ 一键领号开玩（免设密码）': '⚡ Claim Callsign & Play (No Password)',
     '🎲 换一个': '🎲 Reroll',

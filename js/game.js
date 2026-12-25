@@ -410,15 +410,20 @@
         }
         const friendCode = params.get('friend');
         if (friendCode && GS.AccountCodec) {
+          const cleanRef = String(friendCode).trim();
+          this.pendingReferralCode = cleanRef;
           if (this.account.getCurrentUser()) {
-            const { friend } = this.account.addFriend(friendCode, (fc) =>
-              GS.StorageManager.readStatsForKey(`${GS.CONFIG.STORAGE_KEY}_u_${fc}`)
-            );
-            this.ui.showToast(`已添加好友「${friend.username}」(${friend.friendCode})！`);
-            this.ui.openSocialHub('friends');
+            this._redeemPendingReferralAsync(cleanRef)
+              .then(() => this.ui.openSocialHub('friends'))
+              .catch(() => this.ui.openSocialHub('friends'));
+          } else if (this.ui && typeof this.ui.openQuickLogin === 'function') {
+            this.ui.openQuickLogin({
+              title: `🤝 好友 (${cleanRef}) 邀请你一起玩！`,
+              sub: '3 秒免密领号自动互加好友，额外加赠 +150 邀请经验（共 +350 经验）+ 限定涂装与「量子星链」拖尾！',
+              onSuccess: () => this.ui.openSocialHub('friends'),
+            });
           } else {
-            this.ui.openSocialHub('account', friendCode);
-            this.ui.showToast('检测到好友名片链接，注册/登录后即可自动添加！');
+            this.ui.openSocialHub('account', cleanRef);
           }
         }
         const pkCode = params.get('pk');
@@ -434,6 +439,39 @@
       } catch (_err) {
         // Ignore malformed share query strings gracefully
       }
+    }
+
+    async _redeemPendingReferralAsync(overrideCode) {
+      const code = String(overrideCode || this.pendingReferralCode || '').trim();
+      if (!code) return null;
+      const user = this.account ? this.account.getCurrentUser() : null;
+      if (!user) return null;
+      this.pendingReferralCode = null;
+      const norm = code.toUpperCase();
+      if (user.friendCode && norm === String(user.friendCode).toUpperCase()) return null;
+
+      let addedFriend = null;
+      try {
+        const res = await this.account.addFriendAsync(code, (fc) =>
+          GS.StorageManager.readStatsForKey(`${GS.CONFIG.STORAGE_KEY}_u_${fc}`)
+        );
+        addedFriend = res && res.friend ? res.friend : null;
+      } catch (_e) {
+        // Ignore if already friends or offline
+      }
+
+      const refRes = this.storage && this.storage.recordInvitedBy ? this.storage.recordInvitedBy(norm) : null;
+      this.unlockAchievement('star_guide');
+      if (this.account.isCloudLoggedIn()) {
+        this.account.syncCloudSaveAsync(this.storage).catch(() => {});
+      }
+      if (this.ui && this.ui.refreshAccountAndBadges) this.ui.refreshAccountAndBadges();
+      if (this.ui && this.ui.showToast) {
+        const fname = addedFriend ? addedFriend.username : norm;
+        const bonusTxt = refRes && refRes.ok ? ' · 🎁 获赠 +150 邀请经验 & 解锁「量子星链」拖尾！' : '';
+        this.ui.showToast(`🤝 已自动与好友「${fname}」结伴${bonusTxt}`);
+      }
+      return { friend: addedFriend, referral: refRes };
     }
 
     _grantLoginWelcomeBonusIfEligible() {
@@ -456,6 +494,9 @@
         this.account.syncCloudSaveAsync(this.storage).catch(() => {});
       }
       this._sendActivityHeartbeat();
+      if (this.pendingReferralCode) {
+        this._redeemPendingReferralAsync().catch(() => {});
+      }
       return { user, isCloud, bonusGranted };
     }
 
@@ -471,6 +512,9 @@
         this.account.syncCloudSaveAsync(this.storage).catch(() => {});
       }
       this._sendActivityHeartbeat();
+      if (this.pendingReferralCode) {
+        this._redeemPendingReferralAsync().catch(() => {});
+      }
       return { user, isCloud, quickSecret, bonusGranted };
     }
 
@@ -485,6 +529,9 @@
         this.account.syncCloudSaveAsync(this.storage).catch(() => {});
       }
       this._sendActivityHeartbeat();
+      if (this.pendingReferralCode) {
+        this._redeemPendingReferralAsync().catch(() => {});
+      }
       return { user, isCloud, bonusGranted };
     }
 

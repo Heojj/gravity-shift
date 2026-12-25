@@ -1599,8 +1599,8 @@ body {
 
 .dock-badge {
   position: absolute;
-  top: 1px;
-  right: 3px;
+  top: -5px;
+  right: -5px;
   min-width: 16px;
   height: 16px;
   padding: 0 4px;
@@ -1613,6 +1613,7 @@ body {
   align-items: center;
   justify-content: center;
   box-shadow: 0 0 10px rgba(244, 63, 94, 0.65);
+  pointer-events: none;
 }
 
 /* Keep dock & bottom-right telemetry cleanly separated on medium laptop widths */
@@ -4294,8 +4295,135 @@ kbd {
 }
 
 @media (max-width: 560px) {
-  .complete-login-banner {
+  .complete-login-banner,
+  .referral-banner {
     flex-direction: column;
     align-items: stretch;
+  }
+  .account-pill {
+    max-width: calc(100vw - 118px);
+    padding-right: 12px;
+  }
+  .account-pill-info {
+    overflow: hidden;
+  }
+  .account-pill .tier-pill {
+    font-size: 9px;
+    padding: 1px 5px;
+    white-space: nowrap;
+  }
+}
+
+/* v3.1.0 7-Day Daily Check-In Supply Box & Referral Growth Banner */
+.checkin-head-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+
+.checkin-grid {
+  display: grid;
+  grid-template-columns: repeat(7, minmax(0, 1fr));
+  gap: 8px;
+  margin-top: 10px;
+}
+
+.checkin-day-card {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 3px;
+  padding: 9px 6px;
+  border-radius: 10px;
+  background: rgba(15, 23, 42, 0.72);
+  border: 1px solid rgba(148, 163, 184, 0.22);
+  text-align: center;
+  transition: transform 0.16s ease, border-color 0.16s ease;
+}
+
+.checkin-day-card.is-grand {
+  background: linear-gradient(145deg, rgba(88, 28, 135, 0.35), rgba(244, 114, 182, 0.18));
+  border-color: rgba(192, 132, 252, 0.5);
+}
+
+.checkin-day-card.is-today {
+  border-color: #fbbf24;
+  box-shadow: 0 0 14px rgba(251, 191, 36, 0.28);
+  transform: translateY(-2px);
+}
+
+.checkin-day-card.is-claimed {
+  opacity: 0.65;
+  border-color: rgba(52, 211, 153, 0.45);
+  background: rgba(6, 78, 59, 0.24);
+}
+
+.checkin-day-num {
+  font-size: 10px;
+  font-weight: 700;
+  color: #94a3b8;
+  letter-spacing: 0.04em;
+}
+
+.checkin-day-icon {
+  font-size: 18px;
+  line-height: 1.1;
+}
+
+.checkin-day-xp {
+  font-size: 11px;
+  font-weight: 800;
+  color: #38bdf8;
+}
+
+.checkin-day-card.is-grand .checkin-day-xp {
+  color: #f472b6;
+}
+
+.checkin-day-tag {
+  font-size: 10px;
+  color: #cbd5e1;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  max-width: 100%;
+}
+
+.referral-banner {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  margin-bottom: 12px;
+  padding: 11px 14px;
+  border-radius: 12px;
+  background: linear-gradient(135deg, rgba(56, 189, 248, 0.14), rgba(168, 85, 247, 0.16));
+  border: 1px solid rgba(56, 189, 248, 0.36);
+}
+
+.referral-copy {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  min-width: 0;
+}
+
+.referral-copy strong {
+  font-size: 13px;
+  color: #bae6fd;
+}
+
+.referral-copy span {
+  font-size: 11px;
+  color: #cbd5e1;
+  line-height: 1.4;
+}
+
+@media (max-width: 680px) {
+  .checkin-grid {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
   }
 }

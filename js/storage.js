@@ -57,6 +57,11 @@
       achievements: {}, // { [achievementId]: dateString }
       rivals: [], // [{ name, mode, score, metric, rank, date, sig, isSelf? }]
       season: { xp: 0, dailyDate: '', dailyProgress: {}, dailyClaimed: {} },
+      bossRush: { bestScore: 0, bestTime: null, clears: 0 },
+      weeklyWorkshop: { clears: 0, weeks: {} },
+      loginBonusClaimed: false,
+      checkIn: { daysClaimed: 0, lastClaimDate: null, totalCheckIns: 0 },
+      referral: { invitedBy: null, referredCount: 0 },
     };
   }
 
@@ -122,6 +127,29 @@
       }
       if (blob.loginBonusClaimed) {
         this.data.loginBonusClaimed = true;
+      }
+      if (blob.checkIn && typeof blob.checkIn === 'object') {
+        const curC = this.getCheckInState();
+        const rTotal = Number(blob.checkIn.totalCheckIns) || 0;
+        const rDays = Number(blob.checkIn.daysClaimed) || 0;
+        const rDate = blob.checkIn.lastClaimDate || null;
+        this.data.checkIn = {
+          daysClaimed: Math.max(curC.daysClaimed || 0, rDays),
+          totalCheckIns: Math.max(curC.totalCheckIns || 0, rTotal),
+          lastClaimDate:
+            curC.lastClaimDate && rDate
+              ? curC.lastClaimDate > rDate
+                ? curC.lastClaimDate
+                : rDate
+              : curC.lastClaimDate || rDate,
+        };
+      }
+      if (blob.referral && typeof blob.referral === 'object') {
+        const curR = this.getReferralState();
+        this.data.referral = {
+          invitedBy: curR.invitedBy || blob.referral.invitedBy || null,
+          referredCount: Math.max(curR.referredCount || 0, Number(blob.referral.referredCount) || 0),
+        };
       }
       if (blob.weeklyWorkshop && typeof blob.weeklyWorkshop === 'object') {
         const curW = this.getWeeklyWorkshopStats();
@@ -259,6 +287,40 @@
                       : {},
                 }
               : { xp: 0, dailyDate: '', dailyProgress: {}, dailyClaimed: {} },
+          bossRush:
+            parsed.bossRush && typeof parsed.bossRush === 'object'
+              ? {
+                  bestScore: Number(parsed.bossRush.bestScore) || 0,
+                  bestTime: parsed.bossRush.bestTime != null ? Number(parsed.bossRush.bestTime) : null,
+                  clears: Number(parsed.bossRush.clears) || 0,
+                }
+              : { bestScore: 0, bestTime: null, clears: 0 },
+          weeklyWorkshop:
+            parsed.weeklyWorkshop && typeof parsed.weeklyWorkshop === 'object'
+              ? {
+                  clears: Number(parsed.weeklyWorkshop.clears) || 0,
+                  weeks:
+                    parsed.weeklyWorkshop.weeks && typeof parsed.weeklyWorkshop.weeks === 'object'
+                      ? Object.assign({}, parsed.weeklyWorkshop.weeks)
+                      : {},
+                }
+              : { clears: 0, weeks: {} },
+          loginBonusClaimed: Boolean(parsed.loginBonusClaimed),
+          checkIn:
+            parsed.checkIn && typeof parsed.checkIn === 'object'
+              ? {
+                  daysClaimed: Number(parsed.checkIn.daysClaimed) || 0,
+                  lastClaimDate: parsed.checkIn.lastClaimDate || null,
+                  totalCheckIns: Number(parsed.checkIn.totalCheckIns) || 0,
+                }
+              : { daysClaimed: 0, lastClaimDate: null, totalCheckIns: 0 },
+          referral:
+            parsed.referral && typeof parsed.referral === 'object'
+              ? {
+                  invitedBy: parsed.referral.invitedBy || null,
+                  referredCount: Number(parsed.referral.referredCount) || 0,
+                }
+              : { invitedBy: null, referredCount: 0 },
         };
       } catch (_err) {
         return createEmptySave();
@@ -532,6 +594,62 @@
       st.dailyClaimed[m.id] = true;
       const res = this.addSeasonXp(m.xp);
       return Object.assign({ ok: true, mission: m, xpGain: m.xp }, res);
+    }
+
+    getCheckInState(dateOverride) {
+      const today = GS.Missions ? GS.Missions.getTodayKey(dateOverride) : new Date().toISOString().slice(0, 10);
+      if (!this.data.checkIn || typeof this.data.checkIn !== 'object') {
+        this.data.checkIn = { daysClaimed: 0, lastClaimDate: null, totalCheckIns: 0 };
+      }
+      const c = this.data.checkIn;
+      const canClaimToday = c.lastClaimDate !== today;
+      const cycleDone = (c.daysClaimed || 0) >= 7;
+      const nextDayIndex = cycleDone ? 1 : (c.daysClaimed || 0) + 1;
+      return {
+        daysClaimed: Number(c.daysClaimed) || 0,
+        totalCheckIns: Number(c.totalCheckIns) || 0,
+        lastClaimDate: c.lastClaimDate || null,
+        canClaimToday,
+        nextDayIndex,
+        today,
+      };
+    }
+
+    claimDailyCheckIn(dateOverride) {
+      const st = this.getCheckInState(dateOverride);
+      if (!st.canClaimToday) return { ok: false, reason: 'already_claimed' };
+      const rewards = (GS.Missions && GS.Missions.CHECKIN_REWARDS) || [];
+      const day = st.nextDayIndex;
+      const reward = rewards.find((r) => r.day === day) || { day, icon: '⚡', label: '每日补给', xp: 80 };
+      const prevTotal = st.totalCheckIns;
+      this.data.checkIn = {
+        daysClaimed: day,
+        totalCheckIns: prevTotal + 1,
+        lastClaimDate: st.today,
+      };
+      const xpRes = this.addSeasonXp(reward.xp || 80);
+      const unlockedNebula = prevTotal < 7 && prevTotal + 1 >= 7;
+      this.save();
+      return Object.assign({ ok: true, day, reward, xpGain: reward.xp || 80, unlockedNebula }, xpRes);
+    }
+
+    getReferralState() {
+      if (!this.data.referral || typeof this.data.referral !== 'object') {
+        this.data.referral = { invitedBy: null, referredCount: 0 };
+      }
+      return this.data.referral;
+    }
+
+    recordInvitedBy(inviterCode) {
+      const clean = String(inviterCode || '').trim().toUpperCase();
+      if (!clean) return { ok: false, reason: 'empty' };
+      const ref = this.getReferralState();
+      if (ref.invitedBy) return { ok: false, reason: 'already_redeemed' };
+      ref.invitedBy = clean;
+      ref.referredCount = Math.max(1, (ref.referredCount || 0) + 1);
+      const xpRes = this.addSeasonXp(150);
+      this.save();
+      return Object.assign({ ok: true, inviterCode: clean, xpGain: 150 }, xpRes);
     }
 
     unlockAchievement(id) {

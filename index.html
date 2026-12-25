@@ -50,7 +50,7 @@
     }
   }
   </script>
-  <link rel="stylesheet" href="styles/main.css?v=3.0.0" />
+  <link rel="stylesheet" href="styles/main.css?v=3.1.0" />
 </head>
 <body>
   <div id="app" class="app-shell">
@@ -181,7 +181,7 @@
             <button id="btn-apply-update" class="btn btn-gold btn-sm" type="button">🚀 立即更新</button>
           </div>
 
-          <div id="menu-brand-badge" class="brand-badge">EXPERIMENTAL FACILITY // DESKTOP · v3.0.0</div>
+          <div id="menu-brand-badge" class="brand-badge">EXPERIMENTAL FACILITY // DESKTOP · v3.1.0</div>
           <h1 class="game-logo">
             <span class="logo-top">GRAVITY</span>
             <span class="logo-bottom">SHIFT</span>
@@ -191,7 +191,7 @@
           <button id="menu-live-strip" class="menu-live-strip" type="button" title="点击打开实时更新与新推送中心">
             <span class="live-pulse-dot" aria-hidden="true"></span>
             <span id="menu-live-tag" class="live-strip-tag">实时推送</span>
-            <span id="menu-live-text" class="live-strip-text">v3.0.0 第五章「引力共振塔」上线 · 离子风场 · 定时共振闸 · 多阶段 Boss HYPERION-Σ</span>
+            <span id="menu-live-text" class="live-strip-text">v3.1.0 7 日签到送「深空星云」涂装 · 好友邀请送「量子星链」拖尾 · 第五章共振塔全开放</span>
             <span class="live-strip-more">详情 ▸</span>
           </button>
 
@@ -279,7 +279,7 @@
         <div class="modal-body">
         <div class="updates-status-bar">
           <div>
-            <strong id="updates-ver-status">当前运行版本：v3.0.0</strong>
+            <strong id="updates-ver-status">当前运行版本：v3.1.0</strong>
             <small id="updates-check-time" class="help-note" style="margin:2px 0 0">自动实时监听云端更新与推送中</small>
           </div>
           <div style="display:flex;gap:8px;flex-wrap:wrap">
@@ -643,6 +643,14 @@
           </div>
         </div>
 
+        <div id="checkin-section" class="cosmetic-section checkin-section" style="margin-top:14px">
+          <div class="cosmetic-head checkin-head-row">
+            <h3>🎁 7 日每日签到补给 <small id="checkin-status-label">（累计 7 天免费解锁限定涂装「深空星云」）</small></h3>
+            <button id="btn-daily-checkin" class="btn btn-gold btn-sm" type="button">🎁 今日签到</button>
+          </div>
+          <div id="checkin-grid" class="checkin-grid"></div>
+        </div>
+
         <div class="cosmetic-section" style="margin-top:14px">
           <div class="cosmetic-head">
             <h3>今日战术任务 <small id="missions-date-label">（每日 00:00 自动刷新 · 3 项高额经验悬赏）</small></h3>
@@ -724,6 +732,13 @@
           <div class="cloud-bar">
             <span id="cloud-status-pill" class="cloud-pill">○ 检查云端状态…</span>
             <button id="btn-refresh-cloud" class="btn btn-ghost btn-sm" type="button">↻ 同步云端</button>
+          </div>
+          <div id="referral-banner" class="referral-banner">
+            <div class="referral-copy">
+              <strong>✧ 好友邀请裂变 · 自动互加 + 解锁「量子星链」拖尾</strong>
+              <span id="referral-status-sub">发送专属链接给好友，好友 3 秒领号即自动成为好友，获赠 +150 邀请经验与限定拖尾！</span>
+            </div>
+            <button id="btn-copy-referral-link" class="btn btn-gold btn-sm" type="button">↗ 复制专属邀请链接</button>
           </div>
           <div class="editor-share-bar" style="margin-bottom:12px">
             <input id="friend-input" class="text-input code-input" type="text" placeholder="直接输入好友用户名或好友 ID (GS-XXXXXX) 全网添加" />
@@ -1246,25 +1261,25 @@
   </div>
 
   <!-- Modular scripts (compatible with both HTTP server and direct file:// launch) -->
-  <script defer src="js/config.js?v=3.0.0"></script>
-  <script defer src="js/i18n.js?v=3.0.0"></script>
-  <script defer src="js/social.js?v=3.0.0"></script>
-  <script defer src="js/missions.js?v=3.0.0"></script>
-  <script defer src="js/account.js?v=3.0.0"></script>
-  <script defer src="js/storage.js?v=3.0.0"></script>
-  <script defer src="js/audio.js?v=3.0.0"></script>
-  <script defer src="js/input.js?v=3.0.0"></script>
-  <script defer src="js/particles.js?v=3.0.0"></script>
-  <script defer src="js/physics.js?v=3.0.0"></script>
-  <script defer src="js/levels.js?v=3.0.0"></script>
-  <script defer src="js/endless.js?v=3.0.0"></script>
-  <script defer src="js/editor.js?v=3.0.0"></script>
-  <script defer src="js/characters.js?v=3.0.0"></script>
-  <script defer src="js/realtime.js?v=3.0.0"></script>
-  <script defer src="js/poster.js?v=3.0.0"></script>
-  <script defer src="js/renderer.js?v=3.0.0"></script>
-  <script defer src="js/ui.js?v=3.0.0"></script>
-  <script defer src="js/game.js?v=3.0.0"></script>
-  <script defer src="js/main.js?v=3.0.0"></script>
+  <script defer src="js/config.js?v=3.1.0"></script>
+  <script defer src="js/i18n.js?v=3.1.0"></script>
+  <script defer src="js/social.js?v=3.1.0"></script>
+  <script defer src="js/missions.js?v=3.1.0"></script>
+  <script defer src="js/account.js?v=3.1.0"></script>
+  <script defer src="js/storage.js?v=3.1.0"></script>
+  <script defer src="js/audio.js?v=3.1.0"></script>
+  <script defer src="js/input.js?v=3.1.0"></script>
+  <script defer src="js/particles.js?v=3.1.0"></script>
+  <script defer src="js/physics.js?v=3.1.0"></script>
+  <script defer src="js/levels.js?v=3.1.0"></script>
+  <script defer src="js/endless.js?v=3.1.0"></script>
+  <script defer src="js/editor.js?v=3.1.0"></script>
+  <script defer src="js/characters.js?v=3.1.0"></script>
+  <script defer src="js/realtime.js?v=3.1.0"></script>
+  <script defer src="js/poster.js?v=3.1.0"></script>
+  <script defer src="js/renderer.js?v=3.1.0"></script>
+  <script defer src="js/ui.js?v=3.1.0"></script>
+  <script defer src="js/game.js?v=3.1.0"></script>
+  <script defer src="js/main.js?v=3.1.0"></script>
 </body>
 </html>

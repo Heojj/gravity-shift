@@ -139,6 +139,10 @@
         missionsDateLabel: id('missions-date-label'),
         dailyMissionsList: id('daily-missions-list'),
         seasonRewardsTrack: id('season-rewards-track'),
+        checkinGrid: id('checkin-grid'),
+        checkinStatusLabel: id('checkin-status-label'),
+        btnDailyCheckin: id('btn-daily-checkin'),
+        referralStatusSub: id('referral-status-sub'),
         tabSocialAccount: id('tab-social-account'),
         tabSocialFriends: id('tab-social-friends'),
         tabSocialPk: id('tab-social-pk'),
@@ -358,6 +362,28 @@
           onSuccess: () => {
             if (this.els.completeLoginBanner) this.els.completeLoginBanner.style.display = 'none';
           },
+        });
+      });
+      click('btn-daily-checkin', () => this._handleDailyCheckInClick());
+      click('btn-copy-referral-link', () => {
+        const copyRef = () => {
+          const user = this.game.account ? this.game.account.getCurrentUser() : null;
+          const inv = GS.Social && GS.Social.buildInviteMessage ? GS.Social.buildInviteMessage(user) : null;
+          const text = inv ? inv.text : 'https://heojj.github.io/gravity-shift/';
+          if (navigator.clipboard && navigator.clipboard.writeText) {
+            navigator.clipboard
+              .writeText(text)
+              .then(() => this.showToast('↗ 专属邀请链接已复制！好友 3 秒领号后自动互加并双领奖励'))
+              .catch(() => this.showToast(inv ? inv.url : text));
+          } else {
+            this.showToast(inv ? inv.url : text);
+          }
+        };
+        this._promptQuickLoginOrRun({
+          title: '⚡ 3 秒领号 · 生成你的专属好友邀请链接',
+          sub: '建档后自动绑定你的专属好友 ID (GS-XXXXXX)，好友通过链接领号将自动与你结伴！',
+          onSuccess: copyRef,
+          onSkip: copyRef,
         });
       });
       click('btn-editor', () => this.openEditor('plaza'));
@@ -1330,11 +1356,83 @@
       this._startCharPreviewLoop();
     }
 
+    _handleDailyCheckInClick() {
+      const doClaim = () => {
+        const res = this.game.storage.claimDailyCheckIn();
+        if (!res || !res.ok) {
+          this.showToast('今日补给已领取，明天再来继续累积 7 日签到吧！');
+          return;
+        }
+        this.game.audio.playRelic();
+        if (this.game.account && this.game.account.isCloudLoggedIn()) {
+          this.game.account.syncCloudSaveAsync(this.game.storage).catch(() => {});
+        }
+        const extra = res.unlockedNebula
+          ? ' · 🌌 已解锁第 7 日限定涂装「深空星云」！'
+          : res.leveledUp
+          ? ` · 🎉 赛季通行证升级至 Lv.${res.newLevel}！`
+          : '';
+        this.showToast(`🎁 第 ${res.day} 天签到成功：+${res.xpGain} XP${extra}`);
+        this._refreshMenuStats();
+        this.openMissionsModal();
+      };
+      const isLoggedIn = Boolean(this.game.account && this.game.account.getCurrentUser());
+      if (!isLoggedIn) {
+        this.openQuickLogin({
+          title: '🎁 3 秒领号 · 立即签到领每日补给',
+          sub: '免设密码一键建档即可领取今日签到经验，累计 7 天解锁限定涂装「深空星云」并云端防丢档！',
+          onSuccess: doClaim,
+          onSkip: doClaim,
+        });
+        return;
+      }
+      doClaim();
+    }
+
     openMissionsModal() {
       if (!GS.Missions || !this.els.modalMissions) return;
       const st = this.game.storage.getSeasonState();
       const prog = GS.Missions.getSeasonProgress(st.xp);
       const missions = GS.Missions.getDailyMissions(st.dailyDate);
+
+      // v3.1.0 Render 7-Day Daily Check-In Supply Strip
+      if (this.els.checkinGrid && GS.Missions.CHECKIN_REWARDS && this.game.storage.getCheckInState) {
+        const ci = this.game.storage.getCheckInState();
+        if (this.els.checkinStatusLabel) {
+          this.els.checkinStatusLabel.textContent =
+            ci.totalCheckIns >= 7
+              ? `（累计已签 ${ci.totalCheckIns} 天 · ✓ 已解锁「深空星云」涂装）`
+              : `（已累计 ${ci.totalCheckIns} / 7 天 · 满 7 天免费解锁限定涂装「深空星云」）`;
+        }
+        if (this.els.btnDailyCheckin) {
+          this.els.btnDailyCheckin.disabled = !ci.canClaimToday;
+          this.els.btnDailyCheckin.textContent = ci.canClaimToday
+            ? `🎁 领取第 ${ci.nextDayIndex} 天补给`
+            : '✓ 今日已签到';
+        }
+        this.els.checkinGrid.innerHTML = '';
+        GS.Missions.CHECKIN_REWARDS.forEach((rw) => {
+          const claimedInCycle = ci.daysClaimed >= rw.day && !(ci.daysClaimed >= 7 && ci.canClaimToday);
+          const isToday = ci.canClaimToday && ci.nextDayIndex === rw.day;
+          const tile = document.createElement('div');
+          tile.className =
+            'checkin-day-card' +
+            (rw.day === 7 ? ' is-grand' : '') +
+            (isToday ? ' is-today' : '') +
+            (claimedInCycle ? ' is-claimed' : '');
+          tile.innerHTML = `
+            <span class="checkin-day-num">DAY ${rw.day}</span>
+            <span class="checkin-day-icon">${claimedInCycle ? '✓' : rw.icon}</span>
+            <span class="checkin-day-xp">+${rw.xp} XP</span>
+            <span class="checkin-day-tag">${rw.label}</span>
+          `;
+          if (isToday) {
+            tile.style.cursor = 'pointer';
+            tile.addEventListener('click', () => this._handleDailyCheckInClick());
+          }
+          this.els.checkinGrid.appendChild(tile);
+        });
+      }
 
       if (this.els.seasonTitle) this.els.seasonTitle.textContent = GS.Missions.SEASON_META.name;
       if (this.els.seasonSubtitle) this.els.seasonSubtitle.textContent = GS.Missions.SEASON_META.subtitle;
@@ -2193,7 +2291,8 @@
       });
 
       if (this.els.menuMissionBadge && GS.Missions && this.game.storage && this.game.storage.getSeasonState) {
-        const claimable = GS.Missions.getClaimableCount(this.game.storage.getSeasonState());
+        const ciState = this.game.storage.getCheckInState ? this.game.storage.getCheckInState() : null;
+        const claimable = GS.Missions.getClaimableCount(this.game.storage.getSeasonState(), null, ciState);
         this.els.menuMissionBadge.textContent = String(claimable);
         this.els.menuMissionBadge.style.display = claimable > 0 ? 'inline-flex' : 'none';
       }
@@ -2353,6 +2452,15 @@
           opt.textContent = `${lvl.code} · ${lvl.name}`;
           this.els.pkLevelSelect.appendChild(opt);
         });
+      }
+
+      // Render Referral Status Banner
+      if (this.els.referralStatusSub) {
+        const unlockStats = GS.Characters ? GS.Characters.computeUnlockStats(this.game.storage, this.game.account) : {};
+        const starlinkUnlocked = (unlockStats.referralCount || 0) >= 1 || (unlockStats.friendsCount || 0) >= 2;
+        this.els.referralStatusSub.textContent = starlinkUnlocked
+          ? `✓ 已解锁限定拖尾「量子星链」（当前好友 ${unlockStats.friendsCount || 0} 位）· 继续邀请好友还可同屏开黑 PK！`
+          : `复制专属链接发给好友，好友 3 秒领号即自动互加好友并获赠 +150 邀请经验，立即解锁「量子星链」拖尾！`;
       }
 
       // Render Friends List

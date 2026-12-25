@@ -2686,6 +2686,35 @@
         return;
       }
 
+      if (style === 'quantum_starlink') {
+        if (p.trail.length >= 2) {
+          ctx.save();
+          ctx.lineWidth = 2.2;
+          ctx.strokeStyle = 'rgba(56, 189, 248, 0.72)';
+          ctx.beginPath();
+          for (let i = 0; i < p.trail.length; i++) {
+            const t = p.trail[i];
+            const cx = t.x + p.w * 0.5;
+            const cy = t.y + p.h * 0.5;
+            if (i === 0) ctx.moveTo(cx, cy);
+            else ctx.lineTo(cx, cy);
+          }
+          ctx.stroke();
+          for (let i = 0; i < p.trail.length; i++) {
+            const t = p.trail[i];
+            const cx = t.x + p.w * 0.5;
+            const cy = t.y + p.h * 0.5;
+            ctx.globalAlpha = Math.max(0, t.alpha * 0.92);
+            ctx.fillStyle = i % 2 === 0 ? '#38bdf8' : '#c084fc';
+            ctx.beginPath();
+            ctx.arc(cx, cy, 2.4 + t.alpha * 2.6, 0, Math.PI * 2);
+            ctx.fill();
+          }
+          ctx.restore();
+        }
+        return;
+      }
+
       for (const t of p.trail) {
         ctx.save();
         ctx.globalAlpha = Math.max(0, t.alpha * 0.42);

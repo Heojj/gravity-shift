@@ -242,6 +242,17 @@
       unlockText: '注册/登录云端探索者账号即可免费永久解锁',
       isUnlocked: (st) => Boolean(st && st.hasAccount),
     },
+    {
+      id: 'nebula_void',
+      name: '深空星云',
+      swatch: ['#818cf8', '#f472b6'],
+      accentNormal: '#818cf8',
+      accentInvert: '#f472b6',
+      trailNormal: '#a5b4fc',
+      trailInvert: '#f9a8d4',
+      unlockText: '累计完成 7 日每日签到即可免费永久解锁',
+      isUnlocked: (st) => (st.checkInTotal || 0) >= 7,
+    },
   ];
 
   // Unlockable Gravity-Flip Particle VFX Styles
@@ -325,6 +336,14 @@
       unlockText: '赛季通行证 Lv.9 或 获得 ≥ 3 个 S 评级',
       isUnlocked: (st) => (st.seasonLevel || 1) >= 9 || (st.sRanks || 0) >= 3,
     },
+    {
+      id: 'quantum_starlink',
+      name: '量子星链',
+      icon: '✧',
+      swatch: ['#38bdf8', '#c084fc'],
+      unlockText: '通过邀请链接结伴 ≥ 1 位好友 或 拥有 ≥ 2 位好友永久解锁',
+      isUnlocked: (st) => (st.referralCount || 0) >= 1 || (st.friendsCount || 0) >= 2,
+    },
   ];
 
   function getCharacterById(id) {
@@ -367,9 +386,21 @@
         ? Number(storage.getWeeklyWorkshopStats().clears) || 0
         : 0;
     let pkWins = 0;
+    let friendsCount = 0;
     if (account && account.getPkHistory) {
       pkWins = account.getPkHistory().filter((h) => h.outcome === 'WIN').length;
     }
+    if (account && typeof account.getFriends === 'function') {
+      friendsCount = account.getFriends().filter((f) => !f.isTrainer).length;
+    }
+    const checkInTotal =
+      storage && typeof storage.getCheckInState === 'function'
+        ? Number(storage.getCheckInState().totalCheckIns) || 0
+        : 0;
+    const referralCount =
+      storage && typeof storage.getReferralState === 'function'
+        ? Number(storage.getReferralState().referredCount) || (storage.getReferralState().invitedBy ? 1 : 0)
+        : 0;
     const hasAccount = Boolean(
       account && typeof account.getCurrentUser === 'function' && account.getCurrentUser()
     );
@@ -380,9 +411,12 @@
       achievements,
       endlessMeters,
       pkWins,
+      friendsCount,
       seasonXp,
       seasonLevel,
       weeklyWorkshopClears,
+      checkInTotal,
+      referralCount,
       hasAccount,
     };
   }

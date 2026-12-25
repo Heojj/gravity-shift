@@ -75,6 +75,17 @@
     },
   ];
 
+  // v3.1.0 7-Day Daily Check-In Supply Box (Day 7 permanently unlocks Nebula Void paint!)
+  const CHECKIN_REWARDS = [
+    { day: 1, icon: '⚡', label: '新兵补给', xp: 80 },
+    { day: 2, icon: '◈', label: '晶体补给', xp: 100 },
+    { day: 3, icon: '✦', label: '跃迁补给', xp: 120 },
+    { day: 4, icon: '❖', label: '量子补给', xp: 140 },
+    { day: 5, icon: '🔥', label: '脉冲补给', xp: 160 },
+    { day: 6, icon: '👑', label: '奇点补给', xp: 180 },
+    { day: 7, icon: '🌌', label: '深空星云涂装', xp: 250, unlockPaint: 'nebula_void' },
+  ];
+
   // Free Season Pass Milestones (Lv.1 -> Lv.12)
   const SEASON_REWARDS = [
     { level: 1, kind: 'title', icon: '✦', label: '赛季启程', detail: '免费通行证激活 · 全程零付费' },
@@ -137,7 +148,7 @@
     };
   }
 
-  function getClaimableCount(seasonState, dateKey) {
+  function getClaimableCount(seasonState, dateKey, checkInState) {
     const key = getTodayKey(dateKey);
     const st = seasonState || {};
     const sameDay = st.dailyDate === key;
@@ -149,6 +160,9 @@
       const cur = Number(prog[m.metric]) || 0;
       if (cur >= m.target && !claimed[m.id]) count++;
     }
+    if (checkInState && checkInState.lastClaimDate !== key) {
+      count++;
+    }
     return count;
   }
 
@@ -157,6 +171,7 @@
     MAX_LEVEL,
     SEASON_META,
     MISSION_POOL,
+    CHECKIN_REWARDS,
     SEASON_REWARDS,
     getTodayKey,
     getDailyMissions,
