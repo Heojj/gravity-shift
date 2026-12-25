@@ -255,10 +255,10 @@
     ],
   };
 
-  GS.APP_VERSION = '3.2.0';
+  GS.APP_VERSION = '3.2.5';
   GS.APP_VERSIONS = {
-    desktop: '3.2.0',
-    mobile: '3.2.0',
+    desktop: '3.2.5',
+    mobile: '3.2.5',
   };
 
   // v3.2.0 Optional Hardcore Mutators (stacked multiplier capped at x2.00)
@@ -415,6 +415,15 @@
   };
 
   GS.RELEASE_NOTES = [
+    {
+      version: '3.2.5',
+      tag: 'PWA INSTALL BANNER · v3.x HD COVERS · ITCH.IO DISTRIBUTION PACK',
+      highlights: [
+        '全新「📲 移动端无打扰 PWA 安装引导」上线：Android/Chrome 一键拉起系统安装，iOS Safari 优雅展开步骤指引，自动屏蔽桌面 EXE/安卓 APK 壳并支持 7 天免打扰记忆',
+        '全面升级 v3.x 社交分享 OG 封面（1200×630）与 itch.io 商店封面（630×500），完整呈现 16 大关卡、三核 Boss、硬核变异因子与创意工坊 4.0',
+        '同步打包 POSIX 规范 itch.io HTML5 分发包与双语上架指南，优化 Web App Manifest 独立全屏安装体验',
+      ],
+    },
     {
       version: '3.2.0',
       tag: 'HARDCORE MUTATORS · BOSS RUSH CLOUD LEADERBOARD & WR GHOSTS',

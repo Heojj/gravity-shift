@@ -50,6 +50,12 @@
         menuUpdateBanner: id('menu-update-banner'),
         menuUpdateTitle: id('menu-update-title'),
         menuUpdateSummary: id('menu-update-summary'),
+        pwaInstallBanner: id('pwa-install-banner'),
+        pwaInstallTitle: id('pwa-install-title'),
+        pwaInstallSub: id('pwa-install-sub'),
+        pwaIosSteps: id('pwa-ios-steps'),
+        btnPwaInstall: id('btn-pwa-install'),
+        btnPwaDismiss: id('btn-pwa-dismiss'),
         menuAnnouncement: id('menu-announcement'),
         menuAnnTitle: id('menu-ann-title'),
         menuAnnBody: id('menu-ann-body'),
@@ -456,6 +462,7 @@
         });
       }
       click('btn-share-game', () => this._shareGameInvite());
+      this._initPwaInstallBanner();
       click('btn-help', () => this.openModal(this.els.modalHelp));
       click('btn-settings', () => {
         this._syncSettingsUI();
@@ -1866,10 +1873,11 @@
               this.game.startCustomLevel(def, {
                 shareCode: weeklyMap.share_code,
                 workshopId: weeklyMap.id,
-                weeklyKey,
+                weeklyKey: weekKey,
               });
             } catch (err) {
-              this.showToast('周赛地图载入失败：' + err.message, 'danger');
+              console.error('[WEEKLY_LAUNCH_ERR]', err);
+              this.showToast('周赛地图载入失败：' + (err && err.message ? err.message : err), 'danger');
             }
           };
           this._promptQuickLoginOrRun({
@@ -3408,7 +3416,7 @@
         rushCard.className = 'level-card is-boss-rush';
         rushCard.innerHTML = `
           <div class="level-card-top">
-            <span class="level-code boss-rush-code">BOSS RUSH // 极速三核连战 · WR 幽灵</span>
+            <span class="level-code boss-rush-code">BOSS RUSH // 三核连战 · WR</span>
             <span class="rank-pill rank-S">☠ ${brStats.clears > 0 ? brStats.clears + ' 次制霸' : '直通竞技场'}</span>
           </div>
           <div class="level-name">☠ Boss 连战竞速：AEGIS-IX → SINGULARITY-Ω → HYPERION-Σ</div>
@@ -3953,6 +3961,84 @@
         return;
       }
       fallbackCopy();
+    }
+
+    _initPwaInstallBanner() {
+      this._deferredInstallPrompt = null;
+      if (typeof window === 'undefined') return;
+      window.addEventListener('beforeinstallprompt', (e) => {
+        e.preventDefault();
+        this._deferredInstallPrompt = e;
+        this._refreshPwaInstallBanner();
+      });
+      window.addEventListener('appinstalled', () => {
+        this._deferredInstallPrompt = null;
+        if (this.els.pwaInstallBanner) this.els.pwaInstallBanner.style.display = 'none';
+        this.showToast('📲 已成功添加到主屏幕！下次从桌面图标即可全屏秒开');
+      });
+      if (this.els.btnPwaDismiss) {
+        this.els.btnPwaDismiss.addEventListener('click', () => {
+          if (this.game && this.game.audio) this.game.audio.playUiClick();
+          if (GS.PwaInstallHelper) GS.PwaInstallHelper.markDismissed();
+          if (this.els.pwaInstallBanner) this.els.pwaInstallBanner.style.display = 'none';
+        });
+      }
+      if (this.els.btnPwaInstall) {
+        this.els.btnPwaInstall.addEventListener('click', async () => {
+          if (this.game && this.game.audio) this.game.audio.playUiClick();
+          if (this._deferredInstallPrompt) {
+            const promptEvt = this._deferredInstallPrompt;
+            this._deferredInstallPrompt = null;
+            try {
+              await promptEvt.prompt();
+              const choice = await promptEvt.userChoice;
+              if (choice && choice.outcome === 'accepted') {
+                if (this.els.pwaInstallBanner) this.els.pwaInstallBanner.style.display = 'none';
+              } else if (GS.PwaInstallHelper) {
+                GS.PwaInstallHelper.markDismissed(null, null, 3);
+                if (this.els.pwaInstallBanner) this.els.pwaInstallBanner.style.display = 'none';
+              }
+            } catch (_err) {
+              if (this.els.pwaInstallBanner) this.els.pwaInstallBanner.style.display = 'none';
+            }
+          } else if (this.els.pwaIosSteps) {
+            const open = this.els.pwaIosSteps.style.display !== 'none';
+            this.els.pwaIosSteps.style.display = open ? 'none' : 'block';
+          }
+        });
+      }
+      this._refreshPwaInstallBanner();
+    }
+
+    _refreshPwaInstallBanner() {
+      const banner = this.els.pwaInstallBanner;
+      if (!banner || !GS.PwaInstallHelper) return;
+      const helper = GS.PwaInstallHelper;
+      const isStandalone = helper.isStandaloneOrShell();
+      const isIos = helper.isIosSafari();
+      const isMobile = GS.getClientPlatform ? GS.getClientPlatform() === 'mobile' : false;
+      const dismissed = helper.isDismissed();
+      const hasPrompt = Boolean(this._deferredInstallPrompt);
+      const show = helper.shouldShowBanner({
+        isStandalone,
+        isMobile,
+        hasDeferredPrompt: hasPrompt,
+        isIosSafari: isIos,
+        dismissed,
+      });
+      if (!show) {
+        banner.style.display = 'none';
+        return;
+      }
+      const copy = helper.getBannerCopy(!hasPrompt && isIos);
+      if (this.els.pwaInstallTitle) this.els.pwaInstallTitle.textContent = copy.title;
+      if (this.els.pwaInstallSub) this.els.pwaInstallSub.textContent = copy.sub;
+      if (this.els.btnPwaInstall) this.els.btnPwaInstall.textContent = copy.btn;
+      if (this.els.pwaIosSteps) {
+        this.els.pwaIosSteps.textContent = copy.iosGuide || '';
+        this.els.pwaIosSteps.style.display = 'none';
+      }
+      banner.style.display = 'flex';
     }
 
     _shareGameInvite() {

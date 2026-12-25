@@ -191,6 +191,89 @@
     };
   }
 
+  // v3.2.5 Non-intrusive Mobile PWA "Add to Home Screen" Helper (7-day dismiss memory)
+  const PwaInstallHelper = {
+    DISMISS_KEY: 'gs_pwa_dismiss_until',
+    DISMISS_DAYS: 7,
+
+    isStandaloneOrShell(win, nav) {
+      const w = win || (typeof window !== 'undefined' ? window : null);
+      const n = nav || (typeof navigator !== 'undefined' ? navigator : null);
+      const ua = n && n.userAgent ? String(n.userAgent) : '';
+      if (w && w.location && w.location.protocol === 'file:') return true;
+      if (w && w.chrome && w.chrome.webview) return true; // Windows WebView2 EXE shell
+      if (/;\s*wv\)|MicroMessenger|QQ\//i.test(ua)) return true; // Android APK WebView or in-app browser
+      if (n && n.standalone === true) return true; // iOS installed PWA
+      if (w && typeof w.matchMedia === 'function') {
+        if (w.matchMedia('(display-mode: standalone)').matches || w.matchMedia('(display-mode: fullscreen)').matches) {
+          return true;
+        }
+      }
+      return false;
+    },
+
+    isIosSafari(nav) {
+      const n = nav || (typeof navigator !== 'undefined' ? navigator : null);
+      const ua = n && n.userAgent ? String(n.userAgent) : '';
+      const isIos = /iPhone|iPad|iPod/i.test(ua);
+      const isSafari = /Safari/i.test(ua) && !/CriOS|FxiOS|EdgiOS|OPiOS|MicroMessenger/i.test(ua);
+      return isIos && isSafari;
+    },
+
+    isDismissed(storageObj, nowMs) {
+      const st = storageObj || (typeof localStorage !== 'undefined' ? localStorage : null);
+      if (!st || typeof st.getItem !== 'function') return false;
+      try {
+        const until = Number(st.getItem(this.DISMISS_KEY) || 0);
+        const now = typeof nowMs === 'number' ? nowMs : Date.now();
+        return Number.isFinite(until) && until > now;
+      } catch (_e) {
+        return false;
+      }
+    },
+
+    markDismissed(storageObj, nowMs, days) {
+      const st = storageObj || (typeof localStorage !== 'undefined' ? localStorage : null);
+      if (!st || typeof st.setItem !== 'function') return 0;
+      const now = typeof nowMs === 'number' ? nowMs : Date.now();
+      const d = Math.max(1, Number(days) || this.DISMISS_DAYS);
+      const until = now + d * 24 * 60 * 60 * 1000;
+      try {
+        st.setItem(this.DISMISS_KEY, String(until));
+      } catch (_e) {
+        // ignore quota errors
+      }
+      return until;
+    },
+
+    shouldShowBanner(ctx) {
+      const c = ctx || {};
+      if (c.isStandalone || c.dismissed) return false;
+      if (c.hasDeferredPrompt) return true;
+      if (c.isMobile && c.isIosSafari) return true;
+      return false;
+    },
+
+    getBannerCopy(isIos) {
+      if (isIos) {
+        return {
+          title: '📲 添加到主屏幕 · 全屏畅玩零界引力',
+          sub: '免下载安装包 · 离线秒开 · 媲美原生 App 手感',
+          btn: '查看步骤',
+          iosGuide: '轻点 Safari 底部「分享 ⎙」→ 下滑选择「添加到主屏幕 ⊕」→ 点右上角「添加」即可全屏秒开！',
+        };
+      }
+      return {
+        title: '📲 安装零界引力到桌面 · 离线全屏畅玩',
+        sub: '仅占极小空间 · 无地址栏沉浸全屏 · 自动热更新',
+        btn: '立即安装',
+        iosGuide: '',
+      };
+    },
+  };
+
+  GS.PwaInstallHelper = PwaInstallHelper;
+
   GS.Social = {
     PUBLIC_BASE_URL,
     getPublicBaseUrl,

@@ -1,10 +1,11 @@
 {
   "name": "GRAVITY SHIFT · 零界引力",
   "short_name": "零界引力",
-  "description": "2D 科幻反重力平台跳跃游戏：10大实验区域、Boss战、实时同屏联机与全服创意工坊",
+  "description": "2D 科幻反重力平台跳跃游戏：16大实验区域、5大章节、三核Boss战、硬核变异因子、Boss Rush云端竞速榜、实时同屏联机与创意工坊4.0",
   "start_url": "./index.html",
   "scope": "./",
-  "display": "fullscreen",
+  "display": "standalone",
+  "display_override": ["fullscreen", "standalone"],
   "orientation": "landscape",
   "background_color": "#040814",
   "theme_color": "#040814",
