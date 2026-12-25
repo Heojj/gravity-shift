@@ -74,6 +74,11 @@
     '赛博战绩分享海报': 'Victory Share Poster',
     '信号中断 · 探索者离线': 'Signal Lost',
 
+    '🌐 全部': '🌐 All',
+    '★ 官方精选': '★ Featured',
+    '⭐ 我的收藏': '⭐ Favorites',
+    '🏆 金牌创作者榜': '🏆 Top Creators',
+    '♥ 最多点赞': '♥ Most Liked',
     '🎁 今日签到': '🎁 Daily Check-In',
     '✓ 今日已签到': '✓ Checked In Today',
     '↗ 复制专属邀请链接': '↗ Copy Invite Link',

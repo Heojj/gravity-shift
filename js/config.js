@@ -255,10 +255,10 @@
     ],
   };
 
-  GS.APP_VERSION = '3.1.0';
+  GS.APP_VERSION = '3.1.5';
   GS.APP_VERSIONS = {
-    desktop: '3.1.0',
-    mobile: '3.1.0',
+    desktop: '3.1.5',
+    mobile: '3.1.5',
   };
 
   // Strict semantic version comparison: returns >0 if a > b, 0 if equal, <0 if a < b
@@ -335,6 +335,15 @@
   };
 
   GS.RELEASE_NOTES = [
+    {
+      version: '3.1.5',
+      tag: 'WORKSHOP 4.0 · CHAPTER 5 OFFICIAL MAPS · SEARCH · FAVORITES · CREATORS BOARD',
+      highlights: [
+        '全服创意工坊广场重磅上架 3 张官方精选第五章示范图：《风暴螺旋塔·风洞跃升》《极限六秒·共振冲刺》《双风相位·共振迷宫》（全部并入每周官方工坊挑战赛轮换池）',
+        '创意工坊 4.0 广场全面升级：新增实时关键词搜索（搜地图名/作者）、一键收藏（⭐ 我的收藏，支持云端同步）、防重复点赞保护与「🏆 金牌架构师全服创作者榜」',
+        '优化工坊编辑器引擎：相邻上升风洞(U)、顺风喷流(R)与竖向共振闸门(H)自动智能合并为连贯整体风道与一体激光闸，视觉更丝滑、帧率更稳',
+      ],
+    },
     {
       version: '3.1.0',
       tag: '7-DAY CHECK-IN · REFERRAL LOOP · NEBULA PAINT & STARLINK TRAIL',

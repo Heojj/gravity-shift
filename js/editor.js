@@ -170,6 +170,35 @@
     const gates = [];
     const wormholeCoords = [];
 
+    // Merge contiguous 2D rectangles of a target char into minimal clean zones
+    function collectMergedRects(targetChar) {
+      const visited = Array.from({ length: ROWS }, () => new Array(COLS).fill(false));
+      const rects = [];
+      for (let r = 0; r < ROWS; r++) {
+        for (let c = 0; c < COLS; c++) {
+          if (visited[r][c] || matrix[r][c] !== targetChar) continue;
+          let w = 1;
+          while (c + w < COLS && matrix[r][c + w] === targetChar && !visited[r][c + w]) w++;
+          let h = 1;
+          let canGrow = true;
+          while (r + h < ROWS && canGrow) {
+            for (let cc = c; cc < c + w; cc++) {
+              if (matrix[r + h][cc] !== targetChar || visited[r + h][cc]) {
+                canGrow = false;
+                break;
+              }
+            }
+            if (canGrow) h++;
+          }
+          for (let rr = r; rr < r + h; rr++) {
+            for (let cc = c; cc < c + w; cc++) visited[rr][cc] = true;
+          }
+          rects.push({ x: c, y: r, w, h });
+        }
+      }
+      return rects;
+    }
+
     for (let r = 0; r < ROWS; r++) {
       let line = '';
       for (let c = 0; c < COLS; c++) {
@@ -190,10 +219,7 @@
         else if (ch === 'O') bumpers.push({ x: c, y: r, power: 560 });
         else if (ch === 'J') saws.push({ x: c, y: r, r: 0.54 });
         else if (ch === 'Q') saws.push({ x: c, y: r, r: 0.5, orbitRadius: 1.65, orbitSpeed: 1.45, phase: (c % 4) * 0.8 });
-        else if (ch === 'U') windZones.push({ x: c, y: r, w: 1, h: 1, fx: 0, fy: -2300 });
-        else if (ch === 'R') windZones.push({ x: c, y: r, w: 1, h: 1, fx: 1650, fy: 0 });
         else if (ch === 'M') switches.push({ id: `csw_${r}_${c}`, x: c, y: r, targetGateId: 'custom_rg', duration: 6.5 });
-        else if (ch === 'H') gates.push({ id: 'custom_rg', x: c + 0.25, y: r, w: 0.5, h: 1, hazard: true });
         else if (ch === 'W') wormholeCoords.push({ x: c, y: r });
         else if (ch === 'D') {
           drones.push({
@@ -209,6 +235,26 @@
         }
       }
       grid.push(line);
+    }
+
+    // Merge contiguous U / R wind cells and vertical H resonance gates for crisp rendering & smooth physics
+    for (const rc of collectMergedRects('U')) {
+      windZones.push({ x: rc.x, y: rc.y, w: rc.w, h: rc.h, fx: 0, fy: -2300 });
+    }
+    for (const rc of collectMergedRects('R')) {
+      windZones.push({ x: rc.x, y: rc.y, w: rc.w, h: rc.h, fx: 1650, fy: 0 });
+    }
+    for (let c = 0; c < COLS; c++) {
+      let r = 0;
+      while (r < ROWS) {
+        if (matrix[r][c] === 'H') {
+          const startR = r;
+          while (r < ROWS && matrix[r][c] === 'H') r++;
+          gates.push({ id: 'custom_rg', x: c + 0.25, y: startR, w: 0.5, h: r - startR, hazard: true });
+        } else {
+          r++;
+        }
+      }
     }
 
     const wormholes = [];

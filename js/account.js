@@ -466,6 +466,8 @@
           loginBonusClaimed: Boolean(storage.data && storage.data.loginBonusClaimed),
           checkIn: storage.getCheckInState ? storage.data.checkIn : null,
           referral: storage.getReferralState ? storage.data.referral : null,
+          workshopFavorites: storage.getWorkshopFavorites ? storage.getWorkshopFavorites() : [],
+          workshopLiked: storage.data && Array.isArray(storage.data.workshopLiked) ? storage.data.workshopLiked : [],
           tacticalPerks: storage.getSettings().tacticalPerks !== false,
           keybinds: storage.getSettings().keybinds || null,
           touchScale: storage.getSettings().touchScale,
@@ -960,11 +962,57 @@
     return list[Math.abs(seq) % list.length];
   }
 
+  function aggregateWorkshopCreators(levels) {
+    const map = new Map();
+    for (const lv of Array.isArray(levels) ? levels : []) {
+      const name = String(lv.author_name || '匿名架构师').trim() || '匿名架构师';
+      let rec = map.get(name);
+      if (!rec) {
+        rec = { authorName: name, maps: 0, featured: 0, plays: 0, clears: 0, likes: 0, score: 0 };
+        map.set(name, rec);
+      }
+      rec.maps += 1;
+      if (lv.featured) rec.featured += 1;
+      rec.plays += Number(lv.plays) || 0;
+      rec.clears += Number(lv.clears) || 0;
+      rec.likes += Number(lv.likes) || 0;
+      rec.score = rec.likes * 15 + rec.plays * 3 + rec.featured * 25 + rec.maps * 10;
+    }
+    return Array.from(map.values()).sort((a, b) => b.score - a.score || b.likes - a.likes || b.maps - a.maps);
+  }
+
+  function filterWorkshopLevels(levels, opts) {
+    const cfg = opts || {};
+    const q = String(cfg.query || '').trim().toLowerCase();
+    const filter = cfg.filter || 'all';
+    const favSet = new Set(Array.isArray(cfg.favorites) ? cfg.favorites.map(Number) : []);
+    let list = (Array.isArray(levels) ? levels : []).filter((lv) => {
+      if (filter === 'featured' && !lv.featured) return false;
+      if (filter === 'favorites' && !favSet.has(Number(lv.id))) return false;
+      if (q) {
+        const titleMatch = String(lv.title || '').toLowerCase().includes(q);
+        const authorMatch = String(lv.author_name || '').toLowerCase().includes(q);
+        if (!titleMatch && !authorMatch) return false;
+      }
+      return true;
+    });
+    if (cfg.sort === 'likes') {
+      list = list
+        .slice()
+        .sort((a, b) => (Number(b.likes) || 0) - (Number(a.likes) || 0) || (Number(b.plays) || 0) - (Number(a.plays) || 0));
+    }
+    return list;
+  }
+
   GS.WeeklyWorkshop = {
     getCurrentWeekKey: (d) => getIsoWeekInfo(d).weekKey,
     getIsoWeekInfo,
     getWeekCountdownText,
     pickWeeklyFeaturedMap,
+  };
+  GS.WorkshopHelper = {
+    aggregateWorkshopCreators,
+    filterWorkshopLevels,
   };
 
   GS.AccountManager = AccountManager;

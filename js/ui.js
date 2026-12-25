@@ -184,6 +184,9 @@
         paneWorkshopPlaza: id('pane-workshop-plaza'),
         paneWorkshopEditor: id('pane-workshop-editor'),
         workshopSortSelect: id('workshop-sort-select'),
+        workshopSearchInput: id('workshop-search-input'),
+        workshopFilterBar: id('workshop-filter-bar'),
+        workshopCreatorsBoard: id('workshop-creators-board'),
         workshopList: id('workshop-list'),
         recordsBody: id('records-body'),
         rivalsBody: id('rivals-body'),
@@ -407,7 +410,31 @@
       click('tab-workshop-editor', () => this._switchWorkshopTab('editor'));
       click('btn-workshop-refresh', () => this._loadWorkshopPlaza());
       if (this.els.workshopSortSelect) {
-        this.els.workshopSortSelect.addEventListener('change', () => this._loadWorkshopPlaza());
+        this.els.workshopSortSelect.addEventListener('change', () => {
+          const val = this.els.workshopSortSelect.value;
+          if (val === 'likes' && this.workshopLevelsCache && this.workshopLevelsCache.length) {
+            this._renderWorkshopPlazaCards();
+          } else {
+            this._loadWorkshopPlaza();
+          }
+        });
+      }
+      if (this.els.workshopSearchInput) {
+        this.els.workshopSearchInput.addEventListener('input', () => {
+          if (this._workshopFilter === 'creators') {
+            this._setWorkshopFilter('all');
+          } else {
+            this._renderWorkshopPlazaCards();
+          }
+        });
+      }
+      if (this.els.workshopFilterBar) {
+        this.els.workshopFilterBar.querySelectorAll('[data-ws-filter]').forEach((btn) => {
+          btn.addEventListener('click', () => {
+            this.game.audio.playUiClick();
+            this._setWorkshopFilter(btn.dataset.wsFilter || 'all');
+          });
+        });
       }
       click('btn-achievements', () => this.openAchievements());
       click('btn-lang-toggle', () => {
@@ -1851,116 +1878,235 @@
       }
     }
 
+    _setWorkshopFilter(filterKey) {
+      this._workshopFilter = filterKey || 'all';
+      if (this.els.workshopFilterBar) {
+        this.els.workshopFilterBar.querySelectorAll('[data-ws-filter]').forEach((btn) => {
+          btn.classList.toggle('is-active', btn.dataset.wsFilter === this._workshopFilter);
+        });
+      }
+      this._renderWorkshopPlazaCards();
+    }
+
+    _renderWorkshopPlazaCards() {
+      if (!this.els.workshopList) return;
+      const allLevels = Array.isArray(this.workshopLevelsCache) ? this.workshopLevelsCache : [];
+      const filter = this._workshopFilter || 'all';
+      const query = this.els.workshopSearchInput ? this.els.workshopSearchInput.value.trim() : '';
+      const sort = this.els.workshopSortSelect ? this.els.workshopSortSelect.value : 'hot';
+
+      // Update Favorites chip count dynamically
+      if (this.els.workshopFilterBar && this.game.storage && this.game.storage.getWorkshopFavorites) {
+        const favCount = this.game.storage.getWorkshopFavorites().length;
+        const favBtn = this.els.workshopFilterBar.querySelector('[data-ws-filter="favorites"]');
+        if (favBtn) favBtn.textContent = favCount > 0 ? `⭐ 我的收藏 (${favCount})` : '⭐ 我的收藏';
+      }
+
+      if (filter === 'creators') {
+        if (this.els.workshopCreatorsBoard) this.els.workshopCreatorsBoard.style.display = 'flex';
+        this.els.workshopList.style.display = 'none';
+        if (this.els.workshopCreatorsBoard) {
+          const creators =
+            GS.WorkshopHelper && GS.WorkshopHelper.aggregateWorkshopCreators
+              ? GS.WorkshopHelper.aggregateWorkshopCreators(allLevels)
+              : [];
+          if (!creators.length) {
+            this.els.workshopCreatorsBoard.innerHTML = '<div class="empty-inbox">暂无创作者数据</div>';
+          } else {
+            const medals = ['🥇', '🥈', '🥉'];
+            this.els.workshopCreatorsBoard.innerHTML = creators
+              .slice(0, 15)
+              .map(
+                (c, idx) => `
+                <div class="creator-row-card ${idx < 3 ? 'is-top' : ''}">
+                  <div class="creator-row-left">
+                    <span class="creator-rank-pill">${medals[idx] || '#' + (idx + 1)}</span>
+                    <div class="creator-meta-block">
+                      <strong>${c.authorName}${c.featured > 0 ? ` <span class="workshop-featured-badge">★ ${c.featured} 精选</span>` : ''}</strong>
+                      <span>作品 ${c.maps} 张 · 总游玩 ${c.plays} 次 · 获赞 ♥ ${c.likes} · 影响力 ${c.score}</span>
+                    </div>
+                  </div>
+                  <button class="btn btn-secondary btn-sm" type="button" data-creator-search="${c.authorName}">查看作品 ▸</button>
+                </div>`
+              )
+              .join('');
+            this.els.workshopCreatorsBoard.querySelectorAll('[data-creator-search]').forEach((btn) => {
+              btn.addEventListener('click', () => {
+                this.game.audio.playUiClick();
+                if (this.els.workshopSearchInput) this.els.workshopSearchInput.value = btn.dataset.creatorSearch || '';
+                this._setWorkshopFilter('all');
+              });
+            });
+          }
+        }
+        return;
+      }
+
+      if (this.els.workshopCreatorsBoard) this.els.workshopCreatorsBoard.style.display = 'none';
+      this.els.workshopList.style.display = '';
+
+      const favs = this.game.storage && this.game.storage.getWorkshopFavorites ? this.game.storage.getWorkshopFavorites() : [];
+      const filtered =
+        GS.WorkshopHelper && GS.WorkshopHelper.filterWorkshopLevels
+          ? GS.WorkshopHelper.filterWorkshopLevels(allLevels, { query, filter, sort, favorites: favs })
+          : allLevels;
+
+      if (!filtered.length) {
+        const msg =
+          filter === 'favorites'
+            ? '你还没有收藏任何地图！点击卡片上的「☆」即可一键收藏常玩赛道。'
+            : query
+            ? `没有找到包含「${query}」的工坊地图，换个关键词试试吧！`
+            : '工坊广场还没有地图！点击上方「⚒ 绘制与发布新图」成为全服第一位架构师吧！';
+        this.els.workshopList.innerHTML = `<div class="empty-inbox">${msg}</div>`;
+        return;
+      }
+
+      this.els.workshopList.innerHTML = '';
+      filtered.forEach((lv) => {
+        const rate = lv.plays > 0 ? Math.round((lv.clears / lv.plays) * 100) : 100;
+        const isFav = this.game.storage && this.game.storage.isWorkshopFavorite && this.game.storage.isWorkshopFavorite(lv.id);
+        const isLiked = this.game.storage && this.game.storage.hasLikedWorkshop && this.game.storage.hasLikedWorkshop(lv.id);
+        const card = document.createElement('div');
+        card.className = 'workshop-card' + (lv.featured ? ' is-featured' : '');
+        card.innerHTML = `
+          <canvas class="workshop-thumb" width="240" height="90"></canvas>
+          <div class="workshop-card-top">
+            <strong class="workshop-title">${lv.title}</strong>
+            ${lv.featured ? '<span class="workshop-featured-badge">★ 官方精选</span>' : `<span class="char-tag">通关率 ${rate}%</span>`}
+          </div>
+          <div class="workshop-meta">
+            <span>作者：<button class="workshop-author-btn" type="button" data-author-filter="${lv.author_name}" title="筛选该作者的全部地图">${lv.author_name}</button>${lv.featured ? ` · 通关率 ${rate}%` : ''}</span>
+            <span>最速：${lv.best_time != null ? lv.best_time + 's (' + (lv.best_player || '-') + ')' : '--'}</span>
+          </div>
+          <div class="workshop-foot">
+            <span class="workshop-stats">▶ ${lv.plays} · ♥ <em data-like-cnt>${lv.likes}</em></span>
+            <div class="workshop-actions">
+              <button class="btn btn-ghost btn-sm btn-ws-fav ${isFav ? 'is-fav' : ''}" type="button" data-fav-id="${lv.id}" title="${isFav ? '取消收藏' : '收藏赛道'}">${isFav ? '★' : '☆'}</button>
+              <button class="btn btn-ghost btn-sm btn-ws-like ${isLiked ? 'is-liked' : ''}" type="button" data-like-id="${lv.id}" ${isLiked ? 'disabled' : ''} title="${isLiked ? '已点赞' : '点赞'}">${isLiked ? '♥✓' : '♥'}</button>
+              <button class="btn btn-ghost btn-sm" type="button" data-remix-id="${lv.id}" title="导入编辑器二次创作">⚒ 二创</button>
+              <button class="btn btn-secondary btn-sm" type="button" data-race-id="${lv.id}" title="以本图创建好友联机竞速房">⚡ 联机</button>
+              <button class="btn btn-primary btn-sm" type="button" data-play-id="${lv.id}">▶ 试玩</button>
+            </div>
+          </div>
+        `;
+        const thumbCanvas = card.querySelector('.workshop-thumb');
+        if (thumbCanvas && GS.CustomLevelCodec && GS.CustomLevelCodec.renderThumbnail) {
+          const shareCode = lv.share_code;
+          const paintThumb = () => {
+            try {
+              const parsedThumb = GS.CustomLevelCodec.decodeShareCode(shareCode);
+              GS.CustomLevelCodec.renderThumbnail(thumbCanvas, parsedThumb.matrix);
+            } catch (_thumbErr) {
+              // fallback dark canvas
+            }
+          };
+          if (typeof requestAnimationFrame === 'function') requestAnimationFrame(paintThumb);
+          else paintThumb();
+        }
+        const authorBtn = card.querySelector('[data-author-filter]');
+        if (authorBtn) {
+          authorBtn.addEventListener('click', () => {
+            this.game.audio.playUiClick();
+            if (this.els.workshopSearchInput) this.els.workshopSearchInput.value = lv.author_name || '';
+            this._renderWorkshopPlazaCards();
+          });
+        }
+        const favBtn = card.querySelector('[data-fav-id]');
+        if (favBtn) {
+          favBtn.addEventListener('click', () => {
+            this.game.audio.playUiClick();
+            if (!this.game.storage || !this.game.storage.toggleWorkshopFavorite) return;
+            const nowFav = this.game.storage.toggleWorkshopFavorite(lv.id);
+            if (this.game.account && this.game.account.isCloudLoggedIn()) {
+              this.game.account.syncCloudSaveAsync(this.game.storage).catch(() => {});
+            }
+            this.showToast(nowFav ? `⭐ 已收藏「${lv.title}」` : `已取消收藏「${lv.title}」`);
+            this._renderWorkshopPlazaCards();
+          });
+        }
+        card.querySelector('[data-play-id]').addEventListener('click', () => {
+          try {
+            this.game.audio.playUiClick();
+            const parsed = GS.CustomLevelCodec.decodeShareCode(lv.share_code);
+            const def = GS.CustomLevelCodec.matrixToLevelDef(lv.title || parsed.title, parsed.matrix);
+            this.game.account.recordWorkshopRunAsync(lv.id, false, null, '').catch(() => {});
+            this.game.startCustomLevel(def, { shareCode: lv.share_code, workshopId: lv.id });
+          } catch (err) {
+            this.showToast('地图解析失败：' + err.message, 'danger');
+          }
+        });
+        card.querySelector('[data-remix-id]').addEventListener('click', () => {
+          try {
+            this.game.audio.playUiClick();
+            const parsed = this.editor.importCode(lv.share_code);
+            const remixTitle = (lv.title || parsed.title || '工坊地图').slice(0, 15) + '·改';
+            this.editor.setTitle(remixTitle);
+            if (this.els.editorTitle) this.els.editorTitle.value = remixTitle;
+            this._switchWorkshopTab('editor');
+            this.showToast(`已导入「${lv.title}」，现在可以自由修改并二创发布！`);
+          } catch (err) {
+            this.showToast('导入失败：' + err.message, 'danger');
+          }
+        });
+        card.querySelector('[data-race-id]').addEventListener('click', async () => {
+          this.game.audio.playUiClick();
+          try {
+            this.showToast(`正在以「${lv.title}」创建实时联机竞速房…`);
+            const snap = await this.game.createLiveRoomAsync(-1, {
+              id: lv.id,
+              title: lv.title,
+              shareCode: lv.share_code,
+            });
+            this.openLiveRoomModal();
+            this.onRealtimeState(snap);
+            this.showToast(`联机房 ${snap.roomCode} 已创建！赛道：${lv.title}`);
+          } catch (err) {
+            this.showToast(err.message || '创建联机房失败', 'danger');
+          }
+        });
+        const likeBtn = card.querySelector('[data-like-id]');
+        likeBtn.addEventListener('click', async () => {
+          if (likeBtn.disabled) return;
+          if (this.game.storage && this.game.storage.hasLikedWorkshop && this.game.storage.hasLikedWorkshop(lv.id)) {
+            this.showToast('你已经给这张赛道点过赞啦！');
+            return;
+          }
+          likeBtn.disabled = true;
+          this.game.audio.playUiClick();
+          try {
+            const newLikes = await this.game.account.likeWorkshopLevelAsync(lv.id);
+            lv.likes = newLikes;
+            if (this.game.storage && this.game.storage.markWorkshopLiked) {
+              this.game.storage.markWorkshopLiked(lv.id);
+              if (this.game.account.isCloudLoggedIn()) {
+                this.game.account.syncCloudSaveAsync(this.game.storage).catch(() => {});
+              }
+            }
+            const cntEl = card.querySelector('[data-like-cnt]');
+            if (cntEl) cntEl.textContent = String(newLikes);
+            likeBtn.textContent = '♥✓';
+            likeBtn.classList.add('is-liked');
+          } catch (_e) {
+            likeBtn.disabled = false;
+          }
+        });
+        this.els.workshopList.appendChild(card);
+      });
+    }
+
     async _loadWorkshopPlaza() {
       if (!this.els.workshopList || !this.game.account) return;
-      const sort = this.els.workshopSortSelect ? this.els.workshopSortSelect.value : 'hot';
+      const rawSort = this.els.workshopSortSelect ? this.els.workshopSortSelect.value : 'hot';
+      const rpcSort = rawSort === 'likes' ? 'hot' : rawSort;
       this.els.workshopList.innerHTML = '<div class="empty-inbox">正在拉取全服创意工坊地图…</div>';
       try {
-        const levels = await this.game.account.fetchWorkshopLevelsAsync(sort);
+        const levels = await this.game.account.fetchWorkshopLevelsAsync(rpcSort);
         this.workshopLevelsCache = levels.slice();
         this._markWorkshopSeen(levels);
         this._populateLiveWorkshopOptions();
         this._renderWeeklyWorkshopBanner(levels);
-        if (!levels.length) {
-          this.els.workshopList.innerHTML =
-            '<div class="empty-inbox">工坊广场还没有地图！点击上方「⚒ 绘制与发布新图」成为全服第一位架构师吧！</div>';
-          return;
-        }
-        this.els.workshopList.innerHTML = '';
-        levels.forEach((lv) => {
-          const rate = lv.plays > 0 ? Math.round((lv.clears / lv.plays) * 100) : 100;
-          const card = document.createElement('div');
-          card.className = 'workshop-card' + (lv.featured ? ' is-featured' : '');
-          card.innerHTML = `
-            <canvas class="workshop-thumb" width="240" height="90"></canvas>
-            <div class="workshop-card-top">
-              <strong class="workshop-title">${lv.title}</strong>
-              ${lv.featured ? '<span class="workshop-featured-badge">★ 官方精选</span>' : `<span class="char-tag">通关率 ${rate}%</span>`}
-            </div>
-            <div class="workshop-meta">
-              <span>作者：${lv.author_name}${lv.featured ? ` · 通关率 ${rate}%` : ''}</span>
-              <span>最速：${lv.best_time != null ? lv.best_time + 's (' + (lv.best_player || '-') + ')' : '--'}</span>
-            </div>
-            <div class="workshop-foot">
-              <span class="workshop-stats">▶ ${lv.plays} · ♥ <em data-like-cnt>${lv.likes}</em></span>
-              <div class="workshop-actions">
-                <button class="btn btn-ghost btn-sm" type="button" data-like-id="${lv.id}" title="点赞">♥</button>
-                <button class="btn btn-ghost btn-sm" type="button" data-remix-id="${lv.id}" title="导入编辑器二次创作">⚒ 二创</button>
-                <button class="btn btn-secondary btn-sm" type="button" data-race-id="${lv.id}" title="以本图创建好友联机竞速房">⚡ 联机</button>
-                <button class="btn btn-primary btn-sm" type="button" data-play-id="${lv.id}">▶ 试玩</button>
-              </div>
-            </div>
-          `;
-          const thumbCanvas = card.querySelector('.workshop-thumb');
-          if (thumbCanvas && GS.CustomLevelCodec && GS.CustomLevelCodec.renderThumbnail) {
-            const shareCode = lv.share_code;
-            const paintThumb = () => {
-              try {
-                const parsedThumb = GS.CustomLevelCodec.decodeShareCode(shareCode);
-                GS.CustomLevelCodec.renderThumbnail(thumbCanvas, parsedThumb.matrix);
-              } catch (_thumbErr) {
-                // fallback dark canvas
-              }
-            };
-            if (typeof requestAnimationFrame === 'function') requestAnimationFrame(paintThumb);
-            else paintThumb();
-          }
-          card.querySelector('[data-play-id]').addEventListener('click', () => {
-            try {
-              this.game.audio.playUiClick();
-              const parsed = GS.CustomLevelCodec.decodeShareCode(lv.share_code);
-              const def = GS.CustomLevelCodec.matrixToLevelDef(lv.title || parsed.title, parsed.matrix);
-              this.game.account.recordWorkshopRunAsync(lv.id, false, null, '').catch(() => {});
-              this.game.startCustomLevel(def, { shareCode: lv.share_code, workshopId: lv.id });
-            } catch (err) {
-              this.showToast('地图解析失败：' + err.message, 'danger');
-            }
-          });
-          card.querySelector('[data-remix-id]').addEventListener('click', () => {
-            try {
-              this.game.audio.playUiClick();
-              const parsed = this.editor.importCode(lv.share_code);
-              const remixTitle = (lv.title || parsed.title || '工坊地图').slice(0, 15) + '·改';
-              this.editor.setTitle(remixTitle);
-              if (this.els.editorTitle) this.els.editorTitle.value = remixTitle;
-              this._switchWorkshopTab('editor');
-              this.showToast(`已导入「${lv.title}」，现在可以自由修改并二创发布！`);
-            } catch (err) {
-              this.showToast('导入失败：' + err.message, 'danger');
-            }
-          });
-          card.querySelector('[data-race-id]').addEventListener('click', async () => {
-            this.game.audio.playUiClick();
-            try {
-              this.showToast(`正在以「${lv.title}」创建实时联机竞速房…`);
-              const snap = await this.game.createLiveRoomAsync(-1, {
-                id: lv.id,
-                title: lv.title,
-                shareCode: lv.share_code,
-              });
-              this.openLiveRoomModal();
-              this.onRealtimeState(snap);
-              this.showToast(`联机房 ${snap.roomCode} 已创建！赛道：${lv.title}`);
-            } catch (err) {
-              this.showToast(err.message || '创建联机房失败', 'danger');
-            }
-          });
-          const likeBtn = card.querySelector('[data-like-id]');
-          likeBtn.addEventListener('click', async () => {
-            if (likeBtn.disabled) return;
-            likeBtn.disabled = true;
-            this.game.audio.playUiClick();
-            try {
-              const newLikes = await this.game.account.likeWorkshopLevelAsync(lv.id);
-              const cntEl = card.querySelector('[data-like-cnt]');
-              if (cntEl) cntEl.textContent = String(newLikes);
-              likeBtn.textContent = '♥✓';
-            } catch (_e) {
-              likeBtn.disabled = false;
-            }
-          });
-          this.els.workshopList.appendChild(card);
-        });
+        this._renderWorkshopPlazaCards();
       } catch (_err) {
         this.els.workshopList.innerHTML =
           '<div class="empty-inbox">云端创意工坊暂时无法连接，可切换到「绘制与发布新图」离线创作并使用分享码！</div>';

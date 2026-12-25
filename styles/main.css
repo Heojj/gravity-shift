@@ -4427,3 +4427,112 @@ kbd {
     grid-template-columns: repeat(4, minmax(0, 1fr));
   }
 }
+
+/* v3.1.5 Workshop 4.0 Search, Favorites, Anti-Spam Likes & Gold Creators Board */
+.workshop-toolbar {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  margin-bottom: 12px;
+}
+
+.workshop-filter-bar {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.workshop-search-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.workshop-search-input {
+  flex: 1 1 180px;
+  min-width: 140px;
+  padding: 7px 11px;
+  font-size: 13px;
+}
+
+.workshop-author-btn {
+  background: none;
+  border: 0;
+  padding: 0;
+  color: #7dd3fc;
+  cursor: pointer;
+  font: inherit;
+  text-decoration: underline dotted rgba(125, 211, 252, 0.45);
+}
+
+.workshop-author-btn:hover {
+  color: #e0f2fe;
+}
+
+.btn-ws-fav.is-fav {
+  color: #fbbf24;
+  border-color: rgba(251, 191, 36, 0.55);
+  background: rgba(245, 158, 11, 0.14);
+}
+
+.btn-ws-like.is-liked {
+  color: #fb7185;
+  border-color: rgba(244, 63, 94, 0.52);
+  background: rgba(244, 63, 94, 0.14);
+}
+
+.workshop-creators-board {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin-bottom: 14px;
+}
+
+.creator-row-card {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 11px 14px;
+  border-radius: 12px;
+  background: rgba(12, 22, 44, 0.78);
+  border: 1px solid rgba(56, 189, 248, 0.22);
+  flex-wrap: wrap;
+}
+
+.creator-row-card.is-top {
+  border-color: rgba(251, 191, 36, 0.48);
+  background: linear-gradient(135deg, rgba(16, 26, 52, 0.88), rgba(52, 34, 12, 0.32));
+}
+
+.creator-row-left {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-width: 0;
+}
+
+.creator-rank-pill {
+  min-width: 30px;
+  text-align: center;
+  font-weight: 800;
+  font-size: 13px;
+  color: #fde68a;
+}
+
+.creator-meta-block {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.creator-meta-block strong {
+  font-size: 14px;
+  color: #f8fafc;
+}
+
+.creator-meta-block span {
+  font-size: 11px;
+  color: #94a3b8;
+}

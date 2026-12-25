@@ -62,6 +62,8 @@
       loginBonusClaimed: false,
       checkIn: { daysClaimed: 0, lastClaimDate: null, totalCheckIns: 0 },
       referral: { invitedBy: null, referredCount: 0 },
+      workshopFavorites: [],
+      workshopLiked: [],
     };
   }
 
@@ -150,6 +152,14 @@
           invitedBy: curR.invitedBy || blob.referral.invitedBy || null,
           referredCount: Math.max(curR.referredCount || 0, Number(blob.referral.referredCount) || 0),
         };
+      }
+      if (Array.isArray(blob.workshopFavorites)) {
+        const mergedFav = new Set([...(this.data.workshopFavorites || []), ...blob.workshopFavorites.map(Number).filter(Boolean)]);
+        this.data.workshopFavorites = Array.from(mergedFav).slice(0, 120);
+      }
+      if (Array.isArray(blob.workshopLiked)) {
+        const mergedLikes = new Set([...(this.data.workshopLiked || []), ...blob.workshopLiked.map(Number).filter(Boolean)]);
+        this.data.workshopLiked = Array.from(mergedLikes).slice(0, 200);
       }
       if (blob.weeklyWorkshop && typeof blob.weeklyWorkshop === 'object') {
         const curW = this.getWeeklyWorkshopStats();
@@ -321,6 +331,12 @@
                   referredCount: Number(parsed.referral.referredCount) || 0,
                 }
               : { invitedBy: null, referredCount: 0 },
+          workshopFavorites: Array.isArray(parsed.workshopFavorites)
+            ? parsed.workshopFavorites.map(Number).filter(Boolean).slice(0, 120)
+            : [],
+          workshopLiked: Array.isArray(parsed.workshopLiked)
+            ? parsed.workshopLiked.map(Number).filter(Boolean).slice(0, 200)
+            : [],
         };
       } catch (_err) {
         return createEmptySave();
@@ -650,6 +666,53 @@
       const xpRes = this.addSeasonXp(150);
       this.save();
       return Object.assign({ ok: true, inviterCode: clean, xpGain: 150 }, xpRes);
+    }
+
+    getWorkshopFavorites() {
+      if (!Array.isArray(this.data.workshopFavorites)) this.data.workshopFavorites = [];
+      return this.data.workshopFavorites;
+    }
+
+    isWorkshopFavorite(levelId) {
+      const num = Number(levelId);
+      if (!num) return false;
+      return this.getWorkshopFavorites().includes(num);
+    }
+
+    toggleWorkshopFavorite(levelId) {
+      const num = Number(levelId);
+      if (!num) return false;
+      const list = this.getWorkshopFavorites();
+      const idx = list.indexOf(num);
+      let favorited = false;
+      if (idx >= 0) {
+        list.splice(idx, 1);
+        favorited = false;
+      } else {
+        list.unshift(num);
+        if (list.length > 120) list.length = 120;
+        favorited = true;
+      }
+      this.save();
+      return favorited;
+    }
+
+    hasLikedWorkshop(levelId) {
+      const num = Number(levelId);
+      if (!num) return false;
+      if (!Array.isArray(this.data.workshopLiked)) this.data.workshopLiked = [];
+      return this.data.workshopLiked.includes(num);
+    }
+
+    markWorkshopLiked(levelId) {
+      const num = Number(levelId);
+      if (!num) return false;
+      if (!Array.isArray(this.data.workshopLiked)) this.data.workshopLiked = [];
+      if (this.data.workshopLiked.includes(num)) return false;
+      this.data.workshopLiked.unshift(num);
+      if (this.data.workshopLiked.length > 200) this.data.workshopLiked.length = 200;
+      this.save();
+      return true;
     }
 
     unlockAchievement(id) {
