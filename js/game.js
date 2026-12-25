@@ -654,7 +654,7 @@
     startBossRush() {
       this.mode = 'BOSS_RUSH';
       this.bossRushState = {
-        stages: [9, 12, 15], // Level 10 (AEGIS-IX) -> Level 13 (SINGULARITY-Ω) -> Level 16 (HYPERION-Σ)
+        stages: [9, 12, 15, 18], // Level 10 (AEGIS-IX) -> 13 (SINGULARITY-Ω) -> 16 (HYPERION-Σ) -> 19 (CHRONOS-∞)
         stageIdx: 0,
         stageTimes: [],
         totalTime: 0,
@@ -685,9 +685,10 @@
       this._launchWorld(def, world);
       if (this.ui && this.ui.showToast) {
         const toastLabels = [
-          '☠ Boss 连战 [1/3]：直面 AEGIS-IX 零界核心！',
-          '☠ Boss 连战 [2/3]：终极相位核心 SINGULARITY-Ω！',
-          '☠ Boss 连战 [3/3]：多阶段共振塔主 HYPERION-Σ！',
+          '☠ Boss 连战 [1/4]：直面 AEGIS-IX 零界核心！',
+          '☠ Boss 连战 [2/4]：终极相位核心 SINGULARITY-Ω！',
+          '☠ Boss 连战 [3/4]：多阶段共振塔主 HYPERION-Σ！',
+          '☠ Boss 连战 [4/4]：时空棱镜主宰 CHRONOS-∞！',
         ];
         this.ui.showToast(toastLabels[stageIdx] || toastLabels[0], 'danger');
       }
@@ -1411,6 +1412,10 @@
             if (this.particles.spawnWindGust) this.particles.spawnWindGust(ev.x, ev.y, ev.fx, ev.fy);
             if (this.audio.playWindWhoosh) this.audio.playWindWhoosh();
             break;
+          case 'chrono_enter':
+            if (this.audio.playFluxRing) this.audio.playFluxRing();
+            this.chromaticFlash = Math.max(this.chromaticFlash, 0.35);
+            break;
           case 'resonance_tick':
             if (this.audio.playResonanceTick) this.audio.playResonanceTick(ev.remaining);
             break;
@@ -1682,7 +1687,12 @@
       }
       if (this.mode === 'BOSS_RUSH' && this.bossRushState) {
         const br = this.bossRushState;
-        const stageNames = ['Boss 连战 1/3 · AEGIS-IX', 'Boss 连战 2/3 · SINGULARITY-Ω', 'Boss 连战 3/3 · HYPERION-Σ'];
+        const stageNames = [
+          'Boss 连战 1/4 · AEGIS-IX',
+          'Boss 连战 2/4 · SINGULARITY-Ω',
+          'Boss 连战 3/4 · HYPERION-Σ',
+          'Boss 连战 4/4 · CHRONOS-∞',
+        ];
         br.stageTimes.push(Number(result.time.toFixed(2)));
         // Submit per-stage Boss Rush WR ghost automatically
         this._captureLastRunAndSubmitWr(result, stageNames[br.stageIdx] || 'Boss 连战');
@@ -1695,10 +1705,10 @@
           this._launchBossRushStage(br.stageIdx);
           return;
         }
-        const combinedRank = br.totalDeaths === 0 && br.totalTime <= 115 ? 'S' : br.totalDeaths <= 4 ? 'A' : br.totalDeaths <= 9 ? 'B' : 'C';
+        const combinedRank = br.totalDeaths === 0 && br.totalTime <= 155 ? 'S' : br.totalDeaths <= 5 ? 'A' : br.totalDeaths <= 11 ? 'B' : 'C';
         const rushResult = {
           levelId: 999,
-          levelName: 'Boss 连战 · AEGIS-IX + SINGULARITY-Ω + HYPERION-Σ',
+          levelName: 'Boss 连战 · AEGIS-IX + SINGULARITY-Ω + HYPERION-Σ + CHRONOS-∞',
           score: br.totalScore,
           time: br.totalTime,
           deaths: br.totalDeaths,
@@ -1909,6 +1919,8 @@
       if (result.levelId === 13) this.unlockAchievement('omega_ascendant');
       if (result.levelId === 14) this.unlockAchievement('wind_surfer');
       if (result.levelId === 16) this.unlockAchievement('hyperion_breaker');
+      if (result.levelId === 17) this.unlockAchievement('chrono_walker');
+      if (result.levelId === 19) this.unlockAchievement('chronos_slayer');
       if (result.deaths === 0) this.unlockAchievement('flawless_run');
       if (result.rank === 'S') this.unlockAchievement('s_rank_master');
       const totalRelics = this.storage.getTotalRelics();

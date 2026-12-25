@@ -10,6 +10,23 @@
     return { x: r.x - pad, y: r.y - pad, w: r.w + pad * 2, h: r.h + pad * 2 };
   }
 
+  function pointSegmentDistSq(px, py, x1, y1, x2, y2) {
+    const dx = x2 - x1;
+    const dy = y2 - y1;
+    const lenSq = dx * dx + dy * dy;
+    if (lenSq <= 0.0001) {
+      const ex = px - x1;
+      const ey = py - y1;
+      return ex * ex + ey * ey;
+    }
+    const t = Math.max(0, Math.min(1, ((px - x1) * dx + (py - y1) * dy) / lenSq));
+    const cx = x1 + t * dx;
+    const cy = y1 + t * dy;
+    const ex = px - cx;
+    const ey = py - cy;
+    return ex * ex + ey * ey;
+  }
+
   class PhysicsEngine {
     /**
      * Create a fresh runtime world from a level blueprint.
@@ -257,6 +274,35 @@
         entered: false,
       }));
 
+      // v3.4 Chapter 6: Chrono Stasis Fields (slows world hazards/lasers/drones/saws/prisms/boss to 0.36x!)
+      const chronoZones = (levelDef.chronoZones || []).map((cz, idx) => ({
+        id: 'chrono_' + idx,
+        x: cz.x * T,
+        y: cz.y * T,
+        w: (cz.w || 4) * T,
+        h: (cz.h || 4) * T,
+        slowFactor: cz.slowFactor || 0.36,
+        entered: false,
+      }));
+
+      // v3.4 Chapter 6: Rotating / Refracting Mirror Prism Lasers
+      const prismBeams = (levelDef.prismBeams || []).map((pb, idx) => ({
+        id: 'prism_' + idx,
+        x: pb.x * T,
+        y: pb.y * T,
+        length: (pb.length || 4.2) * T,
+        arms: Math.max(1, Math.min(4, pb.arms || 2)),
+        baseAngle: pb.baseAngle != null ? pb.baseAngle : pb.phase || 0,
+        angle: pb.baseAngle != null ? pb.baseAngle : pb.phase || 0,
+        rotSpeed: pb.rotSpeed !== undefined ? pb.rotSpeed : 0.85,
+        swingAmp: pb.swingAmp || 0,
+        period: pb.period || 0,
+        onDuration: pb.onDuration || 2.2,
+        phase: pb.phase || 0,
+        active: true,
+        warning: false,
+      }));
+
       // v2.6 Chapter 4: Gravity Phase Blocks (polarity 1 = cyan solid in normal G; -1 = purple solid in inverted G)
       const initG = levelDef.spawn && levelDef.spawn.gravityDir === -1 ? -1 : 1;
       const phaseBlocks = (levelDef.phaseBlocks || []).map((pb, idx) => {
@@ -289,6 +335,9 @@
             name: levelDef.boss.name || 'AEGIS-IX // 零界核心',
             style: levelDef.boss.style || 'aegis',
             spreadPhase: Boolean(levelDef.boss.spreadPhase),
+            prismPhase: Boolean(levelDef.boss.prismPhase),
+            prismAngle: 0,
+            prismLength: (levelDef.boss.prismLength || 5.4) * T,
             anchorX: levelDef.boss.x * T,
             anchorY: levelDef.boss.y * T,
             x: levelDef.boss.x * T,
@@ -377,6 +426,10 @@
         crumblePlatforms,
         gravityZones,
         windZones,
+        chronoZones,
+        prismBeams,
+        chronoActive: false,
+        chronoScale: 1.0,
         phaseBlocks,
         gravityPulse,
         boss,
@@ -469,6 +522,9 @@
       }
       for (const gz of world.gravityZones) gz.triggered = false;
       for (const wz of world.windZones || []) wz.entered = false;
+      for (const cz of world.chronoZones || []) cz.entered = false;
+      world.chronoActive = false;
+      world.chronoScale = 1.0;
       for (const sw of world.switches || []) {
         if (sw.duration > 0) {
           sw.activated = false;
@@ -539,7 +595,28 @@
       if (p.dead) return events;
 
       const mut = world.mutatorMap || {};
-      const worldDt = mut.hyper_speed ? dt * 1.22 : dt;
+      // v3.4.0 Chapter 6: Chrono Stasis Field detection (slows world hazards to 0.36x while keeping player responsive!)
+      let inChrono = false;
+      let chronoFactor = 1.0;
+      for (const cz of world.chronoZones || []) {
+        if (aabbOverlap(p, cz)) {
+          inChrono = true;
+          chronoFactor = Math.min(chronoFactor, cz.slowFactor || 0.36);
+          if (!cz.entered) {
+            cz.entered = true;
+            p.airFlipsLeft = p.maxAirFlips || 1;
+            events.push({ type: 'chrono_enter', x: p.x + p.w * 0.5, y: p.y + p.h * 0.5 });
+          }
+        } else {
+          cz.entered = false;
+        }
+      }
+      world.chronoActive = inChrono;
+      const targetScale = inChrono ? chronoFactor : 1.0;
+      world.chronoScale = (world.chronoScale || 1.0) + (targetScale - (world.chronoScale || 1.0)) * Math.min(1, dt * 14);
+      const hazardScale = inChrono ? chronoFactor : 1.0;
+      const worldDt = (mut.hyper_speed ? dt * 1.22 : dt) * hazardScale;
+      const hazardDt = dt * hazardScale;
       world.time += worldDt;
       world.levelElapsed += dt;
       if (world.comboTimer > 0) {
@@ -565,15 +642,40 @@
         const t = 0.5 - 0.5 * Math.cos(world.time * d.speed + d.phase);
         d.x = d.startX + (d.endX - d.startX) * t;
         d.y = d.startY + (d.endY - d.startY) * t;
-        d.angle += dt * 3.2;
+        d.angle += hazardDt * 3.2;
       }
 
       for (const saw of world.saws || []) {
-        saw.angle += dt * saw.spinSpeed;
+        saw.angle += hazardDt * saw.spinSpeed;
         if (saw.orbitRadius > 0) {
           const a = world.time * saw.orbitSpeed + saw.phase;
           saw.x = saw.anchorX + Math.cos(a) * saw.orbitRadius;
           saw.y = saw.anchorY + Math.sin(a) * saw.orbitRadius;
+        }
+      }
+
+      // 1b. v3.4.0 Chapter 6: Update Rotating / Refracting Mirror Prism Lasers
+      for (const pb of world.prismBeams || []) {
+        pb.angle =
+          pb.swingAmp > 0
+            ? pb.baseAngle + Math.sin(world.time * pb.rotSpeed + pb.phase) * pb.swingAmp
+            : pb.baseAngle + world.time * pb.rotSpeed;
+        if (pb.period > 0) {
+          const cycle = (world.time + pb.phase) % pb.period;
+          const warnWindow = 0.5;
+          if (cycle < pb.onDuration) {
+            pb.active = true;
+            pb.warning = false;
+          } else if (cycle > pb.period - warnWindow) {
+            pb.active = false;
+            pb.warning = true;
+          } else {
+            pb.active = false;
+            pb.warning = false;
+          }
+        } else {
+          pb.active = true;
+          pb.warning = false;
         }
       }
 
@@ -732,14 +834,14 @@
         b.y = b.anchorY + Math.sin(world.time * 2.1 * rage) * 58;
 
         if (b.active) {
-          // Aimed plasma orbs (HYPERION-Σ unlocks twin spread in Phase 2 and triple fan in Phase 3!)
-          b.fireTimer -= dt * rage;
+          // Aimed plasma orbs (HYPERION-Σ & CHRONOS-∞ scale spread fan as HP drops!)
+          b.fireTimer -= hazardDt * rage;
           if (b.fireTimer <= 0) {
             b.fireTimer = b.firePeriod;
             const dx = p.x + p.w * 0.5 - b.x;
             const dy = p.y + p.h * 0.5 - b.y;
             const baseAngle = Math.atan2(dy, dx);
-            const spd = 235 + (b.maxHp - b.hp) * 24;
+            const spd = 235 + (b.maxHp - b.hp) * 20;
             let angles = [0];
             if (b.spreadPhase) {
               if (b.hp <= 1) angles = [-0.28, 0, 0.28];
@@ -758,22 +860,27 @@
             }
           }
 
+          if (b.prismPhase) {
+            const pSpeed = 0.55 + (b.maxHp - b.hp) * 0.12;
+            b.prismAngle = (b.prismAngle || 0) + hazardDt * pSpeed;
+          }
+
           // Locked core sweep laser (1.15s telegraph -> 0.65s active beam)
           if (b.beam.state === 'idle') {
-            b.laserTimer -= dt * (0.9 + (b.maxHp - b.hp) * 0.18);
+            b.laserTimer -= hazardDt * (0.9 + (b.maxHp - b.hp) * 0.16);
             if (b.laserTimer <= 0) {
               b.beam.state = 'warning';
               b.beam.timer = 1.15;
               b.beam.y = p.y + p.h * 0.5;
             }
           } else if (b.beam.state === 'warning') {
-            b.beam.timer -= dt;
+            b.beam.timer -= hazardDt;
             if (b.beam.timer <= 0) {
               b.beam.state = 'firing';
               b.beam.timer = 0.65;
             }
           } else if (b.beam.state === 'firing') {
-            b.beam.timer -= dt;
+            b.beam.timer -= hazardDt;
             if (b.beam.timer <= 0) {
               b.beam.state = 'idle';
               b.laserTimer = b.laserPeriod;
@@ -784,9 +891,9 @@
         // Advance boss projectiles
         for (let i = b.projectiles.length - 1; i >= 0; i--) {
           const pr = b.projectiles[i];
-          pr.life -= dt;
-          pr.x += pr.vx * dt;
-          pr.y += pr.vy * dt;
+          pr.life -= hazardDt;
+          pr.x += pr.vx * hazardDt;
+          pr.y += pr.vy * hazardDt;
           const pBox = { x: pr.x - 5, y: pr.y - 5, w: 10, h: 10 };
           const hitWall = world.solids.some((s) => aabbOverlap(pBox, s));
           if (pr.life <= 0 || hitWall) {
@@ -1524,6 +1631,22 @@
             }
           }
         }
+        if (!hitReason) {
+          for (const pb of world.prismBeams || []) {
+            if (!pb.active) continue;
+            const stepA = (Math.PI * 2) / pb.arms;
+            for (let k = 0; k < pb.arms; k++) {
+              const a = pb.angle + k * stepA;
+              const x2 = pb.x + Math.cos(a) * pb.length;
+              const y2 = pb.y + Math.sin(a) * pb.length;
+              if (pointSegmentDistSq(pxCenter, pyCenter, pb.x, pb.y, x2, y2) <= 13 * 13) {
+                hitReason = 'prism_beam';
+                break;
+              }
+            }
+            if (hitReason) break;
+          }
+        }
         if (!hitReason && world.boss && !world.boss.defeated && world.boss.active) {
           const b = world.boss;
           for (const pr of b.projectiles) {
@@ -1537,6 +1660,22 @@
             const beamBox = { x: b.beam.x1, y: b.beam.y - 9, w: b.beam.x2 - b.beam.x1, h: 18 };
             if (aabbOverlap(hurtbox, beamBox)) {
               hitReason = 'boss_beam';
+            }
+          }
+          if (!hitReason && b.prismPhase) {
+            const armCount = b.hp <= 2 ? 3 : 2;
+            const stepA = (Math.PI * 2) / armCount;
+            const len = b.prismLength || 210;
+            for (let k = 0; k < armCount; k++) {
+              const a = (b.prismAngle || 0) + k * stepA;
+              const x1 = b.x + Math.cos(a) * 38;
+              const y1 = b.y + Math.sin(a) * 38;
+              const x2 = b.x + Math.cos(a) * len;
+              const y2 = b.y + Math.sin(a) * len;
+              if (pointSegmentDistSq(pxCenter, pyCenter, x1, y1, x2, y2) <= 13 * 13) {
+                hitReason = 'boss_prism';
+                break;
+              }
             }
           }
         }

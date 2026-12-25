@@ -252,13 +252,49 @@
         tileEdge: '#fbbf24',
         pillar: 'rgba(54, 18, 46, 0.76)',
       },
+      {
+        name: 'SECTOR 17 // CHRONO RIFT',
+        bgTop: '#040a1a',
+        bgBottom: '#0c1c36',
+        grid: 'rgba(56, 189, 248, 0.095)',
+        accent: '#38bdf8',
+        accentAlt: '#fde047',
+        tileFill: '#0e1b34',
+        tileInner: '#172b52',
+        tileEdge: '#38bdf8',
+        pillar: 'rgba(18, 36, 72, 0.72)',
+      },
+      {
+        name: 'SECTOR 18 // VOID PRISM',
+        bgTop: '#07041a',
+        bgBottom: '#1c0b38',
+        grid: 'rgba(129, 140, 248, 0.1)',
+        accent: '#818cf8',
+        accentAlt: '#22d3ee',
+        tileFill: '#150f36',
+        tileInner: '#231954',
+        tileEdge: '#a5b4fc',
+        pillar: 'rgba(38, 22, 78, 0.74)',
+      },
+      {
+        name: 'SECTOR 19 // CHRONOS INFINITY',
+        bgTop: '#050314',
+        bgBottom: '#1b1136',
+        grid: 'rgba(250, 204, 21, 0.1)',
+        accent: '#fde047',
+        accentAlt: '#38bdf8',
+        tileFill: '#14122e',
+        tileInner: '#221e4d',
+        tileEdge: '#fde047',
+        pillar: 'rgba(34, 26, 74, 0.78)',
+      },
     ],
   };
 
-  GS.APP_VERSION = '3.3.0';
+  GS.APP_VERSION = '3.4.0';
   GS.APP_VERSIONS = {
-    desktop: '3.3.0',
-    mobile: '3.3.0',
+    desktop: '3.4.0',
+    mobile: '3.4.0',
   };
 
   // v3.2.0 Optional Hardcore Mutators (stacked multiplier capped at x2.00)

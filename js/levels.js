@@ -2085,6 +2085,381 @@
     };
   }
 
+  // =========================================================================
+  // LEVEL 17: 时序裂隙 (Chrono Rift) — Chapter 6 Opening: Chrono Stasis Fields!
+  // Enter cyan-gold Chrono Stasis Fields to slow hazards/lasers/saws to 0.36x
+  // =========================================================================
+  function buildLevel17() {
+    const g = createGrid(104, 17).border(true, true);
+    g.fill(1, 15, 102, 16, '#');
+    g.fill(1, 0, 102, 1, '#');
+
+    // Chamber 1: Intro Chrono Stasis Field through rapid timed lasers (cols 10..27)
+    g.fill(16, 2, 16, 8, '#');
+    g.fill(22, 8, 22, 14, '#');
+
+    // Chamber 2: Chrono Field + Fast Orbital Saw Pit (cols 32..51)
+    g.clear(34, 15, 49, 15);
+    g.fill(42, 2, 42, 6, '#');
+
+    // Chamber 3: Dual Chrono Fields + Updraft + Drone Gauntlet (cols 56..77)
+    g.clear(58, 15, 74, 15);
+    g.fill(66, 9, 66, 14, '#');
+
+    // Chamber 4: Chrono Phase Finale Sprint (cols 82..96)
+    g.clear(83, 15, 95, 15);
+    g.fill(90, 2, 90, 7, '#');
+
+    return {
+      id: 17,
+      code: 'SECTOR 17',
+      name: '时序裂隙',
+      subtitle: 'Chrono Rift',
+      description: '第六章开启：踏入「时间减速力场」将全局激光、旋刃与无人机放缓至 0.36× 子弹时间，借时差穿针引线！',
+      themeIndex: 16,
+      parTime: 92,
+      spawn: { x: 2, y: 14, gravityDir: 1 },
+      portal: { x: 99, y: 13 },
+      grid: g.build(),
+      hints: [
+        { x: 9.5, y: 11.8, text: '第六章 · 踏入青金「时间减速力场」，机关骤降至 0.36× 慢动作！' },
+        { x: 34.5, y: 11.2, text: '借时间减速优雅穿越高速轨道旋刃与弹射球连段！' },
+        { x: 60.5, y: 11.5, text: '上升风洞顶端藏有第六章隐藏数据核心 ◆' },
+      ],
+      platforms: [],
+      crumblePlatforms: [
+        { x: 38.5, y: 11.8, w: 3.0, h: 0.48, shakeDur: 0.72, respawnDur: 2.3 },
+      ],
+      phaseBlocks: [
+        { x: 84.5, y: 12.0, w: 3.6, h: 0.7, polarity: 1 },
+        { x: 91.5, y: 6.5, w: 3.6, h: 0.7, polarity: -1 },
+      ],
+      windZones: [
+        { x: 59.0, y: 2.4, w: 4.2, h: 12.6, fx: 0, fy: -2350 },
+      ],
+      chronoZones: [
+        { x: 11.0, y: 2.5, w: 15.0, h: 12.0, slowFactor: 0.36 },
+        { x: 34.0, y: 3.0, w: 15.0, h: 11.5, slowFactor: 0.36 },
+        { x: 63.5, y: 2.5, w: 11.5, h: 12.0, slowFactor: 0.36 },
+        { x: 83.5, y: 3.0, w: 12.0, h: 11.5, slowFactor: 0.36 },
+      ],
+      prismBeams: [],
+      wormholes: [],
+      bumpers: [
+        { x: 45.5, y: 11.2, vx: 290, vy: -290 },
+        { x: 71.5, y: 11.0, vx: 280, vy: -280 },
+      ],
+      saws: [
+        { x: 39.5, y: 7.5, r: 0.52, orbitRadius: 1.8, orbitSpeed: 2.6, phase: 0.2 },
+        { x: 69.5, y: 6.5, r: 0.52, orbitRadius: 1.7, orbitSpeed: -2.5, phase: 1.0 },
+        { x: 89.5, y: 11.0, r: 0.52, orbitRadius: 1.5, orbitSpeed: 2.4, phase: 0.5 },
+      ],
+      gravityZones: [],
+      lasers: [
+        { x: 16.35, y: 9.0, w: 0.3, h: 5.8, period: 1.4, onDuration: 0.72, phase: 0.0 },
+        { x: 22.35, y: 2.2, w: 0.3, h: 5.6, period: 1.4, onDuration: 0.72, phase: 0.7 },
+        { x: 34.1, y: 15.35, w: 15.8, h: 0.35, period: 0 },
+        { x: 58.1, y: 15.35, w: 16.8, h: 0.35, period: 0 },
+        { x: 83.1, y: 15.35, w: 12.8, h: 0.35, period: 0 },
+      ],
+      drones: [
+        { x: 47.0, y: 3.5, endX: 47.0, endY: 8.5, w: 0.75, h: 0.75, speed: 2.3, phase: 0 },
+        { x: 65.0, y: 3.0, endX: 65.0, endY: 7.5, w: 0.75, h: 0.75, speed: 2.4, phase: 0.6 },
+      ],
+      switches: [],
+      gates: [],
+      fluxRings: [
+        { x: 25.0, y: 7.0, boostX: 250 },
+        { x: 75.0, y: 8.5, boostX: 260 },
+      ],
+      boostPads: [],
+      checkpoints: [
+        { x: 29.5, y: 13.5, gravityDir: 1 },
+        { x: 54.0, y: 13.5, gravityDir: 1 },
+        { x: 79.0, y: 13.5, gravityDir: 1 },
+      ],
+      crystals: [
+        { x: 13.5, y: 11.5 },
+        { x: 19.0, y: 11.5 },
+        { x: 24.5, y: 5.0 },
+        { x: 36.5, y: 10.2 },
+        { x: 41.5, y: 10.2 },
+        { x: 46.5, y: 9.2 },
+        { x: 61.0, y: 9.5 },
+        { x: 61.0, y: 5.0 },
+        { x: 68.5, y: 4.5 },
+        { x: 72.5, y: 9.0 },
+        { x: 86.2, y: 10.2 },
+        { x: 93.2, y: 5.0 },
+        { x: 96.5, y: 12.5 },
+      ],
+      relics: [
+        { x: 61.0, y: 2.8 }, // Apex of Chamber 3 updraft
+      ],
+    };
+  }
+
+  // =========================================================================
+  // LEVEL 18: 虚空棱镜 (Void Prism) — Rotating & Refracting Mirror Prism Lasers!
+  // Combines Mirror Prism Beams, Chrono Stasis Fields, Wormholes & Phase Decks
+  // =========================================================================
+  function buildLevel18() {
+    const g = createGrid(108, 17).border(true, true);
+    g.fill(1, 15, 106, 16, '#');
+    g.fill(1, 0, 106, 1, '#');
+
+    // Hall 1: Twin Prism Gallery (cols 10..29)
+    g.clear(12, 15, 27, 15);
+
+    // Hall 2: Chrono-Assisted Triple Prism Chamber (cols 34..56)
+    g.clear(36, 15, 53, 15);
+    g.fill(46, 2, 46, 5, '#');
+
+    // Hall 3: Wormhole Prism Vault + Hidden Relic (cols 61..83)
+    g.fill(71, 2, 71, 11, '#');
+    g.clear(73, 15, 81, 15);
+
+    // Hall 4: Final Twin Prism & Phase Conduit (cols 87..101)
+    g.clear(88, 15, 100, 15);
+
+    return {
+      id: 18,
+      code: 'SECTOR 18',
+      name: '虚空棱镜',
+      subtitle: 'Void Prism',
+      description: '穿越旋转折射的「虚空棱镜激光」阵列，配合时间减速力场、空间虫洞与相位平台开辟生路！',
+      themeIndex: 17,
+      parTime: 100,
+      spawn: { x: 2, y: 14, gravityDir: 1 },
+      portal: { x: 103, y: 13 },
+      grid: g.build(),
+      hints: [
+        { x: 9.5, y: 11.8, text: '留意紫晶「棱镜激光」旋转轨迹，随光束空隙切换重力穿越！' },
+        { x: 35.5, y: 11.2, text: '踏入时间减速力场放慢三叉棱镜转速，安全穿梭中庭！' },
+        { x: 63.0, y: 11.5, text: '穿越配对虫洞绕过隔墙，虫洞出口上方藏有隐藏数据核心 ◆' },
+      ],
+      platforms: [],
+      crumblePlatforms: [
+        { x: 15.0, y: 12.0, w: 3.2, h: 0.48, shakeDur: 0.72, respawnDur: 2.3 },
+        { x: 40.5, y: 11.8, w: 3.2, h: 0.48, shakeDur: 0.72, respawnDur: 2.3 },
+      ],
+      phaseBlocks: [
+        { x: 20.5, y: 6.5, w: 3.6, h: 0.7, polarity: -1 },
+        { x: 89.5, y: 12.0, w: 3.6, h: 0.7, polarity: 1 },
+        { x: 94.5, y: 6.5, w: 3.6, h: 0.7, polarity: -1 },
+      ],
+      windZones: [
+        { x: 64.0, y: 2.5, w: 4.0, h: 12.5, fx: 0, fy: -2350 },
+      ],
+      chronoZones: [
+        { x: 36.5, y: 2.5, w: 16.5, h: 12.0, slowFactor: 0.36 },
+        { x: 88.5, y: 2.5, w: 12.0, h: 12.0, slowFactor: 0.36 },
+      ],
+      prismBeams: [
+        { x: 18.0, y: 8.5, length: 4.0, arms: 2, rotSpeed: 0.9, phase: 0.0 },
+        { x: 25.0, y: 8.5, length: 4.0, arms: 2, rotSpeed: -0.95, phase: 0.8 },
+        { x: 45.0, y: 9.0, length: 4.4, arms: 3, rotSpeed: 1.35, phase: 0.3 },
+        { x: 77.5, y: 8.5, length: 4.0, arms: 2, rotSpeed: 1.0, phase: 0.5, period: 3.4, onDuration: 2.1 },
+        { x: 94.5, y: 9.2, length: 4.3, arms: 3, rotSpeed: -1.45, phase: 0.4 },
+      ],
+      wormholes: [
+        { id: 'wh_18a', pairId: 'prism18', slot: 'A', x: 66.0, y: 4.8, exitVx: 180, exitVy: 0 },
+        { id: 'wh_18b', pairId: 'prism18', slot: 'B', x: 75.5, y: 5.2, exitVx: 220, exitVy: 0 },
+      ],
+      bumpers: [
+        { x: 24.5, y: 12.5, vx: 280, vy: -290 },
+        { x: 50.5, y: 11.2, vx: 295, vy: -280 },
+        { x: 98.5, y: 11.8, vx: 260, vy: -260 },
+      ],
+      saws: [
+        { x: 49.5, y: 5.5, r: 0.5, orbitRadius: 1.3, orbitSpeed: 1.8, phase: 0.4 },
+      ],
+      gravityZones: [],
+      lasers: [
+        { x: 12.1, y: 15.35, w: 15.8, h: 0.35, period: 0 },
+        { x: 36.1, y: 15.35, w: 17.8, h: 0.35, period: 0 },
+        { x: 73.1, y: 15.35, w: 8.8, h: 0.35, period: 0 },
+        { x: 88.1, y: 15.35, w: 12.8, h: 0.35, period: 0 },
+      ],
+      drones: [],
+      switches: [],
+      gates: [],
+      fluxRings: [
+        { x: 53.5, y: 9.0, boostX: 260 },
+        { x: 80.5, y: 8.5, boostX: 250 },
+      ],
+      boostPads: [],
+      checkpoints: [
+        { x: 31.5, y: 13.5, gravityDir: 1 },
+        { x: 58.0, y: 13.5, gravityDir: 1 },
+        { x: 84.5, y: 13.5, gravityDir: 1 },
+      ],
+      crystals: [
+        { x: 16.5, y: 10.2 },
+        { x: 22.0, y: 5.0 },
+        { x: 26.5, y: 10.5 },
+        { x: 39.5, y: 9.8 },
+        { x: 45.0, y: 5.8 },
+        { x: 51.5, y: 9.2 },
+        { x: 66.0, y: 9.5 },
+        { x: 76.5, y: 11.5 },
+        { x: 80.0, y: 10.5 },
+        { x: 91.2, y: 10.2 },
+        { x: 96.2, y: 5.0 },
+        { x: 99.5, y: 10.5 },
+        { x: 101.5, y: 13.5 },
+      ],
+      relics: [
+        { x: 75.5, y: 2.8 }, // Above Wormhole B exit in Hall 3
+      ],
+    };
+  }
+
+  // =========================================================================
+  // LEVEL 19: 永恒核心 (CHRONOS-∞) — Chapter 6 Ultimate Void Prism Boss!
+  // 6-Node Chrono Prism Boss with Rotating Prism Beams, Chrono Stasis Wings & Updrafts
+  // =========================================================================
+  function buildLevel19() {
+    const g = createGrid(116, 19).border(true, true);
+    g.fill(1, 17, 114, 18, '#');
+    g.fill(1, 0, 114, 1, '#');
+
+    // Act 1A: Chrono Prism Approach + Resonance Outer Gate (cols 10..31)
+    g.clear(11, 17, 26, 17);
+    g.fill(30, 2, 30, 12, '#');
+
+    // Act 1B: Void Conduit Corridor (cols 37..54)
+    g.clear(38, 17, 53, 17);
+
+    // Act 2: CHRONOS-∞ Void Prism Boss Arena (cols 61..105)
+    g.fill(106, 2, 106, 12, '#'); // Boss vault bulkhead (gate_chronos_exit at rows 13..16)
+
+    return {
+      id: 19,
+      code: 'SECTOR 19',
+      name: '永恒核心',
+      subtitle: 'CHRONOS-∞ // Void Boss',
+      description: '第六章终极决战：穿越时序棱镜外廊直面时空主宰「CHRONOS-∞」，借双翼减速力场引爆 6 座过载节点！',
+      themeIndex: 18,
+      parTime: 132,
+      spawn: { x: 2, y: 16, gravityDir: 1 },
+      portal: { x: 111, y: 15 },
+      grid: g.build(),
+      hints: [
+        { x: 8.5, y: 13.5, text: '触发定时终端，在时间减速力场掩护下穿梭棱镜冲过外闸！' },
+        { x: 38.5, y: 12.2, text: '借上升气流与弹射球冲入永恒核心决战区！' },
+        { x: 63.0, y: 14.5, text: '双翼时间减速力场可放慢 CHRONOS-∞ 旋转棱镜光束，逐一引爆 6 座节点！' },
+      ],
+      boss: {
+        name: 'CHRONOS-∞ // 时空棱镜核',
+        style: 'chronos',
+        spreadPhase: true,
+        prismPhase: true,
+        prismLength: 5.1,
+        x: 83.5,
+        y: 10.0,
+        triggerX: 60.5,
+        arenaLeft: 61,
+        arenaRight: 106,
+        exitGateId: 'gate_chronos_exit',
+        firePeriod: 2.0,
+        laserPeriod: 4.35,
+        nodes: [
+          { id: 'chr_nw', x: 65.0, y: 2.2, w: 1.1, h: 1.1 },
+          { id: 'chr_sw', x: 71.0, y: 15.85, w: 1.1, h: 1.1 },
+          { id: 'chr_top_l', x: 78.5, y: 2.2, w: 1.1, h: 1.1 },
+          { id: 'chr_top_r', x: 88.5, y: 2.2, w: 1.1, h: 1.1 },
+          { id: 'chr_ne', x: 100.0, y: 2.2, w: 1.1, h: 1.1 },
+          { id: 'chr_se', x: 95.0, y: 15.85, w: 1.1, h: 1.1 },
+        ],
+      },
+      platforms: [],
+      crumblePlatforms: [
+        { x: 39.5, y: 13.2, w: 3.0, h: 0.48, shakeDur: 0.72, respawnDur: 2.3 },
+      ],
+      phaseBlocks: [
+        { x: 19.5, y: 13.5, w: 3.6, h: 0.7, polarity: 1 },
+        // Boss arena dual-polarity staging decks
+        { x: 68.5, y: 11.8, w: 4.0, h: 0.7, polarity: 1 },
+        { x: 74.5, y: 6.8, w: 4.2, h: 0.7, polarity: -1 },
+        { x: 81.5, y: 13.4, w: 4.2, h: 0.7, polarity: 1 },
+        { x: 88.5, y: 6.8, w: 4.2, h: 0.7, polarity: -1 },
+        { x: 94.5, y: 11.8, w: 4.0, h: 0.7, polarity: 1 },
+      ],
+      windZones: [
+        { x: 12.0, y: 3.0, w: 4.2, h: 14.0, fx: 0, fy: -2350 },
+        { x: 43.5, y: 3.0, w: 4.0, h: 14.0, fx: 0, fy: -2350 },
+        // Arena twin lateral updrafts
+        { x: 62.2, y: 2.5, w: 3.4, h: 14.5, fx: 0, fy: -2300 },
+        { x: 101.6, y: 2.5, w: 3.4, h: 14.5, fx: 0, fy: -2300 },
+      ],
+      chronoZones: [
+        { x: 16.5, y: 3.0, w: 10.5, h: 13.0, slowFactor: 0.36 },
+        // Arena twin Chrono Stasis Wings — step in to enter bullet-time against CHRONOS-∞!
+        { x: 66.0, y: 3.0, w: 8.5, h: 13.5, slowFactor: 0.36 },
+        { x: 92.5, y: 3.0, w: 8.5, h: 13.5, slowFactor: 0.36 },
+      ],
+      prismBeams: [
+        { x: 21.5, y: 8.8, length: 4.0, arms: 2, rotSpeed: 1.25, phase: 0.2 },
+      ],
+      wormholes: [],
+      bumpers: [
+        { x: 49.5, y: 11.8, vx: 300, vy: -300 },
+        { x: 72.5, y: 14.0, vx: 0, vy: -460 },
+        { x: 94.0, y: 14.0, vx: 0, vy: -460 },
+      ],
+      saws: [
+        { x: 49.0, y: 6.2, r: 0.5, orbitRadius: 1.5, orbitSpeed: 1.65, phase: 0.2 },
+      ],
+      gravityZones: [],
+      lasers: [
+        { x: 11.1, y: 17.35, w: 15.8, h: 0.35, period: 0 },
+        { x: 38.1, y: 17.35, w: 15.8, h: 0.35, period: 0 },
+      ],
+      drones: [],
+      switches: [
+        { id: 'sw_19_1', x: 8.5, y: 16.1, targetGateId: 'rg_19_1', duration: 8.2 },
+      ],
+      gates: [
+        { id: 'rg_19_1', x: 30.25, y: 13, w: 0.5, h: 4, hazard: true },
+        { id: 'gate_chronos_exit', x: 106.25, y: 13, w: 0.5, h: 4, hazard: true },
+      ],
+      fluxRings: [
+        { x: 26.5, y: 10.5, boostX: 260 },
+        { x: 70.5, y: 7.5, boostX: 0 },
+        { x: 83.5, y: 5.5, boostX: 0 },
+        { x: 96.5, y: 7.5, boostX: 0 },
+      ],
+      boostPads: [
+        { x: 66.8, y: 16.55, w: 1.4, h: 0.45, vx: 0, vy: -640 },
+        { x: 98.5, y: 16.55, w: 1.4, h: 0.45, vx: 0, vy: -640 },
+      ],
+      checkpoints: [
+        { x: 32.5, y: 15.5, gravityDir: 1 },
+        { x: 58.5, y: 15.5, gravityDir: 1 },
+      ],
+      crystals: [
+        { x: 14.0, y: 10.5 },
+        { x: 21.5, y: 12.0 },
+        { x: 25.5, y: 14.5 },
+        { x: 41.0, y: 11.2 },
+        { x: 45.5, y: 8.5 },
+        { x: 51.0, y: 9.8 },
+        { x: 64.0, y: 9.5 },
+        { x: 70.5, y: 9.8 },
+        { x: 76.5, y: 5.0 },
+        { x: 83.5, y: 11.4 },
+        { x: 90.5, y: 5.0 },
+        { x: 96.5, y: 9.8 },
+        { x: 103.2, y: 9.5 },
+        { x: 108.5, y: 15.0 },
+      ],
+      relics: [
+        { x: 83.5, y: 3.8 }, // Crown above CHRONOS-∞ core!
+      ],
+    };
+  }
+
   GS.LEVELS = [
     buildLevel1(),
     buildLevel2(),
@@ -2102,5 +2477,8 @@
     buildLevel14(),
     buildLevel15(),
     buildLevel16(),
+    buildLevel17(),
+    buildLevel18(),
+    buildLevel19(),
   ];
 })(typeof window !== 'undefined' ? window : globalThis);

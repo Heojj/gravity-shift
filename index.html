@@ -8,7 +8,7 @@
   <meta name="apple-mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
   <meta name="apple-mobile-web-app-title" content="零界引力" />
-  <meta name="description" content="GRAVITY SHIFT · 零界引力 — 免费科幻反重力 2D 平台跳跃游戏。一键反转天地穿梭激光防线，包含 16 大主线关卡、5 大章节、三核 Boss 决战、硬核变异因子、Boss Rush 全服竞速榜、实时同屏联机与创意工坊 4.0，电脑手机浏览器即点即玩！" />
+  <meta name="description" content="GRAVITY SHIFT · 零界引力 — 免费科幻反重力 2D 平台跳跃游戏。一键反转天地穿梭激光防线，包含 19 大主线关卡、6 大章节、四核 Boss 决战、时间减速力场、棱镜折射光束、硬核变异因子、第二赛季通行证与创意工坊 4.5，电脑手机浏览器即点即玩！" />
   <meta name="keywords" content="GRAVITY SHIFT,零界引力,反重力游戏,科幻平台跳跃,HTML5小游戏,在线联机竞速,独立游戏,创意工坊,免费网页游戏,Anti-Gravity Platformer" />
   <meta name="author" content="Heojj" />
   <link rel="canonical" href="https://gravity-shift.edgeone.dev/" />
@@ -16,7 +16,7 @@
   <meta property="og:locale" content="zh_CN" />
   <meta property="og:site_name" content="GRAVITY SHIFT · 零界引力" />
   <meta property="og:title" content="GRAVITY SHIFT · 零界引力 — 免费科幻反重力平台跳跃游戏" />
-  <meta property="og:description" content="一键反转重力穿梭激光防线！16大关卡 + 三核Boss战 + 硬核变异因子(×2.0) + 实时同屏竞速 + 创意工坊4.0，电脑与手机浏览器免安装即点即玩。" />
+  <meta property="og:description" content="一键反转重力穿梭激光防线！19大关卡 + 第六章虚空棱镜 + 四核Boss战 + 硬核变异因子(×2.0) + 第二赛季通行证 + 创意工坊4.5，电脑与手机浏览器免安装即点即玩。" />
   <meta property="og:url" content="https://gravity-shift.edgeone.dev/" />
   <meta property="og:image" content="https://gravity-shift.edgeone.dev/icons/og-cover.png" />
   <meta property="og:image:width" content="1200" />
@@ -36,7 +36,7 @@
     "@type": "VideoGame",
     "name": "GRAVITY SHIFT · 零界引力",
     "alternateName": "GRAVITY SHIFT",
-    "description": "免费科幻反重力 2D 平台跳跃独立游戏，支持一键反转重力、16大关卡、三核 Boss 战、硬核变异因子、Boss Rush 云端竞速榜、实时联机与创意工坊 4.0。",
+    "description": "免费科幻反重力 2D 平台跳跃独立游戏，支持一键反转重力、19大关卡、第六章虚空棱镜、四核 Boss 战、硬核变异因子、Boss Rush 云端竞速榜、实时联机与创意工坊 4.5。",
     "genre": ["Platformer", "Action", "Sci-Fi", "Indie"],
     "playMode": ["SinglePlayer", "MultiPlayer"],
     "applicationCategory": "Game",
@@ -50,7 +50,7 @@
     }
   }
   </script>
-  <link rel="stylesheet" href="styles/main.css?v=3.3.0" />
+  <link rel="stylesheet" href="styles/main.css?v=3.4.0" />
 </head>
 <body>
   <div id="app" class="app-shell">
@@ -199,7 +199,7 @@
             <div id="pwa-ios-steps" class="pwa-ios-steps" style="display:none"></div>
           </div>
 
-          <div id="menu-brand-badge" class="brand-badge">EXPERIMENTAL FACILITY // DESKTOP · v3.3.0</div>
+          <div id="menu-brand-badge" class="brand-badge">EXPERIMENTAL FACILITY // DESKTOP · v3.4.0</div>
           <h1 class="game-logo">
             <span class="logo-top">GRAVITY</span>
             <span class="logo-bottom">SHIFT</span>
@@ -209,7 +209,7 @@
           <button id="menu-live-strip" class="menu-live-strip" type="button" title="点击打开实时更新与新推送中心">
             <span class="live-pulse-dot" aria-hidden="true"></span>
             <span id="menu-live-tag" class="live-strip-tag">实时推送</span>
-            <span id="menu-live-text" class="live-strip-text">v3.3.0 第二赛季「超新星纪元」开启：Lv.20 通行证 + 每周高阶悬赏 + 新机甲 SOLARIS-V 上线！</span>
+            <span id="menu-live-text" class="live-strip-text">v3.4.0 第六章「虚空棱镜」上线：SECTOR 17~19、时间减速力场、棱镜激光与新 Boss CHRONOS-∞ 震撼开启！</span>
             <span class="live-strip-more">详情 ▸</span>
           </button>
 
@@ -544,7 +544,7 @@
             <span>选择全服榜单：</span>
             <select id="global-mode-select" class="select-input">
               <option value="CAMPAIGN_TOTAL">主线总最高分榜</option>
-              <option value="BOSS_RUSH">☠ 三连 Boss Rush 竞速榜</option>
+              <option value="BOSS_RUSH">☠ 四连 Boss Rush 竞速榜</option>
               <option value="ENDLESS">无尽奔袭榜</option>
               <option value="DAILY_TODAY">今日每日挑战榜</option>
               <option value="WEEKLY_WORKSHOP">🏆 本周工坊挑战赛榜</option>
@@ -1041,6 +1041,8 @@
             <button class="brush-btn" type="button" data-brush="R">顺风喷流 R</button>
             <button class="brush-btn" type="button" data-brush="M">定时终端 M</button>
             <button class="brush-btn" type="button" data-brush="H">共振闸门 H</button>
+            <button class="brush-btn" type="button" data-brush="N">时间减速 N</button>
+            <button class="brush-btn" type="button" data-brush="E">棱镜光束 E</button>
           </div>
           <div class="editor-hint-bar">提示：左键拖拽连续绘制 · 右键擦除 · Ctrl+Z/Y 撤销重做 · 虫洞 W 成对配对 · 定时终端 M 开启共振闸门 H</div>
 
@@ -1143,7 +1145,7 @@
 
         <div class="result-actions result-actions-grid">
           <button id="btn-next-level" class="btn btn-primary full-span-btn" type="button">进入下一关</button>
-          <button id="btn-complete-br-board" class="btn btn-gold full-span-btn" type="button" style="display:none">👑 查看三连 Boss Rush 全服竞速榜</button>
+          <button id="btn-complete-br-board" class="btn btn-gold full-span-btn" type="button" style="display:none">👑 查看四连 Boss Rush 全服竞速榜</button>
           <button id="btn-complete-poster" class="btn btn-gold" type="button">📸 生成战绩海报</button>
           <button id="btn-complete-replay" class="btn btn-secondary" type="button">🎬 高光回放</button>
           <button id="btn-complete-share" class="btn btn-accent" type="button">复制战绩链接</button>
@@ -1298,25 +1300,25 @@
   </div>
 
   <!-- Modular scripts (compatible with both HTTP server and direct file:// launch) -->
-  <script defer src="js/config.js?v=3.3.0"></script>
-  <script defer src="js/i18n.js?v=3.3.0"></script>
-  <script defer src="js/social.js?v=3.3.0"></script>
-  <script defer src="js/missions.js?v=3.3.0"></script>
-  <script defer src="js/account.js?v=3.3.0"></script>
-  <script defer src="js/storage.js?v=3.3.0"></script>
-  <script defer src="js/audio.js?v=3.3.0"></script>
-  <script defer src="js/input.js?v=3.3.0"></script>
-  <script defer src="js/particles.js?v=3.3.0"></script>
-  <script defer src="js/physics.js?v=3.3.0"></script>
-  <script defer src="js/levels.js?v=3.3.0"></script>
-  <script defer src="js/endless.js?v=3.3.0"></script>
-  <script defer src="js/editor.js?v=3.3.0"></script>
-  <script defer src="js/characters.js?v=3.3.0"></script>
-  <script defer src="js/realtime.js?v=3.3.0"></script>
-  <script defer src="js/poster.js?v=3.3.0"></script>
-  <script defer src="js/renderer.js?v=3.3.0"></script>
-  <script defer src="js/ui.js?v=3.3.0"></script>
-  <script defer src="js/game.js?v=3.3.0"></script>
-  <script defer src="js/main.js?v=3.3.0"></script>
+  <script defer src="js/config.js?v=3.4.0"></script>
+  <script defer src="js/i18n.js?v=3.4.0"></script>
+  <script defer src="js/social.js?v=3.4.0"></script>
+  <script defer src="js/missions.js?v=3.4.0"></script>
+  <script defer src="js/account.js?v=3.4.0"></script>
+  <script defer src="js/storage.js?v=3.4.0"></script>
+  <script defer src="js/audio.js?v=3.4.0"></script>
+  <script defer src="js/input.js?v=3.4.0"></script>
+  <script defer src="js/particles.js?v=3.4.0"></script>
+  <script defer src="js/physics.js?v=3.4.0"></script>
+  <script defer src="js/levels.js?v=3.4.0"></script>
+  <script defer src="js/endless.js?v=3.4.0"></script>
+  <script defer src="js/editor.js?v=3.4.0"></script>
+  <script defer src="js/characters.js?v=3.4.0"></script>
+  <script defer src="js/realtime.js?v=3.4.0"></script>
+  <script defer src="js/poster.js?v=3.4.0"></script>
+  <script defer src="js/renderer.js?v=3.4.0"></script>
+  <script defer src="js/ui.js?v=3.4.0"></script>
+  <script defer src="js/game.js?v=3.4.0"></script>
+  <script defer src="js/main.js?v=3.4.0"></script>
 </body>
 </html>

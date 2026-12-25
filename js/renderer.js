@@ -379,9 +379,10 @@
       // Switch -> Gate glowing circuit conduits (underneath tiles/entities)
       this._drawConduits(ctx, world, time);
 
-      // Gravity Zones (Low-G & Forced Polarity Curtains) & Ion Wind Streams
+      // Gravity Zones (Low-G & Forced Polarity Curtains), Ion Wind Streams & Chrono Stasis Fields
       this._drawGravityZones(ctx, world, time);
       this._drawWindZones(ctx, world, time);
+      this._drawChronoZones(ctx, world, time);
 
       // World tutorial/diegetic hologram hints
       this._drawHints(ctx, world, time, keybinds);
@@ -404,11 +405,12 @@
       this._drawWormholes(ctx, world, time);
       this._drawSwitches(ctx, world, time);
 
-      // Gates & Lasers & Drones & Plasma Saws
+      // Gates & Lasers & Drones & Plasma Saws & Mirror Prism Beams
       this._drawGates(ctx, world, time);
       this._drawLasers(ctx, world, time);
       this._drawDrones(ctx, world, time);
       this._drawSaws(ctx, world, time);
+      this._drawPrismBeams(ctx, world, time);
 
       // Collectibles (Crystals & Hidden Data Cores)
       this._drawCrystals(ctx, world, time);
@@ -521,7 +523,10 @@
         ctx.fillRect(w - strip, 0, strip, h);
       }
 
-      // v2.0 Screen-Space Gravity Tide Pulse Countdown & Boss HP Bar
+      // v2.0 Screen-Space Gravity Tide Pulse Countdown, Chrono Slow-Mo Overlay & Boss HP Bar
+      if (world.chronoActive || (world.chronoScale != null && world.chronoScale < 0.94)) {
+        this._drawChronoOverlay(ctx, world, w, h, time);
+      }
       if (world.gravityPulse) {
         this._drawGravityPulseOverlay(ctx, world, w, h, time);
       }
@@ -1144,6 +1149,161 @@
         }
         ctx.restore();
       }
+    }
+
+    _drawChronoZones(ctx, world, time) {
+      for (const cz of world.chronoZones || []) {
+        const cx = cz.x + cz.w * 0.5;
+        const cy = cz.y + cz.h * 0.5;
+        const dialR = Math.min(cz.w, cz.h) * 0.34;
+        ctx.save();
+        const grad = ctx.createLinearGradient(cz.x, cz.y, cz.x + cz.w, cz.y + cz.h);
+        grad.addColorStop(0, 'rgba(56, 189, 248, 0.12)');
+        grad.addColorStop(0.5, 'rgba(250, 204, 21, 0.08)');
+        grad.addColorStop(1, 'rgba(129, 140, 248, 0.14)');
+        ctx.fillStyle = grad;
+        ctx.fillRect(cz.x, cz.y, cz.w, cz.h);
+
+        ctx.strokeStyle = cz.entered ? 'rgba(250, 204, 21, 0.85)' : 'rgba(56, 189, 248, 0.52)';
+        ctx.lineWidth = cz.entered ? 2.2 : 1.5;
+        ctx.setLineDash([8, 6]);
+        ctx.strokeRect(cz.x + 1, cz.y + 1, cz.w - 2, cz.h - 2);
+        ctx.setLineDash([]);
+
+        // Rotating holographic chrono clock dial centered in stasis field
+        ctx.translate(cx, cy);
+        ctx.strokeStyle = cz.entered ? 'rgba(254, 240, 138, 0.48)' : 'rgba(125, 211, 252, 0.32)';
+        ctx.lineWidth = 1.4;
+        ctx.beginPath();
+        ctx.arc(0, 0, Math.max(14, dialR), 0, Math.PI * 2);
+        ctx.stroke();
+
+        // 12 clock ticks
+        const rTick = Math.max(14, dialR);
+        for (let k = 0; k < 12; k++) {
+          const a = (Math.PI * 2 * k) / 12;
+          ctx.beginPath();
+          ctx.moveTo(Math.cos(a) * (rTick - 4), Math.sin(a) * (rTick - 4));
+          ctx.lineTo(Math.cos(a) * rTick, Math.sin(a) * rTick);
+          ctx.stroke();
+        }
+        // Slow-motion clock hands
+        const slowT = time * (cz.entered ? 0.45 : 1.1);
+        ctx.strokeStyle = '#fde047';
+        ctx.lineWidth = 2;
+        ctx.beginPath();
+        ctx.moveTo(0, 0);
+        ctx.lineTo(Math.cos(slowT) * rTick * 0.72, Math.sin(slowT) * rTick * 0.72);
+        ctx.stroke();
+        ctx.strokeStyle = '#38bdf8';
+        ctx.lineWidth = 1.6;
+        ctx.beginPath();
+        ctx.moveTo(0, 0);
+        ctx.lineTo(Math.cos(-slowT * 0.4) * rTick * 0.48, Math.sin(-slowT * 0.4) * rTick * 0.48);
+        ctx.stroke();
+        ctx.restore();
+      }
+    }
+
+    _drawPrismBeams(ctx, world, time) {
+      for (const pb of world.prismBeams || []) {
+        const stepA = (Math.PI * 2) / pb.arms;
+        ctx.save();
+        for (let k = 0; k < pb.arms; k++) {
+          const a = pb.angle + k * stepA;
+          const x2 = pb.x + Math.cos(a) * pb.length;
+          const y2 = pb.y + Math.sin(a) * pb.length;
+          if (pb.active) {
+            ctx.strokeStyle = 'rgba(168, 85, 247, 0.34)';
+            ctx.lineWidth = 14;
+            ctx.lineCap = 'round';
+            ctx.beginPath();
+            ctx.moveTo(pb.x, pb.y);
+            ctx.lineTo(x2, y2);
+            ctx.stroke();
+
+            ctx.strokeStyle = '#e879f9';
+            ctx.lineWidth = 5.5;
+            ctx.beginPath();
+            ctx.moveTo(pb.x, pb.y);
+            ctx.lineTo(x2, y2);
+            ctx.stroke();
+
+            ctx.strokeStyle = '#ffffff';
+            ctx.lineWidth = 2.0;
+            ctx.beginPath();
+            ctx.moveTo(pb.x, pb.y);
+            ctx.lineTo(x2, y2);
+            ctx.stroke();
+
+            ctx.fillStyle = '#f0abfc';
+            ctx.beginPath();
+            ctx.arc(x2, y2, 4.5 + Math.sin(time * 16 + k) * 1.2, 0, Math.PI * 2);
+            ctx.fill();
+          } else if (pb.warning) {
+            ctx.strokeStyle = 'rgba(250, 204, 21, 0.72)';
+            ctx.lineWidth = 2;
+            ctx.setLineDash([7, 7]);
+            ctx.beginPath();
+            ctx.moveTo(pb.x, pb.y);
+            ctx.lineTo(x2, y2);
+            ctx.stroke();
+            ctx.setLineDash([]);
+          }
+        }
+
+        // Faceted Diamond Prism Emitter Hub
+        ctx.translate(pb.x, pb.y);
+        ctx.rotate(pb.angle * 0.6);
+        ctx.fillStyle = '#0f172a';
+        ctx.strokeStyle = pb.active ? '#e879f9' : '#38bdf8';
+        ctx.lineWidth = 2.2;
+        ctx.beginPath();
+        for (let i = 0; i < 6; i++) {
+          const a = (Math.PI / 3) * i;
+          const rx = Math.cos(a) * 14;
+          const ry = Math.sin(a) * 14;
+          if (i === 0) ctx.moveTo(rx, ry);
+          else ctx.lineTo(rx, ry);
+        }
+        ctx.closePath();
+        ctx.fill();
+        ctx.stroke();
+
+        ctx.fillStyle = pb.active ? '#ffffff' : '#7dd3fc';
+        ctx.beginPath();
+        ctx.arc(0, 0, 4.2, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.restore();
+      }
+    }
+
+    _drawChronoOverlay(ctx, world, w, h, time) {
+      const intensity = Math.max(0, Math.min(1, (1 - (world.chronoScale || 1)) / 0.64));
+      if (intensity <= 0.02) return;
+      ctx.save();
+      ctx.strokeStyle = `rgba(56, 189, 248, ${(0.28 * intensity).toFixed(3)})`;
+      ctx.lineWidth = 8;
+      ctx.strokeRect(4, 4, w - 8, h - 8);
+      if (world.chronoActive) {
+        const bw = 188;
+        const bx = (w - bw) * 0.5;
+        const by = 60;
+        ctx.fillStyle = 'rgba(6, 16, 36, 0.84)';
+        ctx.strokeStyle = 'rgba(250, 204, 21, 0.72)';
+        ctx.lineWidth = 1.4;
+        this._roundRect(ctx, bx, by, bw, 26, 13);
+        ctx.fill();
+        ctx.stroke();
+        ctx.fillStyle = '#fef08a';
+        ctx.font = '800 11px "Segoe UI", "PingFang SC", "Microsoft YaHei", sans-serif';
+        ctx.textAlign = 'center';
+        ctx.textBaseline = 'middle';
+        const pulse = 0.7 + 0.3 * Math.sin(time * 8);
+        ctx.globalAlpha = pulse;
+        ctx.fillText('⏳ 时序减速力场 · ×0.36', w * 0.5, by + 13);
+      }
+      ctx.restore();
     }
 
     _drawWindZones(ctx, world, time) {
@@ -2291,24 +2451,91 @@
         ctx.restore();
       }
 
-      // 4. Boss Core AI Body (Multi-ringed Singularity Eye / HYPERION-Σ Solar Resonance Prism)
+      // 4. Boss Core AI Body (AEGIS-IX / SINGULARITY-Ω / HYPERION-Σ / CHRONOS-∞ Void Prism)
+      if (b.active && b.prismPhase) {
+        const armCount = b.hp <= 2 ? 3 : 2;
+        const stepA = (Math.PI * 2) / armCount;
+        const len = b.prismLength || 210;
+        ctx.save();
+        for (let k = 0; k < armCount; k++) {
+          const a = (b.prismAngle || 0) + k * stepA;
+          const x1 = b.x + Math.cos(a) * 38;
+          const y1 = b.y + Math.sin(a) * 38;
+          const x2 = b.x + Math.cos(a) * len;
+          const y2 = b.y + Math.sin(a) * len;
+          ctx.strokeStyle = 'rgba(129, 140, 248, 0.35)';
+          ctx.lineWidth = 15;
+          ctx.lineCap = 'round';
+          ctx.beginPath();
+          ctx.moveTo(x1, y1);
+          ctx.lineTo(x2, y2);
+          ctx.stroke();
+          ctx.strokeStyle = '#38bdf8';
+          ctx.lineWidth = 5.5;
+          ctx.beginPath();
+          ctx.moveTo(x1, y1);
+          ctx.lineTo(x2, y2);
+          ctx.stroke();
+          ctx.strokeStyle = '#ffffff';
+          ctx.lineWidth = 2;
+          ctx.beginPath();
+          ctx.moveTo(x1, y1);
+          ctx.lineTo(x2, y2);
+          ctx.stroke();
+        }
+        ctx.restore();
+      }
+
       ctx.save();
       ctx.translate(b.x, b.y);
       const hurt = b.hurtFlash > 0.1;
       const isHyperion = b.style === 'hyperion';
-      const coreCol = hurt ? '#ffffff' : isHyperion ? '#fbbf24' : '#ff2a6d';
-      const ringCol = isHyperion ? '#22d3ee' : '#fbbf24';
+      const isChronos = b.style === 'chronos';
+      const coreCol = hurt ? '#ffffff' : isChronos ? '#38bdf8' : isHyperion ? '#fbbf24' : '#ff2a6d';
+      const ringCol = isChronos ? '#fde047' : isHyperion ? '#22d3ee' : '#fbbf24';
 
-      const aura = ctx.createRadialGradient(0, 0, 10, 0, 0, isHyperion ? 84 : 74);
+      const aura = ctx.createRadialGradient(0, 0, 10, 0, 0, isChronos ? 92 : isHyperion ? 84 : 74);
       aura.addColorStop(
         0,
-        hurt ? 'rgba(255,255,255,0.68)' : isHyperion ? 'rgba(251, 191, 36, 0.44)' : 'rgba(255, 42, 109, 0.42)'
+        hurt
+          ? 'rgba(255,255,255,0.68)'
+          : isChronos
+          ? 'rgba(56, 189, 248, 0.46)'
+          : isHyperion
+          ? 'rgba(251, 191, 36, 0.44)'
+          : 'rgba(255, 42, 109, 0.42)'
       );
       aura.addColorStop(1, 'rgba(0,0,0,0)');
       ctx.fillStyle = aura;
       ctx.beginPath();
-      ctx.arc(0, 0, isHyperion ? 84 : 74, 0, Math.PI * 2);
+      ctx.arc(0, 0, isChronos ? 92 : isHyperion ? 84 : 74, 0, Math.PI * 2);
       ctx.fill();
+
+      if (isChronos) {
+        // Octagonal crystal prism shell + 12-tick chrono clock halo
+        ctx.save();
+        ctx.rotate(-time * 0.75);
+        ctx.strokeStyle = b.hp <= 2 ? '#f43f5e' : 'rgba(253, 224, 71, 0.88)';
+        ctx.lineWidth = 2.4;
+        ctx.beginPath();
+        for (let k = 0; k < 8; k++) {
+          const a = (Math.PI / 4) * k;
+          const px = Math.cos(a) * 56;
+          const py = Math.sin(a) * 56;
+          if (k === 0) ctx.moveTo(px, py);
+          else ctx.lineTo(px, py);
+        }
+        ctx.closePath();
+        ctx.stroke();
+        for (let k = 0; k < 12; k++) {
+          const a = (Math.PI * 2 * k) / 12;
+          ctx.beginPath();
+          ctx.moveTo(Math.cos(a) * 46, Math.sin(a) * 46);
+          ctx.lineTo(Math.cos(a) * 51, Math.sin(a) * 51);
+          ctx.stroke();
+        }
+        ctx.restore();
+      }
 
       if (isHyperion) {
         ctx.save();

@@ -11,8 +11,9 @@
   // 'G' low-g zone, 'V' invert-g field, 'D' drone, 'W' paired wormhole,
   // 'X' cyan phase block (normal G solid), 'Z' purple phase block (inverted G solid),
   // 'O' quantum bumper orb, 'J' static plasma saw, 'Q' orbiting plasma saw,
-  // 'U' ion updraft wind, 'R' ion tailwind right, 'M' timed resonance switch, 'H' resonance laser gate
-  const VALID_CHARS = new Set(['#', '.', 'S', 'P', 'C', 'L', 'T', 'K', 'F', 'B', 'G', 'V', 'D', 'W', 'X', 'Z', 'O', 'J', 'Q', 'U', 'R', 'M', 'H']);
+  // 'U' ion updraft wind, 'R' ion tailwind right, 'M' timed resonance switch, 'H' resonance laser gate,
+  // 'N' chrono stasis field (0.36x hazard slow-mo), 'E' rotating mirror prism laser emitter
+  const VALID_CHARS = new Set(['#', '.', 'S', 'P', 'C', 'L', 'T', 'K', 'F', 'B', 'G', 'V', 'D', 'W', 'X', 'Z', 'O', 'J', 'Q', 'U', 'R', 'M', 'H', 'N', 'E']);
   const MAX_HISTORY = 40;
 
   function cloneMatrix(m) {
@@ -165,6 +166,8 @@
     const saws = [];
     const gravityZones = [];
     const windZones = [];
+    const chronoZones = [];
+    const prismBeams = [];
     const phaseBlocks = [];
     const switches = [];
     const gates = [];
@@ -219,6 +222,7 @@
         else if (ch === 'O') bumpers.push({ x: c, y: r, power: 560 });
         else if (ch === 'J') saws.push({ x: c, y: r, r: 0.54 });
         else if (ch === 'Q') saws.push({ x: c, y: r, r: 0.5, orbitRadius: 1.65, orbitSpeed: 1.45, phase: (c % 4) * 0.8 });
+        else if (ch === 'E') prismBeams.push({ x: c + 0.5, y: r + 0.5, length: 3.8, arms: 2, rotSpeed: 0.95, phase: (c % 4) * 0.7 });
         else if (ch === 'M') switches.push({ id: `csw_${r}_${c}`, x: c, y: r, targetGateId: 'custom_rg', duration: 6.5 });
         else if (ch === 'W') wormholeCoords.push({ x: c, y: r });
         else if (ch === 'D') {
@@ -237,12 +241,15 @@
       grid.push(line);
     }
 
-    // Merge contiguous U / R wind cells and vertical H resonance gates for crisp rendering & smooth physics
+    // Merge contiguous U / R wind cells, N chrono stasis zones & vertical H resonance gates
     for (const rc of collectMergedRects('U')) {
       windZones.push({ x: rc.x, y: rc.y, w: rc.w, h: rc.h, fx: 0, fy: -2300 });
     }
     for (const rc of collectMergedRects('R')) {
       windZones.push({ x: rc.x, y: rc.y, w: rc.w, h: rc.h, fx: 1650, fy: 0 });
+    }
+    for (const rc of collectMergedRects('N')) {
+      chronoZones.push({ x: rc.x, y: rc.y, w: rc.w, h: rc.h, slowFactor: 0.36 });
     }
     for (let c = 0; c < COLS; c++) {
       let r = 0;
@@ -284,6 +291,8 @@
       wormholes,
       gravityZones,
       windZones,
+      chronoZones,
+      prismBeams,
       phaseBlocks,
       lasers,
       drones,
@@ -322,6 +331,8 @@
     R: 'rgba(45, 212, 191, 0.55)',
     M: '#f59e0b',
     H: '#f43f5e',
+    N: 'rgba(56, 189, 248, 0.48)',
+    E: '#e879f9',
   };
 
   function renderThumbnail(canvas, matrix) {
@@ -356,7 +367,7 @@
           ctx.fillRect(x + 0.5, y + sy * 0.3, Math.max(1, sx - 1), Math.max(1.5, sy * 0.4));
         } else if (cell === 'P') {
           ctx.fillRect(x, Math.max(0, y - sy), Math.ceil(sx * 1.2), Math.ceil(sy * 2));
-        } else if (cell === 'G' || cell === 'V' || cell === 'U' || cell === 'R') {
+        } else if (cell === 'G' || cell === 'V' || cell === 'U' || cell === 'R' || cell === 'N') {
           ctx.fillRect(x, y, Math.ceil(sx), Math.ceil(sy));
         } else {
           ctx.beginPath();
@@ -538,6 +549,8 @@
         R: 'rgba(45, 212, 191, 0.5)',
         M: '#f59e0b',
         H: '#f43f5e',
+        N: 'rgba(56, 189, 248, 0.5)',
+        E: '#e879f9',
       };
 
       for (let r = 0; r < ROWS; r++) {

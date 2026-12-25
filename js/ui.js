@@ -1788,7 +1788,7 @@
         const bRows = await this.game.account.fetchBossRushLeaderboardAsync(30);
         if (!bRows.length) {
           this.els.globalBody.innerHTML =
-            '<tr><td colspan="5" class="empty-row">三连 Boss Rush 竞速榜暂无记录，前往选关顶部直面三核 Boss 抢占全服第一！</td></tr>';
+            '<tr><td colspan="5" class="empty-row">四连 Boss Rush 竞速榜暂无记录，前往选关顶部直面四核 Boss 抢占全服第一！</td></tr>';
           return;
         }
         const me = this.game.account.getCurrentUser();
@@ -3349,7 +3349,8 @@
       if (levelId <= 8) return 'ch2';
       if (levelId <= 10) return 'ch3';
       if (levelId <= 13) return 'ch4';
-      return 'ch5';
+      if (levelId <= 16) return 'ch5';
+      return 'ch6';
     }
 
     _renderMutatorBar() {
@@ -3454,6 +3455,7 @@
           { id: 'ch3', label: '第3章 潮汐' },
           { id: 'ch4', label: '第4章 相位' },
           { id: 'ch5', label: '第5章 共振塔' },
+          { id: 'ch6', label: '第6章 虚空棱镜' },
           { id: 'need_s', label: `★ 未拿 S (${needSCount})` },
           { id: 'need_relic', label: `◆ 未收核心 (${needRelicCount})` },
         ];
@@ -3481,11 +3483,11 @@
         rushCard.className = 'level-card is-boss-rush';
         rushCard.innerHTML = `
           <div class="level-card-top">
-            <span class="level-code boss-rush-code">BOSS RUSH // 三核连战 · WR</span>
+            <span class="level-code boss-rush-code">BOSS RUSH // 四核连战 · WR</span>
             <span class="rank-pill rank-S">☠ ${brStats.clears > 0 ? brStats.clears + ' 次制霸' : '直通竞技场'}</span>
           </div>
-          <div class="level-name">☠ Boss 连战竞速：AEGIS-IX → SINGULARITY-Ω → HYPERION-Σ</div>
-          <div class="level-desc">跳过跑图直入三座核心竞技场连续讨伐，三段均接入全服 WR 金色幽灵，冲击三连云端竞速榜！</div>
+          <div class="level-name">☠ Boss 连战竞速：AEGIS-IX → SINGULARITY-Ω → HYPERION-Σ → CHRONOS-∞</div>
+          <div class="level-desc">跳过跑图直入四座核心竞技场连续讨伐，四段均接入全服 WR 金色幽灵，冲击四连云端竞速榜！</div>
           <div class="level-meta">
             <span>最高分 <strong>${brStats.bestScore || '--'}</strong></span>
             <span>最快连战 <strong>${brStats.bestTime ? formatTime(brStats.bestTime) : '--:--'}</strong></span>
@@ -3817,11 +3819,13 @@
     showLevelComplete(result, isNewBest, hasNext, isCustom) {
       if (this.els.compTitle) {
         this.els.compTitle.textContent = result.isBossRush
-          ? '☠ Boss 连战制霸 · 三核心已全部摧毁'
+          ? '☠ Boss 连战制霸 · 四核心已全部摧毁'
           : isCustom
           ? `工坊关卡突破 · ${result.levelName}`
+          : result.levelId === 19
+          ? `∞ 第六章制霸 · CHRONOS-∞ 时空棱镜核已彻底终结`
           : result.levelId === 16
-          ? `Σ 共振塔顶制霸 · HYPERION-Σ 已彻底终结`
+          ? `Σ 第五章突破 · HYPERION-Σ 已终结 · 第六章虚空棱镜开启`
           : result.levelId === 13
           ? `Ω 第四章突破 · SINGULARITY-Ω 已终结 · 第五章共振塔开启`
           : result.levelId === 10
@@ -3842,7 +3846,7 @@
       }
       if (this.els.compMutatorBadge) {
         if (result.isBossRush) {
-          this.els.compMutatorBadge.textContent = '☁ 正在同步三连 Boss Rush 全服竞速榜…';
+          this.els.compMutatorBadge.textContent = '☁ 正在同步四连 Boss Rush 全服竞速榜…';
           this.els.compMutatorBadge.style.display = 'inline-flex';
         } else if (Array.isArray(result.mutators) && result.mutators.length > 0 && (result.mutatorMultiplier || 1) > 1) {
           const tags = GS.MutatorHelper
@@ -3915,8 +3919,8 @@
     markBossRushRank(res) {
       if (this.els.compMutatorBadge && res && res.rank) {
         this.els.compMutatorBadge.textContent = res.isNewBest
-          ? `👑 三连 Boss Rush 全服第 #${res.rank} 名 · 刷新个人最速 (${Number(res.bestTime).toFixed(2)}s)`
-          : `👑 三连 Boss Rush 全服第 #${res.rank} 名 · 个人最佳 ${Number(res.bestTime).toFixed(2)}s`;
+          ? `👑 四连 Boss Rush 全服第 #${res.rank} 名 · 刷新个人最速 (${Number(res.bestTime).toFixed(2)}s)`
+          : `👑 四连 Boss Rush 全服第 #${res.rank} 名 · 个人最佳 ${Number(res.bestTime).toFixed(2)}s`;
         this.els.compMutatorBadge.style.display = 'inline-flex';
       }
     }
