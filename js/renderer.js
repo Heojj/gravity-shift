@@ -3019,6 +3019,29 @@
         return;
       }
 
+      if (style === 'coop_link') {
+        if (p.trail.length >= 2) {
+          ctx.save();
+          for (let strand = 0; strand < 2; strand++) {
+            ctx.beginPath();
+            ctx.strokeStyle = strand === 0 ? '#34d399' : '#fde047';
+            ctx.lineWidth = 2.2;
+            ctx.globalAlpha = 0.8;
+            for (let i = 0; i < p.trail.length; i++) {
+              const t = p.trail[i];
+              const phase = nowT * 9 + i * 0.85 + strand * Math.PI;
+              const cx = t.x + p.w * 0.5;
+              const cy = t.y + p.h * 0.5 + Math.sin(phase) * 6 * t.alpha;
+              if (i === 0) ctx.moveTo(cx, cy);
+              else ctx.lineTo(cx, cy);
+            }
+            ctx.stroke();
+          }
+          ctx.restore();
+        }
+        return;
+      }
+
       for (const t of p.trail) {
         ctx.save();
         ctx.globalAlpha = Math.max(0, t.alpha * 0.42);

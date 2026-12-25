@@ -469,6 +469,7 @@
           workshopFavorites: storage.getWorkshopFavorites ? storage.getWorkshopFavorites() : [],
           workshopLiked: storage.data && Array.isArray(storage.data.workshopLiked) ? storage.data.workshopLiked : [],
           mutators: storage.getActiveMutators ? storage.getActiveMutators() : [],
+          coopClears: storage.getCoopClears ? storage.getCoopClears() : 0,
           tacticalPerks: storage.getSettings().tacticalPerks !== false,
           keybinds: storage.getSettings().keybinds || null,
           touchScale: storage.getSettings().touchScale,

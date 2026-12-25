@@ -408,6 +408,14 @@
       unlockText: '第二赛季 Lv.18 或 完成 1 次三连 Boss Rush',
       isUnlocked: (st) => (st.seasonLevel || 1) >= 18 || (st.bossRushClears || 0) >= 1,
     },
+    {
+      id: 'coop_link',
+      name: '双核共鸣带',
+      icon: '🤝',
+      swatch: ['#34d399', '#fde047'],
+      unlockText: '完成 1 局实时联机「双核共鸣协作」或拥有 ≥ 1 位好友永久解锁',
+      isUnlocked: (st) => (st.coopClears || 0) >= 1 || (st.friendsCount || 0) >= 1,
+    },
   ];
 
   function getCharacterById(id) {
@@ -457,6 +465,10 @@
       storage && typeof storage.getSeasonState === 'function'
         ? Number(storage.getSeasonState().weeklyTotalClaimed) || 0
         : 0;
+    const coopClears =
+      storage && typeof storage.getCoopClears === 'function'
+        ? Number(storage.getCoopClears()) || 0
+        : 0;
     let pkWins = 0;
     let friendsCount = 0;
     if (account && account.getPkHistory) {
@@ -489,6 +501,7 @@
       weeklyWorkshopClears,
       bossRushClears,
       weeklyMissionsClaimed,
+      coopClears,
       checkInTotal,
       referralCount,
       hasAccount,

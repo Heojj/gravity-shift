@@ -110,6 +110,7 @@
     { id: 'boss_rush_victor', icon: '👑', title: '四核制霸者', desc: '连续讨伐 AEGIS-IX、SINGULARITY-Ω、HYPERION-Σ 与 CHRONOS-∞ 通关 Boss Rush' },
     { id: 's2_supernova', icon: '☀', title: '超新星觉醒', desc: '第二赛季通行证达到 Lv.16 或解锁隐藏机甲 SOLARIS-V' },
     { id: 'weekly_ops_veteran', icon: '🎖', title: '周常特勤老兵', desc: '累计领取至少 3 项每周高阶战术任务悬赏' },
+    { id: 'coop_resonance', icon: '🤝', title: '双核共鸣师', desc: '在实时联机「双核共鸣协作」模式中与队友协同完成 1 局探索' },
   ];
 
   // 6 Competitive Explorer Tiers (deterministic from score, progression, relics & PK wins)

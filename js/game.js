@@ -76,6 +76,34 @@
               this.incomingSabotage = { fromName: ev.fromName || '对手', timer: 1.4 };
               this.audio.playPulseWave();
               this.ui.showToast(`⚠ ${ev.fromName || '对手'} 向你发射了引力干扰波！1.4s 后强制反转！`, 'danger');
+            } else if (ev.kind === 'coop_aid') {
+              if (GS.PhysicsEngine.applyRemoteCoopAid(this.world)) {
+                this.audio.playRelic();
+                this.screenFlash = 0.65;
+                this.chromaticFlash = 0.7;
+                this.particles.spawnGravityFlip(
+                  this.world.player.x + this.world.player.w * 0.5,
+                  this.world.player.y + this.world.player.h * 0.5,
+                  this.world.player.gravityDir,
+                  'nova_vortex',
+                  '#34d399'
+                );
+                this.ui.showToast(`🤝 队友 ${ev.fromName || '队友'} 发来量子援护！应急护盾已补满 +120 分！`);
+              }
+            } else if (ev.kind === 'coop_switch') {
+              if (GS.PhysicsEngine.applyRemoteCoopSwitch(this.world, ev.targetGateId, ev.duration)) {
+                this.audio.playSwitch();
+                this._triggerShake(2.8, 0.12);
+                this.ui.showToast(`🤝 队友 ${ev.fromName || '队友'} 同步开启了共振闸门！`);
+              }
+            } else if (ev.kind === 'coop_crystal') {
+              if (this.world) {
+                this.world.score += 40;
+                if (ev.sharedCrystals && ev.sharedCrystals % 5 === 0) {
+                  this.world.score += 100;
+                  this.ui.showToast(`🤝 全队共鸣采样 ${ev.sharedCrystals} 枚晶体 · 协同加分 +100！`);
+                }
+              }
             }
           },
           onError: (msg) => this.ui.showToast(msg, 'danger'),
@@ -862,7 +890,9 @@
       this.mode = 'LIVE_RACE';
       this.spectateState = { active: false, targetPeerId: null, autoLeader: true, notifiedAllDone: false };
       if (this.ui && this.ui.updateSpectateBar) this.ui.updateSpectateBar(false);
-      this.liveRaceMode = raceMode === 'PURGE_ROYALE' ? 'PURGE_ROYALE' : 'CLASSIC';
+      this.liveRaceMode =
+        raceMode === 'PURGE_ROYALE' || raceMode === 'COOP' ? raceMode : 'CLASSIC';
+      this.sabotageCharge = 0;
       this.currentLevelIndex = idx;
       this.raceCountdown = Number(countdownSec) || 3;
       this._lastCountdownBeep = Math.ceil(this.raceCountdown) + 1;
@@ -874,7 +904,7 @@
       }
       this._launchWorld(targetDef, world);
       if (this.ui && this.ui.updateLiveEmoteBar) {
-        this.ui.updateLiveEmoteBar(true, this.liveRaceMode === 'PURGE_ROYALE', 0);
+        this.ui.updateLiveEmoteBar(true, this.liveRaceMode, 0);
       }
       if (this.realtime) this.realtime.broadcastPose(this.world);
       this.ui.showRaceCountdown(Math.ceil(this.raceCountdown));
@@ -952,7 +982,22 @@
     }
 
     triggerSabotagePulse() {
-      if (this.mode !== 'LIVE_RACE' || this.liveRaceMode !== 'PURGE_ROYALE' || !this.realtime) return;
+      if (this.mode !== 'LIVE_RACE' || !this.realtime) return;
+      if (this.liveRaceMode === 'COOP') {
+        if ((this.sabotageCharge || 0) < 3) {
+          this.ui.showToast(`量子援护充能中 (${this.sabotageCharge || 0}/3 晶体)`);
+          return;
+        }
+        this.sabotageCharge = 0;
+        this.realtime.sendCoopAid();
+        if (this.world) this.world.score += 120;
+        this.audio.playRelic();
+        this.screenFlash = 0.6;
+        this.ui.showToast('🤝 已向全队发送量子援护脉冲（队友恢复护盾 + 全队 +120 协同分）！');
+        if (this.ui && this.ui.updateLiveEmoteBar) this.ui.updateLiveEmoteBar(true, 'COOP', 0);
+        return;
+      }
+      if (this.liveRaceMode !== 'PURGE_ROYALE') return;
       if ((this.sabotageCharge || 0) < 3) {
         this.ui.showToast(`干扰波充能中 (${this.sabotageCharge || 0}/3 晶体)`);
         return;
@@ -962,7 +1007,7 @@
       this.audio.playPulseWave();
       this.screenFlash = 0.65;
       this.ui.showToast('⚡ 已向全房对手发射强制引力干扰波！');
-      if (this.ui && this.ui.updateLiveEmoteBar) this.ui.updateLiveEmoteBar(true, true, 0);
+      if (this.ui && this.ui.updateLiveEmoteBar) this.ui.updateLiveEmoteBar(true, 'PURGE_ROYALE', 0);
     }
 
     restartLevel() {
@@ -1338,13 +1383,20 @@
             this.particles.spawnCrystal(ev.x, ev.y, ev.points);
             this.audio.playCrystal(ev.count);
             this._recordMissionProgress('crystals', 1, 'sum');
-            if (this.mode === 'LIVE_RACE' && this.liveRaceMode === 'PURGE_ROYALE') {
+            if (this.mode === 'LIVE_RACE' && (this.liveRaceMode === 'PURGE_ROYALE' || this.liveRaceMode === 'COOP')) {
               this.sabotageCharge = Math.min(3, (this.sabotageCharge || 0) + 1);
+              if (this.liveRaceMode === 'COOP' && this.realtime && this.realtime.sendCoopCrystal) {
+                this.realtime.sendCoopCrystal();
+              }
               if (this.ui && this.ui.updateLiveEmoteBar) {
-                this.ui.updateLiveEmoteBar(true, true, this.sabotageCharge);
+                this.ui.updateLiveEmoteBar(true, this.liveRaceMode, this.sabotageCharge);
               }
               if (this.sabotageCharge === 3) {
-                this.ui.showToast('⚡ 引力干扰波已满！按 E 键或点击按钮干扰全房对手！');
+                this.ui.showToast(
+                  this.liveRaceMode === 'COOP'
+                    ? '🤝 量子援护脉冲已满！按 E 键或点击按钮为队友恢复护盾！'
+                    : '⚡ 引力干扰波已满！按 E 键或点击按钮干扰全房对手！'
+                );
               }
             }
             break;
@@ -1364,6 +1416,9 @@
             this.audio.playSwitch();
             this.hitStopTimer = Math.max(this.hitStopTimer, 0.03);
             this._triggerShake(3.5, 0.14);
+            if (this.mode === 'LIVE_RACE' && this.liveRaceMode === 'COOP' && this.realtime && this.realtime.sendCoopSwitch) {
+              this.realtime.sendCoopSwitch(ev.targetGateId, ev.duration || 0);
+            }
             break;
           case 'flux':
             this.particles.spawnFlux(ev.x, ev.y);
@@ -1680,7 +1735,18 @@
       this._recordMissionProgress('clears', 1, 'sum');
       if (result.deaths === 0) this._recordMissionProgress('flawless', 1, 'sum');
       if (this.mode === 'LIVE_RACE' && this.realtime) {
-        this._grantSeasonXp(60, 'live_race');
+        if (this.liveRaceMode === 'COOP') {
+          if (this.storage && this.storage.recordCoopClear) {
+            this.storage.recordCoopClear();
+          }
+          this.unlockAchievement('coop_resonance');
+          this._grantSeasonXp(90, 'live_coop');
+          if (this.account && this.account.isCloudLoggedIn()) {
+            this.account.syncCloudSaveAsync(this.storage).catch(() => {});
+          }
+        } else {
+          this._grantSeasonXp(60, 'live_race');
+        }
         const results = this.realtime.broadcastFinish(result);
         this.ui.showLiveRaceResult(result, this.realtime.getSnapshot(), results);
         return;

@@ -1709,6 +1709,49 @@
     /**
      * Compute final score and grade for a completed level.
      */
+    static applyRemoteCoopSwitch(world, targetGateId, duration) {
+      if (!world || !targetGateId) return false;
+      let affected = false;
+      for (const sw of world.switches || []) {
+        if (sw.targetGateId === targetGateId) {
+          sw.activated = true;
+          if (duration > 0 || sw.duration > 0) {
+            const d = duration > 0 ? duration : sw.duration;
+            sw.timer = Math.max(sw.timer || 0, d);
+            sw.lastTickSec = Math.ceil(sw.timer) + 1;
+          }
+          affected = true;
+        }
+      }
+      for (const g of world.gates || []) {
+        if (g.id === targetGateId) {
+          g.open = true;
+          g.pendingClose = false;
+          g.closingWarn = 0;
+          affected = true;
+        }
+      }
+      for (const l of world.lasers || []) {
+        if (l.gateId === targetGateId) {
+          l.disabled = true;
+          l.active = false;
+          l.warning = false;
+          affected = true;
+        }
+      }
+      return affected;
+    }
+
+    static applyRemoteCoopAid(world) {
+      if (!world || !world.player || world.player.dead) return false;
+      const p = world.player;
+      p.shieldReady = true;
+      p.airFlipsLeft = p.maxAirFlips || 1;
+      p.flipFlash = 1.0;
+      world.score = (world.score || 0) + 120;
+      return true;
+    }
+
     static evaluateClear(world) {
       const C = GS.CONFIG;
       const parTime = world.levelDef.parTime || 45;

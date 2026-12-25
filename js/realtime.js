@@ -57,7 +57,8 @@
       this.isHost = false;
       this.levelIndex = 0;
       this.customMap = null; // optional { id, title, shareCode } for Workshop track racing
-      this.raceMode = 'CLASSIC'; // 'CLASSIC' | 'PURGE_ROYALE'
+      this.raceMode = 'CLASSIC'; // 'CLASSIC' | 'PURGE_ROYALE' | 'COOP'
+      this.coopStats = { sharedCrystals: 0, aidsSent: 0, switchesShared: 0 };
       this.selfProfile = null;
 
       // Map<peerId, { peerId, name, avatar, characterId, paintId, isHost, ready, joinedAt, pose, targetPose, finished, finishData, pct, deaths, lastSeen }>
@@ -94,6 +95,7 @@
         levelIndex: this.levelIndex,
         customMap: this.customMap ? Object.assign({}, this.customMap) : null,
         raceMode: this.raceMode || 'CLASSIC',
+        coopStats: Object.assign({}, this.coopStats || { sharedCrystals: 0, aidsSent: 0, switchesShared: 0 }),
         peerId: this.peerId,
         players: list,
         results: this.raceResults.slice(),
@@ -168,7 +170,9 @@
       this.roomCode = code;
       this.topic = `realtime:gs_race_room_${code}`;
       this.isHost = Boolean(asHost);
-      this.raceMode = initialRaceMode === 'PURGE_ROYALE' ? 'PURGE_ROYALE' : 'CLASSIC';
+      this.raceMode =
+        initialRaceMode === 'PURGE_ROYALE' || initialRaceMode === 'COOP' ? initialRaceMode : 'CLASSIC';
+      this.coopStats = { sharedCrystals: 0, aidsSent: 0, switchesShared: 0 };
       this.customMap = initialCustomMap && initialCustomMap.shareCode ? {
         id: initialCustomMap.id || null,
         title: String(initialCustomMap.title || '创意工坊赛道').slice(0, 24),
@@ -358,7 +362,7 @@
         if (typeof meta.levelIndex === 'number') this.levelIndex = meta.levelIndex;
         if (meta.customMap && meta.customMap.shareCode) this.customMap = meta.customMap;
         else if (typeof meta.levelIndex === 'number' && meta.levelIndex >= 0) this.customMap = null;
-        if (meta.raceMode === 'PURGE_ROYALE' || meta.raceMode === 'CLASSIC') this.raceMode = meta.raceMode;
+        if (meta.raceMode === 'PURGE_ROYALE' || meta.raceMode === 'COOP' || meta.raceMode === 'CLASSIC') this.raceMode = meta.raceMode;
       }
     }
 
@@ -423,7 +427,7 @@
         if (!this.isHost) {
           if (typeof data.levelIndex === 'number') this.levelIndex = data.levelIndex;
           this.customMap = data.customMap && data.customMap.shareCode ? data.customMap : null;
-          if (data.raceMode === 'PURGE_ROYALE' || data.raceMode === 'CLASSIC') this.raceMode = data.raceMode;
+          if (data.raceMode === 'PURGE_ROYALE' || data.raceMode === 'COOP' || data.raceMode === 'CLASSIC') this.raceMode = data.raceMode;
         }
         this._emitState();
       } else if (evName === 'ready_toggle') {
@@ -433,7 +437,7 @@
           this._emitState();
         }
       } else if (evName === 'mode_change') {
-        if (data.raceMode === 'PURGE_ROYALE' || data.raceMode === 'CLASSIC') {
+        if (data.raceMode === 'PURGE_ROYALE' || data.raceMode === 'COOP' || data.raceMode === 'CLASSIC') {
           this.raceMode = data.raceMode;
           this._emitState();
         }
@@ -446,7 +450,7 @@
       } else if (evName === 'race_start') {
         this.levelIndex = typeof data.levelIndex === 'number' ? data.levelIndex : 0;
         this.customMap = data.customMap && data.customMap.shareCode ? data.customMap : null;
-        if (data.raceMode === 'PURGE_ROYALE' || data.raceMode === 'CLASSIC') this.raceMode = data.raceMode;
+        if (data.raceMode === 'PURGE_ROYALE' || data.raceMode === 'COOP' || data.raceMode === 'CLASSIC') this.raceMode = data.raceMode;
         if (Array.isArray(data.roster)) {
           for (const pl of data.roster) this._upsertPeer(pl);
         }
@@ -469,6 +473,33 @@
           this.listeners.onPeerEvent({
             kind: 'sabotage_pulse',
             fromName: String(data.fromName || '对手').slice(0, 14),
+          });
+        }
+      } else if (evName === 'coop_aid') {
+        this.coopStats.aidsSent = (this.coopStats.aidsSent || 0) + 1;
+        if (this.listeners.onPeerEvent) {
+          this.listeners.onPeerEvent({
+            kind: 'coop_aid',
+            fromName: String(data.fromName || '队友').slice(0, 14),
+          });
+        }
+      } else if (evName === 'coop_switch') {
+        this.coopStats.switchesShared = (this.coopStats.switchesShared || 0) + 1;
+        if (this.listeners.onPeerEvent) {
+          this.listeners.onPeerEvent({
+            kind: 'coop_switch',
+            fromName: String(data.fromName || '队友').slice(0, 14),
+            targetGateId: String(data.targetGateId || ''),
+            duration: Number(data.duration) || 0,
+          });
+        }
+      } else if (evName === 'coop_crystal') {
+        this.coopStats.sharedCrystals = (this.coopStats.sharedCrystals || 0) + 1;
+        if (this.listeners.onPeerEvent) {
+          this.listeners.onPeerEvent({
+            kind: 'coop_crystal',
+            fromName: String(data.fromName || '队友').slice(0, 14),
+            sharedCrystals: this.coopStats.sharedCrystals,
           });
         }
       } else if (evName === 'race_eliminated') {
@@ -567,6 +598,7 @@
     _prepareRaceState() {
       this.status = 'COUNTDOWN';
       this.raceResults = [];
+      this.coopStats = { sharedCrystals: 0, aidsSent: 0, switchesShared: 0 };
       for (const peer of this.peers.values()) {
         peer.finished = false;
         peer.eliminated = false;
@@ -594,7 +626,7 @@
 
     setRaceMode(mode) {
       if (!this.isHost) return;
-      this.raceMode = mode === 'PURGE_ROYALE' ? 'PURGE_ROYALE' : 'CLASSIC';
+      this.raceMode = mode === 'PURGE_ROYALE' || mode === 'COOP' ? mode : 'CLASSIC';
       this._trackPresence();
       this._sendBroadcast('mode_change', { raceMode: this.raceMode });
       this._emitState();
@@ -623,6 +655,32 @@
       if (this.status !== 'RACING') return false;
       return this._sendBroadcast('sabotage_pulse', {
         fromName: this.selfProfile ? this.selfProfile.name : '对手',
+      });
+    }
+
+    sendCoopAid() {
+      if (this.status !== 'RACING') return false;
+      this.coopStats.aidsSent = (this.coopStats.aidsSent || 0) + 1;
+      return this._sendBroadcast('coop_aid', {
+        fromName: this.selfProfile ? this.selfProfile.name : '队友',
+      });
+    }
+
+    sendCoopSwitch(targetGateId, duration) {
+      if (this.status !== 'RACING' || !targetGateId) return false;
+      this.coopStats.switchesShared = (this.coopStats.switchesShared || 0) + 1;
+      return this._sendBroadcast('coop_switch', {
+        fromName: this.selfProfile ? this.selfProfile.name : '队友',
+        targetGateId: String(targetGateId),
+        duration: Number(duration) || 0,
+      });
+    }
+
+    sendCoopCrystal() {
+      if (this.status !== 'RACING') return false;
+      this.coopStats.sharedCrystals = (this.coopStats.sharedCrystals || 0) + 1;
+      return this._sendBroadcast('coop_crystal', {
+        fromName: this.selfProfile ? this.selfProfile.name : '队友',
       });
     }
 

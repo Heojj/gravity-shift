@@ -3003,7 +3003,8 @@
           this.els.liveLobbyLevelSelect.disabled = !snap.isHost;
         }
         if (this.els.liveLobbyModeSelect) {
-          this.els.liveLobbyModeSelect.value = snap.raceMode === 'PURGE_ROYALE' ? 'PURGE_ROYALE' : 'CLASSIC';
+          this.els.liveLobbyModeSelect.value =
+            snap.raceMode === 'PURGE_ROYALE' || snap.raceMode === 'COOP' ? snap.raceMode : 'CLASSIC';
           this.els.liveLobbyModeSelect.disabled = !snap.isHost;
         }
         if (this.els.liveCustomPreview) {
@@ -3113,14 +3114,22 @@
       if (nextBtn) nextBtn.disabled = !canSwitch;
     }
 
-    updateLiveEmoteBar(visible, isRoyale, charge) {
+    updateLiveEmoteBar(visible, modeOrRoyale, charge) {
       if (this.els.liveEmoteBar) {
         this.els.liveEmoteBar.style.display = visible ? 'flex' : 'none';
       }
       if (this.els.btnLiveSabotage) {
-        this.els.btnLiveSabotage.style.display = visible && isRoyale ? 'inline-flex' : 'none';
+        const isCoop = modeOrRoyale === 'COOP';
+        const isRoyale = modeOrRoyale === true || modeOrRoyale === 'PURGE_ROYALE';
+        this.els.btnLiveSabotage.style.display = visible && (isRoyale || isCoop) ? 'inline-flex' : 'none';
         const c = Math.max(0, Math.min(3, Number(charge) || 0));
-        this.els.btnLiveSabotage.textContent = c >= 3 ? '⚡ 发射引力干扰波! [E]' : `⚡ 干扰波 (${c}/3) [E]`;
+        if (isCoop) {
+          this.els.btnLiveSabotage.textContent = c >= 3 ? '🤝 发送量子援护! [E]' : `🤝 援护脉冲 (${c}/3) [E]`;
+          this.els.btnLiveSabotage.classList.add('is-coop-aid');
+        } else {
+          this.els.btnLiveSabotage.textContent = c >= 3 ? '⚡ 发射引力干扰波! [E]' : `⚡ 干扰波 (${c}/3) [E]`;
+          this.els.btnLiveSabotage.classList.remove('is-coop-aid');
+        }
         this.els.btnLiveSabotage.classList.toggle('is-ready', c >= 3);
       }
     }
@@ -3128,10 +3137,75 @@
     _renderLivePodium(snap) {
       if (!snap || !this.els.livePodiumList) return;
       const results = snap.results || [];
+      const isCoop = snap.raceMode === 'COOP';
       const myIdx = results.findIndex((r) => r.peerId === snap.peerId);
       const myRow = myIdx >= 0 ? results[myIdx] : null;
       const place = myIdx >= 0 ? myIdx + 1 : 1;
       const medals = ['🥇', '🥈', '🥉', '#4'];
+
+      if (isCoop) {
+        const teamScore = results.reduce((sum, r) => sum + (Number(r.score) || 0), 0);
+        const teamDeaths = results.reduce((sum, r) => sum + (Number(r.deaths) || 0), 0);
+        const cs = snap.coopStats || { sharedCrystals: 0, aidsSent: 0, switchesShared: 0 };
+        const teamGrade =
+          teamDeaths === 0 && results.length >= 2
+            ? 'S+'
+            : teamDeaths <= 2
+            ? 'S'
+            : teamDeaths <= 6
+            ? 'A'
+            : 'B';
+        if (this.els.liveResultPlace) {
+          this.els.liveResultPlace.textContent = teamGrade;
+          this.els.liveResultPlace.className = 'complete-rank ' + (teamGrade.startsWith('S') ? 'rank-S' : teamGrade === 'A' ? 'rank-A' : 'rank-B');
+        }
+        if (this.els.liveResultTitle) {
+          this.els.liveResultTitle.textContent = `🤝 双核共鸣协作突破 · 团队总分 ${teamScore}`;
+        }
+        const finishedIds = new Set(results.map((r) => r.peerId));
+        const summaryRow = `
+          <div class="live-podium-row is-coop-summary">
+            <span class="podium-medal">🤝</span>
+            <strong class="podium-name">团队协同战绩</strong>
+            <span class="podium-time">共鸣晶体 ${cs.sharedCrystals || 0} · 共享闸门 ${cs.switchesShared || 0}</span>
+            <span class="podium-score">援护 ${cs.aidsSent || 0} 次 · +90 赛季 XP</span>
+          </div>
+        `;
+        const rows = [summaryRow].concat(
+          results.map(
+            (r) => `
+          <div class="live-podium-row ${r.isSelf ? 'is-self' : ''}">
+            <span class="podium-medal">✦</span>
+            <strong class="podium-name">${r.name}${r.isSelf ? ' (我)' : ''}</strong>
+            <span class="podium-time">${formatTime(r.time)}</span>
+            <span class="podium-score">${r.score} 分 · ${r.deaths} 死</span>
+          </div>
+        `
+          )
+        );
+        for (const pl of snap.players || []) {
+          if (finishedIds.has(pl.peerId)) continue;
+          rows.push(`
+            <div class="live-podium-row is-racing">
+              <span class="podium-medal">◌</span>
+              <strong class="podium-name">${pl.name}（队友冲刺中）</strong>
+              <span class="podium-time">进度 ${pl.pct || 0}%</span>
+              <span class="podium-score">协同接力中…</span>
+            </div>
+          `);
+        }
+        this.els.livePodiumList.innerHTML = rows.join('');
+        const spectateBtn = typeof document !== 'undefined' ? document.getElementById('btn-live-spectate') : null;
+        if (spectateBtn) {
+          const activeOthers = (snap.players || []).filter((pl) => pl.peerId !== snap.peerId && !finishedIds.has(pl.peerId));
+          spectateBtn.style.display = activeOthers.length > 0 ? 'inline-flex' : 'none';
+          if (activeOthers.length > 0) {
+            spectateBtn.textContent = `👁 实时观战协同队友 (${activeOthers.length}人)`;
+          }
+        }
+        return;
+      }
+
       if (this.els.liveResultPlace) {
         this.els.liveResultPlace.textContent = myRow && myRow.eliminated ? '☠' : `#${place}`;
         this.els.liveResultPlace.className = 'complete-rank ' + (place === 1 && !(myRow && myRow.eliminated) ? 'rank-S' : place === 2 ? 'rank-A' : 'rank-B');

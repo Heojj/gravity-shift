@@ -571,6 +571,11 @@ body {
   background: rgba(0, 229, 255, 0.12);
 }
 
+.live-podium-row.is-coop-summary {
+  border-color: rgba(52, 211, 153, 0.65);
+  background: linear-gradient(135deg, rgba(16, 185, 129, 0.18), rgba(250, 204, 21, 0.12));
+}
+
 .live-podium-row.is-racing {
   opacity: 0.72;
   border-style: dashed;
@@ -3628,6 +3633,18 @@ kbd {
   background: linear-gradient(135deg, rgba(168, 85, 247, 0.45), rgba(232, 121, 249, 0.42));
   color: #fae8ff;
   box-shadow: 0 0 16px rgba(232, 121, 249, 0.48);
+}
+
+.sabotage-btn.is-coop-aid {
+  border-color: rgba(52, 211, 153, 0.52);
+  color: #d1fae5;
+}
+
+.sabotage-btn.is-coop-aid.is-ready {
+  border-color: #34d399;
+  background: linear-gradient(135deg, rgba(16, 185, 129, 0.5), rgba(250, 204, 21, 0.35));
+  color: #fefce8;
+  box-shadow: 0 0 16px rgba(52, 211, 153, 0.52);
 }
 
 /* v2.7 Daily Missions, Free Season Pass & Locked Hidden Characters */

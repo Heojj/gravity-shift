@@ -74,6 +74,7 @@
       workshopFavorites: [],
       workshopLiked: [],
       mutators: [],
+      coopClears: 0,
     };
   }
 
@@ -173,6 +174,9 @@
       }
       if (Array.isArray(blob.mutators) && (!Array.isArray(this.data.mutators) || !this.data.mutators.length)) {
         this.data.mutators = GS.MutatorHelper ? GS.MutatorHelper.normalizeIds(blob.mutators) : blob.mutators.slice(0, 5);
+      }
+      if (typeof blob.coopClears === 'number') {
+        this.data.coopClears = Math.max(Number(this.data.coopClears) || 0, Math.floor(blob.coopClears) || 0);
       }
       if (blob.weeklyWorkshop && typeof blob.weeklyWorkshop === 'object') {
         const curW = this.getWeeklyWorkshopStats();
@@ -386,6 +390,7 @@
           mutators: Array.isArray(parsed.mutators)
             ? (GS.MutatorHelper ? GS.MutatorHelper.normalizeIds(parsed.mutators) : parsed.mutators.slice(0, 5))
             : [],
+          coopClears: Math.max(0, Math.floor(Number(parsed.coopClears) || 0)),
         };
       } catch (_err) {
         return createEmptySave();
@@ -837,6 +842,16 @@
 
     clearMutators() {
       return this.setActiveMutators([]);
+    }
+
+    getCoopClears() {
+      return Math.max(0, Math.floor(Number(this.data.coopClears) || 0));
+    }
+
+    recordCoopClear() {
+      this.data.coopClears = this.getCoopClears() + 1;
+      this.save();
+      return this.data.coopClears;
     }
 
     unlockAchievement(id) {
