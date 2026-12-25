@@ -349,7 +349,7 @@
     /**
      * Render active gameplay world with camera transform & visual FX.
      */
-    renderWorld(world, camera, particles, screenFlash, chromaticFlash, ghostPose, characterId, paintId, remoteRacers, wrGhostPose, liveFx, trailId) {
+    renderWorld(world, camera, particles, screenFlash, chromaticFlash, ghostPose, characterId, paintId, remoteRacers, wrGhostPose, liveFx, trailId, keybinds) {
       const ctx = this.ctx;
       const w = this.viewW;
       const h = this.viewH;
@@ -383,7 +383,7 @@
       this._drawGravityZones(ctx, world, time);
 
       // World tutorial/diegetic hologram hints
-      this._drawHints(ctx, world, time);
+      this._drawHints(ctx, world, time, keybinds);
 
       // Tiles
       this._drawTiles(ctx, world, theme, visLeft, visRight);
@@ -850,30 +850,90 @@
       }
     }
 
-    _drawHints(ctx, world, time) {
-      const hints = world.levelDef.hints || [];
+    _formatHintLabel(rawText, keybinds) {
+      if (!rawText || !keybinds || !GS.InputManager || !GS.InputManager.formatKeyCode) return rawText;
+      const fmt = GS.InputManager.formatKeyCode;
+      const kL = fmt(keybinds.left || 'KeyA');
+      const kR = fmt(keybinds.right || 'KeyD');
+      const kJ = fmt(keybinds.jump || 'KeyW');
+      const kF = fmt(keybinds.flip || 'Space');
+      return String(rawText)
+        .replace(/A \/ D/g, `${kL} / ${kR}`)
+        .replace(/SPACE/g, kF)
+        .replace(/W 跳跃/g, `${kJ} 跳跃`);
+    }
+
+    _drawHints(ctx, world, time, keybinds) {
+      const hints = (world && world.levelDef && world.levelDef.hints) || [];
+      if (!hints.length) return;
       const T = GS.CONFIG.TILE;
       const touchEl = typeof document !== 'undefined' ? document.getElementById('touch-controls') : null;
       const isTouchVisible = Boolean(touchEl && touchEl.classList.contains('is-visible'));
-      const pulse = 0.68 + 0.22 * Math.sin(time * 2.5);
+      const p = world.player;
+      const px = p ? p.x + p.w * 0.5 : 0;
+      const py = p ? p.y + p.h * 0.5 : 0;
+
       ctx.save();
-      ctx.font = '600 13px "Segoe UI", "PingFang SC", "Microsoft YaHei", sans-serif';
+      ctx.font = '700 12.5px "Segoe UI", "PingFang SC", "Microsoft YaHei", sans-serif';
       ctx.textAlign = 'center';
-      for (const h of hints) {
-        const label = isTouchVisible && h.touchText ? h.touchText : h.text;
+      ctx.textBaseline = 'middle';
+
+      for (let i = 0; i < hints.length; i++) {
+        const h = hints[i];
+        const baseLabel = isTouchVisible && h.touchText ? h.touchText : this._formatHintLabel(h.text, keybinds);
         const hx = h.x * T;
-        const hy = h.y * T;
-        const padX = 12;
-        const textW = ctx.measureText(label).width;
-        ctx.fillStyle = 'rgba(6, 14, 30, 0.72)';
-        ctx.strokeStyle = `rgba(0, 229, 255, ${(pulse * 0.5).toFixed(2)})`;
-        ctx.lineWidth = 1;
-        this._roundRect(ctx, hx - textW * 0.5 - padX, hy - 14, textW + padX * 2, 24, 6);
+        const bob = Math.sin(time * 2.6 + i * 1.15) * 3.2;
+        const hy = h.y * T + bob;
+
+        // Proximity-based holographic visibility so nearby guides shine and far ones stay subtle
+        const dist = p ? Math.hypot(hx - px, hy - py) : 0;
+        const prox = p ? Math.max(0.28, Math.min(1, 1 - (dist - 280) / 380)) : 0.9;
+        const pulse = (0.78 + 0.22 * Math.sin(time * 3.1 + i)) * prox;
+
+        const padX = 14;
+        const textW = ctx.measureText(baseLabel).width;
+        const boxW = textW + padX * 2;
+        const boxH = 28;
+        const bx = hx - boxW * 0.5;
+        const by = hy - boxH * 0.5;
+
+        // Holographic translucent panel
+        ctx.fillStyle = `rgba(5, 13, 30, ${(0.76 * prox).toFixed(2)})`;
+        ctx.strokeStyle = `rgba(0, 229, 255, ${(0.58 * pulse).toFixed(2)})`;
+        ctx.lineWidth = 1.2;
+        this._roundRect(ctx, bx, by, boxW, boxH, 7);
         ctx.fill();
         ctx.stroke();
 
-        ctx.fillStyle = `rgba(186, 230, 253, ${pulse.toFixed(2)})`;
-        ctx.fillText(label, hx, hy + 2);
+        // Top cyan-violet holographic scanline bar
+        ctx.fillStyle = `rgba(0, 229, 255, ${(0.75 * pulse).toFixed(2)})`;
+        ctx.fillRect(bx + 8, by + 1, boxW - 16, 1.8);
+
+        // Corner accent brackets
+        const cLen = 5;
+        ctx.strokeStyle = `rgba(168, 85, 247, ${(0.75 * pulse).toFixed(2)})`;
+        ctx.lineWidth = 1.5;
+        ctx.beginPath();
+        ctx.moveTo(bx + 1, by + cLen);
+        ctx.lineTo(bx + 1, by + 1);
+        ctx.lineTo(bx + cLen, by + 1);
+        ctx.moveTo(bx + boxW - cLen, by + boxH - 1);
+        ctx.lineTo(bx + boxW - 1, by + boxH - 1);
+        ctx.lineTo(bx + boxW - 1, by + boxH - cLen);
+        ctx.stroke();
+
+        // Downward anchor chevron pointer
+        ctx.fillStyle = `rgba(0, 229, 255, ${(0.65 * pulse).toFixed(2)})`;
+        ctx.beginPath();
+        ctx.moveTo(hx - 4.5, by + boxH + 1);
+        ctx.lineTo(hx + 4.5, by + boxH + 1);
+        ctx.lineTo(hx, by + boxH + 6);
+        ctx.closePath();
+        ctx.fill();
+
+        // Crisp luminous text
+        ctx.fillStyle = `rgba(224, 242, 254, ${(0.95 * prox).toFixed(2)})`;
+        ctx.fillText(baseLabel, hx, hy + 0.5);
       }
       ctx.restore();
     }

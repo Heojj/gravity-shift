@@ -12,7 +12,7 @@
   <link rel="icon" type="image/png" sizes="192x192" href="icons/icon-192.png" />
   <link rel="apple-touch-icon" href="icons/icon-192.png" />
   <title>GRAVITY SHIFT · 零界引力</title>
-  <link rel="stylesheet" href="styles/main.css?v=2.9.0" />
+  <link rel="stylesheet" href="styles/main.css?v=2.9.5" />
 </head>
 <body>
   <div id="app" class="app-shell">
@@ -141,7 +141,7 @@
             <button id="btn-apply-update" class="btn btn-gold btn-sm" type="button">🚀 立即更新</button>
           </div>
 
-          <div id="menu-brand-badge" class="brand-badge">EXPERIMENTAL FACILITY // DESKTOP · v2.8.1</div>
+          <div id="menu-brand-badge" class="brand-badge">EXPERIMENTAL FACILITY // DESKTOP · v2.9.5</div>
           <h1 class="game-logo">
             <span class="logo-top">GRAVITY</span>
             <span class="logo-bottom">SHIFT</span>
@@ -151,7 +151,7 @@
           <button id="menu-live-strip" class="menu-live-strip" type="button" title="点击打开实时更新与新推送中心">
             <span class="live-pulse-dot" aria-hidden="true"></span>
             <span id="menu-live-tag" class="live-strip-tag">实时推送</span>
-            <span id="menu-live-text" class="live-strip-text">v2.8.1 已实装 · 新增奇点核心区挑战</span>
+            <span id="menu-live-text" class="live-strip-text">v2.9.5 已实装 · 全 UI 美化 · 微缩地形选关 · 动态 BGM</span>
             <span class="live-strip-more">详情 ▸</span>
           </button>
 
@@ -236,9 +236,10 @@
           <button class="btn-close" type="button" data-close-modal aria-label="关闭">✕</button>
         </div>
 
+        <div class="modal-body">
         <div class="updates-status-bar">
           <div>
-            <strong id="updates-ver-status">当前运行版本：v2.1.1</strong>
+            <strong id="updates-ver-status">当前运行版本：v2.9.5</strong>
             <small id="updates-check-time" class="help-note" style="margin:2px 0 0">自动实时监听云端更新与推送中</small>
           </div>
           <div style="display:flex;gap:8px;flex-wrap:wrap">
@@ -263,6 +264,7 @@
           <div class="updates-section-title">🛰 版本更新日志</div>
           <div id="updates-changelog" class="updates-changelog"></div>
         </div>
+        </div>
       </div>
     </div>
 
@@ -273,10 +275,14 @@
           <div>
             <div class="modal-eyebrow">SECTOR SELECTION</div>
             <h2 id="levels-title">选择实验区域</h2>
+            <span id="levels-progress-pill" class="ach-progress-pill">已解锁 1 / 13 · 核心 0 / 13</span>
           </div>
           <button class="btn-close" type="button" data-close-modal aria-label="关闭">✕</button>
         </div>
-        <div id="level-grid" class="level-grid"></div>
+        <div id="level-filter-bar" class="level-filter-bar" role="tablist" aria-label="章节与状态筛选"></div>
+        <div class="modal-body">
+          <div id="level-grid" class="level-grid"></div>
+        </div>
       </div>
     </div>
 
@@ -290,6 +296,7 @@
           </div>
           <button class="btn-close" type="button" data-close-modal aria-label="关闭">✕</button>
         </div>
+        <div class="modal-body">
         <div class="help-grid">
           <div class="help-section">
             <h3>基础操作</h3>
@@ -306,13 +313,15 @@
             <h3>设施机关与要素</h3>
             <ul class="element-list">
               <li><span class="tag tag-cyan">引力反转</span> 落地或触顶自动充满空中反转能量；空中可额外反转 1 次。</li>
-              <li><span class="tag tag-purple">充能环</span> 穿过后立即刷新空中反转充能并提供前向推进。</li>
+              <li><span class="tag tag-purple">相位同步</span> 青(▼)/紫(▲)相位块随重力方向交替虚实转换，切换前请预判落点。</li>
+              <li><span class="tag tag-cyan">量子弹射</span> 撞击弹射球瞬间高速弹飞并刷新空中反转与连跳，串联华丽空中连技。</li>
+              <li><span class="tag tag-gold">连技倍率</span> 连续收集晶体、弹射或击破节点叠加 Combo，最高触发 ×3.0 得分加成。</li>
               <li><span class="tag tag-teal">空间虫洞</span> 青/橙配对量子虫洞，进入后瞬间跃迁至另一端并保留动量。</li>
-              <li><span class="tag tag-gold">碎裂平台</span> 踩踏后短暂抖动并碎裂，数秒后自动能量重组。</li>
-              <li><span class="tag tag-green">失重力场</span> 绿色力场大幅降低重力方便滑翔；紫/青力场强制切换极性。</li>
-              <li><span class="tag tag-red">安全终端</span> 触碰终端解除红光屏障；每关隐藏 1 枚金色数据核心（+500）。</li>
+              <li><span class="tag tag-green">失重力场</span> 绿色力场大幅降低重力方便滑翔；充能环刷新空中能量并推进。</li>
+              <li><span class="tag tag-red">高危防线</span> 躲避脉冲激光、巡逻无人机与等离子旋刃；每关隐藏 1 枚金色数据核心（+500）。</li>
             </ul>
           </div>
+        </div>
         </div>
         <div class="modal-footer">
           <button class="btn btn-primary" type="button" data-close-modal>明白了</button>
@@ -330,6 +339,7 @@
           </div>
           <button class="btn-close" type="button" data-close-modal aria-label="关闭">✕</button>
         </div>
+        <div class="modal-body">
         <div class="settings-list">
           <div class="setting-row">
             <label for="set-player-name">探索者代号（排行榜署名）</label>
@@ -423,6 +433,7 @@
             </div>
           </div>
         </div>
+        </div>
         <div class="modal-footer space-between">
           <button id="btn-reset-save" class="btn btn-danger-ghost" type="button">重置存档</button>
           <button class="btn btn-primary" type="button" data-close-modal>保存并返回</button>
@@ -440,6 +451,7 @@
           </div>
           <button class="btn-close" type="button" data-close-modal aria-label="关闭">✕</button>
         </div>
+        <div class="modal-body">
         <div id="records-summary" class="records-summary"></div>
         <div class="records-tabs">
           <button id="tab-local-records" class="tab-btn is-active" type="button">个人纪录</button>
@@ -506,6 +518,7 @@
             </table>
           </div>
         </div>
+        </div>
       </div>
     </div>
 
@@ -520,6 +533,7 @@
           </div>
           <button class="btn-close" type="button" data-close-modal aria-label="关闭">✕</button>
         </div>
+        <div class="modal-body">
         <div class="char-toolbar">
           <label class="char-tactical-switch">
             <input id="char-tactical-toggle" type="checkbox" class="toggle-switch" />
@@ -549,6 +563,7 @@
           </div>
           <div id="char-trail-row" class="cosmetic-row"></div>
         </div>
+        </div>
       </div>
     </div>
 
@@ -563,6 +578,7 @@
           <button class="btn-close" type="button" data-close-modal aria-label="关闭">✕</button>
         </div>
 
+        <div class="modal-body">
         <div class="season-banner">
           <div class="season-banner-top">
             <div>
@@ -592,6 +608,7 @@
           </div>
           <div id="season-rewards-track" class="season-track"></div>
         </div>
+        </div>
       </div>
     </div>
 
@@ -606,6 +623,7 @@
           <button class="btn-close" type="button" data-close-modal aria-label="关闭">✕</button>
         </div>
 
+        <div class="modal-body">
         <div class="records-tabs">
           <button id="tab-social-account" class="tab-btn is-active" type="button">账号注册 / 档案</button>
           <button id="tab-social-friends" class="tab-btn" type="button">好友列表 / 发起 PK</button>
@@ -692,20 +710,25 @@
             </table>
           </div>
         </div>
+        </div>
       </div>
     </div>
 
     <!-- PK Result / Challenge Ready Modal -->
     <div id="modal-pk-result" class="overlay modal-overlay" role="dialog" aria-modal="true" aria-labelledby="pk-result-title">
       <div class="modal-card modal-result">
-        <div class="result-top">
+        <div class="modal-header modal-header-result">
           <div>
             <div id="pk-result-eyebrow" class="modal-eyebrow">HEAD-TO-HEAD DUEL</div>
             <h2 id="pk-result-title">PK 对决结果</h2>
           </div>
-          <div id="pk-result-badge" class="complete-rank rank-S">WIN</div>
+          <div style="display:flex;align-items:center;gap:10px">
+            <div id="pk-result-badge" class="complete-rank rank-S">WIN</div>
+            <button class="btn-close" type="button" data-close-modal aria-label="关闭">✕</button>
+          </div>
         </div>
 
+        <div class="modal-body">
         <div id="pk-result-compare" class="result-grid"></div>
 
         <div style="margin-bottom:14px">
@@ -717,6 +740,7 @@
           <button id="btn-pk-copy-link" class="btn btn-primary" type="button">复制 PK 战书链接发给好友</button>
           <button id="btn-pk-rematch" class="btn btn-secondary" type="button">再战一局 (R)</button>
           <button id="btn-pk-back-hub" class="btn btn-ghost" type="button">返回好友 PK 大厅</button>
+        </div>
         </div>
       </div>
     </div>
@@ -733,6 +757,7 @@
           <button class="btn-close" type="button" data-close-modal aria-label="关闭">✕</button>
         </div>
 
+        <div class="modal-body">
         <div id="live-entry-pane" class="live-entry-grid">
           <div class="live-box">
             <h3>创建竞速房间（房主）</h3>
@@ -801,13 +826,14 @@
             </div>
           </div>
         </div>
+        </div>
       </div>
     </div>
 
     <!-- Live Race Podium / Results Modal -->
     <div id="modal-live-result" class="overlay modal-overlay" role="dialog" aria-modal="true" aria-labelledby="live-result-title">
       <div class="modal-card modal-result">
-        <div class="result-top">
+        <div class="modal-header modal-header-result">
           <div>
             <div class="modal-eyebrow">LIVE RACE PODIUM // REALTIME</div>
             <h2 id="live-result-title">实时同屏竞速完赛！</h2>
@@ -815,11 +841,13 @@
           <div id="live-result-place" class="complete-rank rank-S">#1</div>
         </div>
 
+        <div class="modal-body">
         <div id="live-podium-list" class="live-podium-list"></div>
 
         <div class="result-actions">
           <button id="btn-live-rematch" class="btn btn-primary" type="button">返回房间再来一局</button>
           <button id="btn-live-exit" class="btn btn-ghost" type="button">退出房间返回主页</button>
+        </div>
         </div>
       </div>
     </div>
@@ -835,7 +863,9 @@
           </div>
           <button class="btn-close" type="button" data-close-modal aria-label="关闭">✕</button>
         </div>
-        <div id="ach-grid" class="ach-grid"></div>
+        <div class="modal-body">
+          <div id="ach-grid" class="ach-grid"></div>
+        </div>
       </div>
     </div>
 
@@ -850,6 +880,7 @@
           <button class="btn-close" type="button" data-close-modal aria-label="关闭">✕</button>
         </div>
 
+        <div class="modal-body">
         <div class="records-tabs">
           <button id="tab-workshop-plaza" class="tab-btn is-active" type="button">🌐 全服创意工坊</button>
           <button id="tab-workshop-editor" class="tab-btn" type="button">⚒ 绘制与发布新图</button>
@@ -919,6 +950,7 @@
             <button id="btn-editor-import" class="btn btn-secondary btn-sm" type="button">导入</button>
           </div>
         </div>
+        </div>
       </div>
     </div>
 
@@ -930,7 +962,9 @@
             <div class="modal-eyebrow">SIMULATION PAUSED</div>
             <h2 id="pause-title">系统已暂停</h2>
           </div>
+          <button id="btn-pause-close" class="btn-close" type="button" title="继续游戏 (ESC)" aria-label="继续游戏">✕</button>
         </div>
+        <div class="modal-body">
         <div class="settings-list compact-settings">
           <div class="setting-row">
             <label for="pause-bgm-toggle">背景音乐</label>
@@ -952,13 +986,14 @@
           <button id="btn-pause-restart" class="btn btn-secondary" type="button">重新开始本关</button>
           <button id="btn-pause-menu" class="btn btn-ghost" type="button">返回主菜单</button>
         </div>
+        </div>
       </div>
     </div>
 
     <!-- Level Complete Overlay -->
     <div id="modal-complete" class="overlay modal-overlay" role="dialog" aria-modal="true" aria-labelledby="comp-title">
       <div class="modal-card modal-result">
-        <div class="result-top">
+        <div class="modal-header modal-header-result">
           <div>
             <div class="modal-eyebrow">SECTOR CLEARED</div>
             <h2 id="comp-title">区域突破完成</h2>
@@ -968,6 +1003,7 @@
           <div id="comp-rank" class="complete-rank rank-S">S</div>
         </div>
 
+        <div class="modal-body">
         <div class="result-grid">
           <div class="result-stat">
             <span>最终得分</span>
@@ -991,13 +1027,14 @@
           </div>
         </div>
 
-        <div class="result-actions">
-          <button id="btn-next-level" class="btn btn-primary" type="button">进入下一关</button>
+        <div class="result-actions result-actions-grid">
+          <button id="btn-next-level" class="btn btn-primary full-span-btn" type="button">进入下一关</button>
           <button id="btn-complete-poster" class="btn btn-gold" type="button">📸 生成战绩海报</button>
           <button id="btn-complete-replay" class="btn btn-secondary" type="button">🎬 高光回放</button>
           <button id="btn-complete-share" class="btn btn-accent" type="button">复制战绩链接</button>
           <button id="btn-complete-retry" class="btn btn-secondary" type="button">重新挑战</button>
-          <button id="btn-complete-menu" class="btn btn-ghost" type="button">返回主菜单</button>
+          <button id="btn-complete-menu" class="btn btn-ghost full-span-btn" type="button">返回主菜单</button>
+        </div>
         </div>
       </div>
     </div>
@@ -1035,8 +1072,10 @@
           </div>
           <button class="btn-close" type="button" data-close-modal aria-label="关闭">✕</button>
         </div>
+        <div class="modal-body">
         <div class="poster-preview-wrap">
           <canvas id="poster-canvas" class="poster-canvas" width="1080" height="640"></canvas>
+        </div>
         </div>
         <div class="modal-footer space-between">
           <span class="help-note" style="margin:0">可直接保存 PNG 或一键复制到剪贴板，Ctrl+V 粘贴到微信 / QQ 群炫耀！</span>
@@ -1058,6 +1097,7 @@
           </div>
         </div>
 
+        <div class="modal-body">
         <div class="result-grid">
           <div class="result-stat">
             <span>当前得分</span>
@@ -1083,29 +1123,30 @@
           <button id="btn-fail-restart" class="btn btn-secondary" type="button">重新开始本关 (R)</button>
           <button id="btn-fail-menu" class="btn btn-ghost" type="button">返回主菜单</button>
         </div>
+        </div>
       </div>
     </div>
   </div>
 
   <!-- Modular scripts (compatible with both HTTP server and direct file:// launch) -->
-  <script defer src="js/config.js?v=2.9.0"></script>
-  <script defer src="js/social.js?v=2.9.0"></script>
-  <script defer src="js/missions.js?v=2.9.0"></script>
-  <script defer src="js/account.js?v=2.9.0"></script>
-  <script defer src="js/storage.js?v=2.9.0"></script>
-  <script defer src="js/audio.js?v=2.9.0"></script>
-  <script defer src="js/input.js?v=2.9.0"></script>
-  <script defer src="js/particles.js?v=2.9.0"></script>
-  <script defer src="js/physics.js?v=2.9.0"></script>
-  <script defer src="js/levels.js?v=2.9.0"></script>
-  <script defer src="js/endless.js?v=2.9.0"></script>
-  <script defer src="js/editor.js?v=2.9.0"></script>
-  <script defer src="js/characters.js?v=2.9.0"></script>
-  <script defer src="js/realtime.js?v=2.9.0"></script>
-  <script defer src="js/poster.js?v=2.9.0"></script>
-  <script defer src="js/renderer.js?v=2.9.0"></script>
-  <script defer src="js/ui.js?v=2.9.0"></script>
-  <script defer src="js/game.js?v=2.9.0"></script>
-  <script defer src="js/main.js?v=2.9.0"></script>
+  <script defer src="js/config.js?v=2.9.5"></script>
+  <script defer src="js/social.js?v=2.9.5"></script>
+  <script defer src="js/missions.js?v=2.9.5"></script>
+  <script defer src="js/account.js?v=2.9.5"></script>
+  <script defer src="js/storage.js?v=2.9.5"></script>
+  <script defer src="js/audio.js?v=2.9.5"></script>
+  <script defer src="js/input.js?v=2.9.5"></script>
+  <script defer src="js/particles.js?v=2.9.5"></script>
+  <script defer src="js/physics.js?v=2.9.5"></script>
+  <script defer src="js/levels.js?v=2.9.5"></script>
+  <script defer src="js/endless.js?v=2.9.5"></script>
+  <script defer src="js/editor.js?v=2.9.5"></script>
+  <script defer src="js/characters.js?v=2.9.5"></script>
+  <script defer src="js/realtime.js?v=2.9.5"></script>
+  <script defer src="js/poster.js?v=2.9.5"></script>
+  <script defer src="js/renderer.js?v=2.9.5"></script>
+  <script defer src="js/ui.js?v=2.9.5"></script>
+  <script defer src="js/game.js?v=2.9.5"></script>
+  <script defer src="js/main.js?v=2.9.5"></script>
 </body>
 </html>

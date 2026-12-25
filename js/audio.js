@@ -18,6 +18,7 @@
       this.bgmPaused = false;
       this.gravityInverted = false;
       this.sectorTheme = 0;
+      this.musicIntensity = 0; // 0: normal, 1: combo >= 2x / boss active, 2: combo >= 3x / boss overdrive
     }
 
     ensureContext() {
@@ -68,16 +69,28 @@
       }
     }
 
+    _updateBgmFilter() {
+      if (!this.ctx || !this.bgmFilter) return;
+      const base = this.gravityInverted ? 1850 : 1080;
+      const boost = (this.musicIntensity || 0) * 380;
+      this.bgmFilter.frequency.setTargetAtTime(base + boost, this.ctx.currentTime, 0.08);
+    }
+
     setGravityMood(isInverted) {
       this.gravityInverted = Boolean(isInverted);
-      if (this.ctx && this.bgmFilter) {
-        this.bgmFilter.frequency.setTargetAtTime(isInverted ? 1850 : 1080, this.ctx.currentTime, 0.08);
-      }
+      this._updateBgmFilter();
+    }
+
+    setMusicIntensity(level) {
+      const clamped = Math.max(0, Math.min(2, Math.floor(Number(level) || 0)));
+      if (this.musicIntensity === clamped) return;
+      this.musicIntensity = clamped;
+      this._updateBgmFilter();
     }
 
     setSectorTheme(themeIndex) {
       const idx = Math.max(0, Number(themeIndex) || 0);
-      const next = idx === 9 ? 5 : idx % 5;
+      const next = idx === 9 || idx === 12 ? 5 : idx % 5;
       if (this.sectorTheme === next) return;
       this.sectorTheme = next;
       if (this.bgmRunning) {
@@ -178,13 +191,14 @@
           }
         }
 
-        // Off-beat subtle hi-hat tick on energetic tracks
-        if (tr.perc && step % 2 === 1) {
+        // Off-beat subtle hi-hat tick on energetic tracks or adaptive intensity >= 1
+        const intensity = this.musicIntensity || 0;
+        if ((tr.perc || intensity >= 1) && step % 2 === 1) {
           const hat = this.ctx.createOscillator();
           const hGain = this.ctx.createGain();
           hat.type = 'square';
-          hat.frequency.setValueAtTime(3800 + (step % 4) * 320, now);
-          hGain.gain.setValueAtTime(0.032, now);
+          hat.frequency.setValueAtTime(3800 + (step % 4) * 320 + intensity * 450, now);
+          hGain.gain.setValueAtTime(intensity >= 2 ? 0.046 : 0.032, now);
           hGain.gain.exponentialRampToValueAtTime(0.0005, now + 0.035);
           hat.connect(hGain);
           hGain.connect(this.bgmGain);
@@ -205,6 +219,37 @@
         gain2.connect(this.bgmFilter);
         osc2.start(now);
         osc2.stop(now + 0.24);
+
+        // Adaptive Layer 1 (Combo >= 2.0x / Boss Active): Shimmering octave lead pulse
+        if (intensity >= 1 && step % 2 === 0) {
+          const lead = this.ctx.createOscillator();
+          const lGain = this.ctx.createGain();
+          lead.type = 'sine';
+          lead.frequency.setValueAtTime(arpFreq * 2, now);
+          lGain.gain.setValueAtTime(0.001, now);
+          lGain.gain.linearRampToValueAtTime(intensity >= 2 ? 0.085 : 0.055, now + 0.015);
+          lGain.gain.exponentialRampToValueAtTime(0.0008, now + 0.16);
+          lead.connect(lGain);
+          lGain.connect(this.bgmFilter);
+          lead.start(now);
+          lead.stop(now + 0.18);
+        }
+
+        // Adaptive Layer 2 (Combo 3.0x Peak / Boss Overdrive): Fifth harmonic drive on downbeats
+        if (intensity >= 2 && step % 4 === 0) {
+          const bassFreq = tr.bass[Math.floor(step / 4) % tr.bass.length];
+          const fifth = this.ctx.createOscillator();
+          const fGain = this.ctx.createGain();
+          fifth.type = 'sawtooth';
+          fifth.frequency.setValueAtTime(bassFreq * 3, now);
+          fGain.gain.setValueAtTime(0.001, now);
+          fGain.gain.linearRampToValueAtTime(0.07, now + 0.02);
+          fGain.gain.exponentialRampToValueAtTime(0.0008, now + 0.3);
+          fifth.connect(fGain);
+          fGain.connect(this.bgmFilter);
+          fifth.start(now);
+          fifth.stop(now + 0.32);
+        }
       };
 
       scheduleTick();
@@ -303,6 +348,13 @@
     playBumper() {
       this._playTone({ type: 'sine', freqStart: 320, freqEnd: 780, duration: 0.15, volume: 0.24 });
       this._playTone({ type: 'triangle', freqStart: 640, freqEnd: 1120, duration: 0.14, volume: 0.16, delay: 0.025 });
+    }
+
+    playComboTier(multiplier) {
+      const mult = Number(multiplier) || 1.2;
+      const base = mult >= 3.0 ? 783.99 : mult >= 2.0 ? 659.25 : mult >= 1.5 ? 587.33 : 523.25;
+      this._playTone({ type: 'triangle', freqStart: base, freqEnd: base * 1.25, duration: 0.12, volume: 0.16 });
+      this._playTone({ type: 'sine', freqStart: base * 1.5, freqEnd: base * 2.0, duration: 0.18, volume: 0.14, delay: 0.045 });
     }
 
     playWarp() {

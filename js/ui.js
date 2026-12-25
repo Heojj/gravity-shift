@@ -751,6 +751,7 @@
       });
 
       // Pause actions
+      click('btn-pause-close', () => this.game.resumeGame());
       click('btn-resume', () => this.game.resumeGame());
       click('btn-pause-restart', () => this.game.restartLevel());
       click('btn-pause-menu', () => this.game.returnToMenu());
@@ -1867,6 +1868,8 @@
         modalEl.scrollTop = 0;
         const card = modalEl.querySelector('.modal-card');
         if (card) card.scrollTop = 0;
+        const body = modalEl.querySelector('.modal-body');
+        if (body) body.scrollTop = 0;
       }
     }
 
@@ -2431,48 +2434,261 @@
       if (this.els.hud) this.els.hud.classList.add('is-visible');
     }
 
-    openLevelSelect() {
+    _renderLevelThumbnail(canvas, lvl, theme, isUnlocked) {
+      if (!canvas || !lvl || !lvl.grid || !lvl.grid.length) return;
+      const ctx = canvas.getContext && canvas.getContext('2d');
+      if (!ctx) return;
+      const w = canvas.width;
+      const h = canvas.height;
+      const rows = lvl.grid.length;
+      const cols = lvl.grid[0].length;
+      const cellW = w / cols;
+      const cellH = h / rows;
+
+      // Background gradient tinted by sector theme
+      const bg = ctx.createLinearGradient(0, 0, 0, h);
+      bg.addColorStop(0, theme.bgTop || '#040814');
+      bg.addColorStop(1, theme.bgBottom || '#0a1428');
+      ctx.fillStyle = bg;
+      ctx.fillRect(0, 0, w, h);
+
+      // Subtle sci-fi grid lines
+      ctx.strokeStyle = 'rgba(148, 163, 184, 0.08)';
+      ctx.lineWidth = 1;
+      for (let gx = 28; gx < w; gx += 28) {
+        ctx.beginPath();
+        ctx.moveTo(gx, 0);
+        ctx.lineTo(gx, h);
+        ctx.stroke();
+      }
+
+      // Draw solid walls + luminous top/bottom edges
+      ctx.fillStyle = theme.tileInner || '#152540';
+      for (let r = 0; r < rows; r++) {
+        const line = lvl.grid[r];
+        for (let c = 0; c < cols; c++) {
+          if (line[c] === '#') {
+            ctx.fillRect(c * cellW, r * cellH, Math.ceil(cellW), Math.ceil(cellH));
+          }
+        }
+      }
+      ctx.fillStyle = theme.accent || '#00e5ff';
+      ctx.globalAlpha = 0.55;
+      for (let r = 1; r < rows - 1; r++) {
+        const line = lvl.grid[r];
+        for (let c = 0; c < cols; c++) {
+          if (line[c] === '#' && (lvl.grid[r - 1][c] !== '#' || lvl.grid[r + 1][c] !== '#')) {
+            ctx.fillRect(c * cellW, r * cellH, Math.ceil(cellW), 1.3);
+          }
+        }
+      }
+      ctx.globalAlpha = 1;
+
+      // Lasers
+      if (Array.isArray(lvl.lasers)) {
+        ctx.fillStyle = '#ff2a6d';
+        for (const l of lvl.lasers) {
+          ctx.fillRect(l.x * cellW, l.y * cellH, Math.max(2, (l.w || 0.4) * cellW), Math.max(1.5, (l.h || 0.4) * cellH));
+        }
+      }
+
+      // Phase blocks
+      if (Array.isArray(lvl.phaseBlocks)) {
+        for (const pb of lvl.phaseBlocks) {
+          ctx.fillStyle = pb.polarity === -1 ? '#c084fc' : '#22d3ee';
+          ctx.fillRect(pb.x * cellW, pb.y * cellH, Math.max(2, (pb.w || 2) * cellW), Math.max(1.5, (pb.h || 0.6) * cellH));
+        }
+      }
+
+      // Crystals
+      if (Array.isArray(lvl.crystals)) {
+        ctx.fillStyle = '#67e8f9';
+        for (const cr of lvl.crystals) {
+          ctx.fillRect(cr.x * cellW - 1, cr.y * cellH - 1, 2.2, 2.2);
+        }
+      }
+
+      // Bumpers & Saws
+      if (Array.isArray(lvl.bumpers)) {
+        ctx.fillStyle = '#34d399';
+        for (const b of lvl.bumpers) {
+          ctx.beginPath();
+          ctx.arc(b.x * cellW, b.y * cellH, 2.5, 0, Math.PI * 2);
+          ctx.fill();
+        }
+      }
+      if (Array.isArray(lvl.saws)) {
+        ctx.fillStyle = '#fb7185';
+        for (const s of lvl.saws) {
+          ctx.beginPath();
+          ctx.arc(s.x * cellW, s.y * cellH, 2.2, 0, Math.PI * 2);
+          ctx.fill();
+        }
+      }
+
+      // Wormholes
+      if (Array.isArray(lvl.wormholes)) {
+        for (const wh of lvl.wormholes) {
+          ctx.fillStyle = wh.slot === 'B' ? '#fb923c' : '#38bdf8';
+          ctx.beginPath();
+          ctx.arc(wh.x * cellW, wh.y * cellH, 2.6, 0, Math.PI * 2);
+          ctx.fill();
+        }
+      }
+
+      // Hidden Relic
+      if (lvl.relic) {
+        ctx.fillStyle = '#fbbf24';
+        ctx.beginPath();
+        ctx.arc(lvl.relic.x * cellW, lvl.relic.y * cellH, 3, 0, Math.PI * 2);
+        ctx.fill();
+      }
+
+      // Boss arena marker
+      if (lvl.boss) {
+        const bx = (lvl.boss.x || cols - 14) * cellW;
+        const by = (lvl.boss.y || rows * 0.45) * cellH;
+        ctx.strokeStyle = 'rgba(255, 42, 109, 0.85)';
+        ctx.lineWidth = 1.5;
+        ctx.beginPath();
+        ctx.arc(bx, by, 7, 0, Math.PI * 2);
+        ctx.stroke();
+      }
+
+      // Spawn & Goal Portal beams
+      if (lvl.spawn) {
+        ctx.fillStyle = '#34d399';
+        ctx.fillRect(lvl.spawn.x * cellW - 1.5, Math.max(0, (lvl.spawn.y - 2) * cellH), 3, cellH * 2.5);
+      }
+      if (lvl.portal) {
+        ctx.fillStyle = theme.accentAlt || '#e879f9';
+        ctx.fillRect(lvl.portal.x * cellW - 2, Math.max(0, (lvl.portal.y - 1.5) * cellH), 4, cellH * 3);
+      }
+
+      if (!isUnlocked) {
+        ctx.fillStyle = 'rgba(4, 8, 20, 0.56)';
+        ctx.fillRect(0, 0, w, h);
+      }
+    }
+
+    _getLevelChapter(levelId) {
+      if (levelId <= 5) return 'ch1';
+      if (levelId <= 8) return 'ch2';
+      if (levelId <= 10) return 'ch3';
+      return 'ch4';
+    }
+
+    openLevelSelect(filterKey) {
       const grid = this.els.levelGrid;
       if (!grid) return;
+      const activeFilter = filterKey || 'all';
+      this._levelSelectFilter = activeFilter;
       grid.innerHTML = '';
+
       const unlocked = this.game.storage.getUnlockedLevel();
+      const totalRelics = this.game.storage.getTotalRelics ? this.game.storage.getTotalRelics() : 0;
+      const progressPill = typeof document !== 'undefined' ? document.getElementById('levels-progress-pill') : null;
+      if (progressPill) {
+        progressPill.textContent = `已解锁 ${unlocked} / ${GS.LEVELS.length} · 数据核心 ${totalRelics} / ${GS.LEVELS.length}`;
+      }
 
-      // Boss Rush Quick-Launch Banner Card at top of Sector Selection
-      const brStats = this.game.storage.getBossRushStats ? this.game.storage.getBossRushStats() : { bestScore: 0, bestTime: null, clears: 0 };
-      const rushCard = document.createElement('button');
-      rushCard.type = 'button';
-      rushCard.className = 'level-card is-boss-rush';
-      rushCard.style.gridColumn = '1 / -1';
-      rushCard.style.borderColor = 'rgba(255, 42, 109, 0.55)';
-      rushCard.style.background = 'linear-gradient(125deg, rgba(42, 10, 32, 0.9), rgba(16, 12, 34, 0.92))';
-      rushCard.innerHTML = `
-        <div class="level-card-top">
-          <span class="level-code" style="color:#fda4af">BOSS RUSH // 极速双核连战</span>
-          <span class="rank-pill rank-S">☠ ${brStats.clears > 0 ? brStats.clears + ' 次制霸' : '直通竞技场'}</span>
-        </div>
-        <div class="level-name">☠ Boss 连战竞速：AEGIS-IX → SINGULARITY-Ω</div>
-        <div class="level-desc">跳过跑图直入两座核心竞技场连续讨伐，累计用时与连击倍率冲击极限高分！</div>
-        <div class="level-meta">
-          <span>最高分 ${brStats.bestScore || '--'}</span>
-          <span>最快连战 ${brStats.bestTime ? formatTime(brStats.bestTime) : '--:--'}</span>
-          <span class="relic-tag">⚡ 奖励 +120 赛季经验</span>
-        </div>
-      `;
-      rushCard.addEventListener('click', () => {
-        this.game.audio.unlock();
-        this.game.audio.playUiClick();
-        this.game.startBossRush();
-      });
-      grid.appendChild(rushCard);
-
-      GS.LEVELS.forEach((lvl, idx) => {
+      // Compute counts for chapter & goal filters
+      let needSCount = 0;
+      let needRelicCount = 0;
+      const levelMetaList = GS.LEVELS.map((lvl, idx) => {
         const isUnlocked =
           lvl.id <= unlocked || (lvl.id > 1 && this.game.storage.isLevelCleared && this.game.storage.isLevelCleared(lvl.id - 1));
         const stats = this.game.storage.getLevelStats(lvl.id);
+        if (!stats || stats.bestRank !== 'S') needSCount++;
+        if (!stats || !stats.relicCollected) needRelicCount++;
+        return { lvl, idx, isUnlocked, stats, chapter: this._getLevelChapter(lvl.id) };
+      });
+
+      const filterBar = typeof document !== 'undefined' ? document.getElementById('level-filter-bar') : null;
+      if (filterBar) {
+        const filters = [
+          { id: 'all', label: `全部 (${GS.LEVELS.length})` },
+          { id: 'ch1', label: '第1章 启程' },
+          { id: 'ch2', label: '第2章 跃迁' },
+          { id: 'ch3', label: '第3章 潮汐' },
+          { id: 'ch4', label: '第4章 相位' },
+          { id: 'need_s', label: `★ 未拿 S (${needSCount})` },
+          { id: 'need_relic', label: `◆ 未收核心 (${needRelicCount})` },
+        ];
+        filterBar.innerHTML = '';
+        filters.forEach((f) => {
+          const btn = document.createElement('button');
+          btn.type = 'button';
+          btn.className = 'level-filter-chip' + (activeFilter === f.id ? ' is-active' : '');
+          btn.textContent = f.label;
+          btn.setAttribute('role', 'tab');
+          btn.setAttribute('aria-selected', activeFilter === f.id ? 'true' : 'false');
+          btn.addEventListener('click', () => {
+            this.game.audio.playUiClick();
+            this.openLevelSelect(f.id);
+          });
+          filterBar.appendChild(btn);
+        });
+      }
+
+      // Boss Rush Quick-Launch Banner Card at top when showing "all"
+      if (activeFilter === 'all') {
+        const brStats = this.game.storage.getBossRushStats ? this.game.storage.getBossRushStats() : { bestScore: 0, bestTime: null, clears: 0 };
+        const rushCard = document.createElement('button');
+        rushCard.type = 'button';
+        rushCard.className = 'level-card is-boss-rush';
+        rushCard.innerHTML = `
+          <div class="level-card-top">
+            <span class="level-code boss-rush-code">BOSS RUSH // 极速双核连战</span>
+            <span class="rank-pill rank-S">☠ ${brStats.clears > 0 ? brStats.clears + ' 次制霸' : '直通竞技场'}</span>
+          </div>
+          <div class="level-name">☠ Boss 连战竞速：AEGIS-IX → SINGULARITY-Ω</div>
+          <div class="level-desc">跳过跑图直入两座核心竞技场连续讨伐，累计用时与连击倍率冲击极限高分！</div>
+          <div class="level-meta">
+            <span>最高分 <strong>${brStats.bestScore || '--'}</strong></span>
+            <span>最快连战 <strong>${brStats.bestTime ? formatTime(brStats.bestTime) : '--:--'}</strong></span>
+            <span class="relic-tag">⚡ 奖励 +120 赛季经验</span>
+          </div>
+        `;
+        rushCard.addEventListener('click', () => {
+          this.game.audio.unlock();
+          this.game.audio.playUiClick();
+          this.game.startBossRush();
+        });
+        grid.appendChild(rushCard);
+      }
+
+      const filtered = levelMetaList.filter((item) => {
+        if (activeFilter === 'all') return true;
+        if (activeFilter === 'need_s') return !item.stats || item.stats.bestRank !== 'S';
+        if (activeFilter === 'need_relic') return !item.stats || !item.stats.relicCollected;
+        return item.chapter === activeFilter;
+      });
+
+      if (!filtered.length) {
+        const empty = document.createElement('div');
+        empty.className = 'level-filter-empty';
+        empty.innerHTML =
+          activeFilter === 'need_s'
+            ? '🏆 <strong>全 13 关均已达成 S 级最高评价！</strong><span>你是真正的零界引力大师。</span>'
+            : '💎 <strong>全 13 枚隐藏数据核心已全部回收！</strong><span>设施全部机密档案已解锁。</span>';
+        grid.appendChild(empty);
+      }
+
+      const themes = (GS.CONFIG && GS.CONFIG.THEMES) || [];
+      filtered.forEach(({ lvl, idx, isUnlocked, stats }) => {
+        const theme = themes[lvl.themeIndex] || themes[0] || { accent: '#00e5ff', accentAlt: '#a855f7' };
+        const isBoss = Boolean(lvl.boss);
 
         const card = document.createElement('button');
         card.type = 'button';
-        card.className = 'level-card' + (isUnlocked ? '' : ' is-locked');
+        card.className =
+          'level-card' +
+          (isUnlocked ? '' : ' is-locked') +
+          (isBoss ? ' is-boss' : '') +
+          (stats && stats.bestRank === 'S' ? ' is-rank-s' : '');
+        card.style.setProperty('--card-accent', theme.accent || '#00e5ff');
+        card.style.setProperty('--card-accent-alt', theme.accentAlt || '#a855f7');
         card.disabled = !isUnlocked;
 
         const rankBadge = stats
@@ -2481,22 +2697,32 @@
           ? '<span class="rank-pill rank-none">NEW</span>'
           : '<span class="rank-pill rank-lock">LOCKED</span>';
 
+        const bossBadge = isBoss ? '<span class="level-boss-tag">☠ BOSS</span>' : '';
         const relicTag = stats && stats.relicCollected ? '<span class="relic-tag">◆ 核心已收集</span>' : '';
 
         card.innerHTML = `
+          <div class="level-thumb-wrap">
+            <canvas class="level-thumb" width="220" height="62" aria-hidden="true"></canvas>
+            ${isUnlocked ? '' : '<span class="level-thumb-lock">🔒 未解锁</span>'}
+          </div>
           <div class="level-card-top">
             <span class="level-code">${lvl.code}</span>
             ${rankBadge}
           </div>
-          <div class="level-name">${lvl.name}</div>
+          <div class="level-name"><span>${lvl.name}</span>${bossBadge}</div>
           <div class="level-sub">${lvl.subtitle}</div>
           <div class="level-desc">${lvl.description}</div>
           <div class="level-meta">
-            <span>最高分 ${stats ? stats.bestScore : '--'}</span>
-            <span>最佳 ${stats ? formatTime(stats.bestTime) : '--:--'}</span>
+            <span>最高分 <strong>${stats ? stats.bestScore : '--'}</strong></span>
+            <span>最佳 <strong>${stats ? formatTime(stats.bestTime) : '--:--'}</strong></span>
             ${relicTag}
           </div>
         `;
+
+        const thumbCanvas = card.querySelector('.level-thumb');
+        if (thumbCanvas) {
+          this._renderLevelThumbnail(thumbCanvas, lvl, theme, isUnlocked);
+        }
 
         if (isUnlocked) {
           card.addEventListener('click', () => {
@@ -2508,7 +2734,12 @@
         grid.appendChild(card);
       });
 
-      this.openModal(this.els.modalLevels);
+      if (!filterKey) {
+        this.openModal(this.els.modalLevels);
+      } else {
+        const body = this.els.modalLevels && this.els.modalLevels.querySelector('.modal-body');
+        if (body) body.scrollTop = 0;
+      }
     }
 
     openRecords(initialTab) {

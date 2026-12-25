@@ -215,10 +215,10 @@
     ],
   };
 
-  GS.APP_VERSION = '2.9.0';
+  GS.APP_VERSION = '2.9.5';
   GS.APP_VERSIONS = {
-    desktop: '2.9.0',
-    mobile: '2.9.0',
+    desktop: '2.9.5',
+    mobile: '2.9.5',
   };
 
   // Strict semantic version comparison: returns >0 if a > b, 0 if equal, <0 if a < b
@@ -295,6 +295,16 @@
   };
 
   GS.RELEASE_NOTES = [
+    {
+      version: '2.9.5',
+      tag: 'UI OVERHAUL · MINIMAP LEVEL SELECT · ADAPTIVE BGM · HOLOGRAM GUIDES',
+      highlights: [
+        '重构全部 16 个弹窗为「固定顶栏 + 独立滚动体 + 固定底栏」架构，任何页面下滑后标题与右上角 ✕ 关闭按钮始终常驻可见，并全局定制赛博暗黑渐变纤细滚动条',
+        '选关体验全面进阶：新增章节与目标筛选条（第 1–4 章 / 未拿 S / 未收核心），每张关卡卡内嵌实时渲染的微缩科幻地形预览图、主题色微光顶边与 Boss 专属徽章',
+        '动态分层合成器 BGM 上线：连击倍率 ≥ ×2.0 或进入 Boss 战自动叠加高八度电子律动与和弦驱动，新增连击升档音效并修复第 13 关 Boss 战专属配乐',
+        '第 1 关场景内全息交互路标升级：随玩家距离呼吸淡入淡出，并自动实时同步自定义改键或手机触屏按键提示；同步修复手机端选关网格与窄屏徽章裁切',
+      ],
+    },
     {
       version: '2.9.0',
       tag: 'WORKSHOP 3.0 · COMBO MULTIPLIER · BOSS RUSH',

@@ -908,6 +908,8 @@
       this.audio.setPaused(false);
       this.audio.setSectorTheme(0);
       this.audio.setGravityMood(false);
+      if (this.audio.setMusicIntensity) this.audio.setMusicIntensity(0);
+      this._lastComboMult = 1.0;
       this.ui.showMenu();
       this._applyTouchControlsVisibility();
       this._sendActivityHeartbeat();
@@ -1734,6 +1736,20 @@
                   if ((this.world.endlessMeters || 0) >= 150) this.unlockAchievement('endless_150');
                 }
                 this._handlePhysicsEvents(events);
+                if (this.world && this.audio) {
+                  const mult = this.world.comboMultiplier || 1.0;
+                  if (mult > (this._lastComboMult || 1.0) && mult >= 1.2 && this.audio.playComboTier) {
+                    this.audio.playComboTier(mult);
+                  }
+                  this._lastComboMult = mult;
+                  if (this.audio.setMusicIntensity) {
+                    const boss = this.world.boss;
+                    const bossActive = Boolean(boss && boss.active && !boss.defeated);
+                    const bossLow = Boolean(bossActive && boss.hp <= 1);
+                    const intensity = mult >= 3.0 || bossLow ? 2 : mult >= 2.0 || bossActive ? 1 : 0;
+                    this.audio.setMusicIntensity(intensity);
+                  }
+                }
                 this.ghostSampleTimer += fixedDt;
                 this._recordGhostSample(false);
                 this._updateGhostPose();
@@ -1884,7 +1900,8 @@
           remoteRacers,
           this.wrGhostPose,
           liveFx,
-          this.getSelectedTrailId()
+          this.getSelectedTrailId(),
+          this.input && this.input.getKeybinds ? this.input.getKeybinds() : null
         );
       }
 
