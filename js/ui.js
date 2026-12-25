@@ -147,6 +147,8 @@
         seasonProgressFill: id('season-progress-fill'),
         missionsDateLabel: id('missions-date-label'),
         dailyMissionsList: id('daily-missions-list'),
+        missionsWeekLabel: id('missions-week-label'),
+        weeklyMissionsList: id('weekly-missions-list'),
         seasonRewardsTrack: id('season-rewards-track'),
         checkinGrid: id('checkin-grid'),
         checkinStatusLabel: id('checkin-status-label'),
@@ -1525,6 +1527,7 @@
                 if (this.game.account && this.game.account.isCloudLoggedIn()) {
                   this.game.account.syncCloudSaveAsync(this.game.storage).catch(() => {});
                 }
+                if (res.newLevel >= 16) this.game.unlockAchievement('s2_supernova');
                 if (res.leveledUp) {
                   this.showToast(`🎉 赛季通行证升级至 Lv.${res.newLevel}！`);
                 } else {
@@ -1539,23 +1542,83 @@
         });
       }
 
+      // v3.3.0 Weekly Tactical Operations (ISO week rotation)
+      if (this.els.missionsWeekLabel) {
+        this.els.missionsWeekLabel.textContent = `（${st.weeklyKey || '本周'} 周常悬赏 · 每周一 00:00 自动轮换 · 已累计完成 ${st.weeklyTotalClaimed || 0} 项）`;
+      }
+      if (this.els.weeklyMissionsList && typeof GS.Missions.getWeeklyMissions === 'function') {
+        const weeklyMissions = GS.Missions.getWeeklyMissions(st.weeklyKey);
+        this.els.weeklyMissionsList.innerHTML = '';
+        weeklyMissions.forEach((wm) => {
+          const cur = Math.min(wm.target, Number((st.weeklyProgress && st.weeklyProgress[wm.metric]) || 0));
+          const pct = Math.min(100, Math.round((cur / wm.target) * 100));
+          const claimed = Boolean(st.weeklyClaimed && st.weeklyClaimed[wm.id]);
+          const ready = cur >= wm.target && !claimed;
+          const card = document.createElement('div');
+          card.className = 'mission-card is-weekly' + (ready ? ' is-ready' : '') + (claimed ? ' is-claimed' : '');
+          card.innerHTML = `
+            <div>
+              <div class="mission-head">
+                <span class="mission-title">${wm.icon} ${wm.title}</span>
+                <span class="mission-xp is-weekly-xp">+${wm.xp} XP</span>
+              </div>
+              <div class="mission-desc">${wm.desc}</div>
+            </div>
+            <div class="mission-bar-wrap">
+              <div class="mission-bar"><div class="mission-bar-fill is-weekly-fill" style="width:${pct}%"></div></div>
+              <span>${cur} / ${wm.target}</span>
+            </div>
+            <button type="button" class="btn btn-sm ${ready ? 'btn-gold' : 'btn-ghost'}" ${ready ? '' : 'disabled'}>
+              ${claimed ? '✓ 本周已领取' : ready ? `领取周常 +${wm.xp} XP` : '周常推进中…'}
+            </button>
+          `;
+          const btn = card.querySelector('button');
+          if (btn && ready) {
+            btn.addEventListener('click', () => {
+              this.game.audio.playRelic();
+              const res = this.game.storage.claimWeeklyMission(wm.id);
+              if (res && res.ok) {
+                if (res.newLevel >= 16) this.game.unlockAchievement('s2_supernova');
+                if ((res.weeklyTotalClaimed || 0) >= 3) this.game.unlockAchievement('weekly_ops_veteran');
+                if (this.game.account && this.game.account.isCloudLoggedIn()) {
+                  this.game.account.syncCloudSaveAsync(this.game.storage).catch(() => {});
+                }
+                if (res.leveledUp) {
+                  this.showToast(`🌟 周常悬赏助你升至 S2 通行证 Lv.${res.newLevel}！`);
+                } else {
+                  this.showToast(`🏆 已领取周常「${wm.title}」：+${res.xpGain} XP`);
+                }
+                this._refreshMenuStats();
+                this.openMissionsModal();
+              }
+            });
+          }
+          this.els.weeklyMissionsList.appendChild(card);
+        });
+      }
+
       if (this.els.seasonRewardsTrack) {
         this.els.seasonRewardsTrack.innerHTML = '';
         GS.Missions.SEASON_REWARDS.forEach((rw) => {
           const unlocked = prog.level >= rw.level;
-          const isFeatured = rw.kind === 'character' || rw.kind === 'trail';
+          const isEquippable =
+            rw.kind === 'character' || rw.kind === 'trail' || rw.kind === 'paint' || rw.kind === 'flipfx';
+          const isS2Tier = rw.level >= 13;
           const card = document.createElement('div');
           card.className =
-            'season-tier-card' + (unlocked ? ' is-unlocked' : '') + (isFeatured ? ' is-featured' : '');
+            'season-tier-card' +
+            (unlocked ? ' is-unlocked' : '') +
+            (isEquippable ? ' is-featured' : '') +
+            (isS2Tier ? ' is-s2-tier' : '');
           card.innerHTML = `
             <div class="season-tier-head">
-              <span>LV.${rw.level}</span>
+              <span>${isS2Tier ? 'S2 · ' : ''}LV.${rw.level}</span>
               <span>${unlocked ? '✓ 已解锁' : '🔒 待解锁'}</span>
             </div>
             <div class="season-tier-label">${rw.icon} ${rw.label}</div>
             <div class="season-tier-detail">${rw.detail}</div>
             ${
-              unlocked && (rw.kind === 'character' || rw.kind === 'trail')
+              unlocked && isEquippable
                 ? '<button type="button" class="btn btn-ghost btn-sm" style="margin-top:4px;padding:4px 8px;font-size:11px">前往机库装备 ▸</button>'
                 : ''
             }
@@ -1566,6 +1629,8 @@
               this.game.audio.playUiClick();
               if (rw.kind === 'trail') this.game.setSelectedTrail(rw.refId);
               if (rw.kind === 'character') this.game.setSelectedCharacter(rw.refId);
+              if (rw.kind === 'paint') this.game.setSelectedPaint(rw.refId);
+              if (rw.kind === 'flipfx') this.game.setSelectedFlipFx(rw.refId);
               this.showToast(`已装备：${rw.label}`);
               this.openCharacterSelect();
             });

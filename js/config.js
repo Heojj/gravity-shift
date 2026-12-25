@@ -255,10 +255,10 @@
     ],
   };
 
-  GS.APP_VERSION = '3.2.5';
+  GS.APP_VERSION = '3.3.0';
   GS.APP_VERSIONS = {
-    desktop: '3.2.5',
-    mobile: '3.2.5',
+    desktop: '3.3.0',
+    mobile: '3.3.0',
   };
 
   // v3.2.0 Optional Hardcore Mutators (stacked multiplier capped at x2.00)

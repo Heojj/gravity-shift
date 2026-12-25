@@ -154,6 +154,25 @@
         desc: '自动产生量子吸引场，将周围 125px 内的能量晶体高速磁吸收入囊中。',
       },
     },
+    {
+      id: 'solaris',
+      code: 'SOLARIS-V',
+      name: '超新星行者',
+      tag: 'S2 炽阳突进型',
+      desc: '搭载双层日冕光环与矢量炽阳推进器的 S2 巅峰机甲，每一次引力反转皆化作破空流光。',
+      accentNormal: '#fb923c',
+      accentInvert: '#f43f5e',
+      trailNormal: '#fde047',
+      trailInvert: '#fb7185',
+      unlockText: '第二赛季 Lv.19 或 主线 16 关全通 或 完成 1 次 Boss Rush',
+      isUnlocked: (st) => (st.seasonLevel || 1) >= 19 || (st.clearedLevels || 0) >= 16 || (st.bossRushClears || 0) >= 1,
+      perk: {
+        id: 'solar_surge',
+        name: '炽阳推进',
+        badge: '☀ 炽阳推进',
+        desc: '每次发动引力反转瞬间朝当前方向爆发高能水平推进冲刺，大幅强化空中拉扯与竞速节奏。',
+      },
+    },
   ];
 
   // Unlockable Paint Schemes (work across all 6 character models!)
@@ -253,6 +272,28 @@
       unlockText: '累计完成 7 日每日签到即可免费永久解锁',
       isUnlocked: (st) => (st.checkInTotal || 0) >= 7,
     },
+    {
+      id: 'abyssal_frost',
+      name: '深渊冰核',
+      swatch: ['#38bdf8', '#c084fc'],
+      accentNormal: '#38bdf8',
+      accentInvert: '#c084fc',
+      trailNormal: '#bae6fd',
+      trailInvert: '#e9d5ff',
+      unlockText: '第二赛季 Lv.13 或 收集 ≥ 8 枚隐藏数据核心',
+      isUnlocked: (st) => (st.seasonLevel || 1) >= 13 || (st.relics || 0) >= 8,
+    },
+    {
+      id: 'supernova_flare',
+      name: '超新星耀斑',
+      swatch: ['#fb923c', '#f43f5e'],
+      accentNormal: '#fb923c',
+      accentInvert: '#f43f5e',
+      trailNormal: '#fde047',
+      trailInvert: '#fb7185',
+      unlockText: '第二赛季 Lv.17 或 完成 1 次三连 Boss Rush',
+      isUnlocked: (st) => (st.seasonLevel || 1) >= 17 || (st.bossRushClears || 0) >= 1,
+    },
   ];
 
   // Unlockable Gravity-Flip Particle VFX Styles
@@ -291,6 +332,13 @@
       icon: '✿',
       unlockText: '收集 ≥ 4 枚数据核心 或 ≥ 6 枚勋章',
       isUnlocked: (st) => st.relics >= 4 || st.achievements >= 6,
+    },
+    {
+      id: 'supernova_ring',
+      name: '超新星冲击波',
+      icon: '☀',
+      unlockText: '第二赛季 Lv.16 或 获得 ≥ 6 个 S 评级',
+      isUnlocked: (st) => (st.seasonLevel || 1) >= 16 || (st.sRanks || 0) >= 6,
     },
   ];
 
@@ -344,6 +392,22 @@
       unlockText: '通过邀请链接结伴 ≥ 1 位好友 或 拥有 ≥ 2 位好友永久解锁',
       isUnlocked: (st) => (st.referralCount || 0) >= 1 || (st.friendsCount || 0) >= 2,
     },
+    {
+      id: 'cyber_matrix',
+      name: '矩阵代码流',
+      icon: '▓',
+      swatch: ['#34d399', '#22d3ee'],
+      unlockText: '第二赛季 Lv.15 或 主线通关 ≥ 11 关',
+      isUnlocked: (st) => (st.seasonLevel || 1) >= 15 || (st.clearedLevels || 0) >= 11,
+    },
+    {
+      id: 'solar_corona',
+      name: '日冕焰流',
+      icon: '☀',
+      swatch: ['#fb923c', '#fde047'],
+      unlockText: '第二赛季 Lv.18 或 完成 1 次三连 Boss Rush',
+      isUnlocked: (st) => (st.seasonLevel || 1) >= 18 || (st.bossRushClears || 0) >= 1,
+    },
   ];
 
   function getCharacterById(id) {
@@ -385,6 +449,14 @@
       storage && typeof storage.getWeeklyWorkshopStats === 'function'
         ? Number(storage.getWeeklyWorkshopStats().clears) || 0
         : 0;
+    const bossRushClears =
+      storage && typeof storage.getBossRushStats === 'function'
+        ? Number(storage.getBossRushStats().clears) || 0
+        : 0;
+    const weeklyMissionsClaimed =
+      storage && typeof storage.getSeasonState === 'function'
+        ? Number(storage.getSeasonState().weeklyTotalClaimed) || 0
+        : 0;
     let pkWins = 0;
     let friendsCount = 0;
     if (account && account.getPkHistory) {
@@ -415,6 +487,8 @@
       seasonXp,
       seasonLevel,
       weeklyWorkshopClears,
+      bossRushClears,
+      weeklyMissionsClaimed,
       checkInTotal,
       referralCount,
       hasAccount,
@@ -1153,6 +1227,114 @@
     ctx.restore();
   }
 
+  function drawSolaris(ctx, p, accent, coreReady, stride, time) {
+    const surge = Math.min(1, Math.max(0, (p.solarSurgeTimer || 0) / 0.28));
+
+    // Rotating twin solar-corona halo behind torso
+    ctx.save();
+    ctx.translate(-3, -2);
+    ctx.rotate(time * (2.6 + surge * 5.0));
+    ctx.strokeStyle = surge > 0.05 ? '#fde047' : accent;
+    ctx.lineWidth = 1.6 + surge * 1.1;
+    ctx.globalAlpha = 0.72 + surge * 0.25;
+    ctx.beginPath();
+    ctx.arc(0, 0, 12.5 + surge * 2.5, 0, Math.PI * 2);
+    ctx.stroke();
+    for (let i = 0; i < 4; i++) {
+      const a = (i * Math.PI) / 2;
+      ctx.fillStyle = i % 2 === 0 ? '#fde047' : accent;
+      ctx.beginPath();
+      ctx.moveTo(Math.cos(a) * 10.5, Math.sin(a) * 10.5);
+      ctx.lineTo(Math.cos(a + 0.16) * 15.8, Math.sin(a + 0.16) * 15.8);
+      ctx.lineTo(Math.cos(a - 0.16) * 15.8, Math.sin(a - 0.16) * 15.8);
+      ctx.closePath();
+      ctx.fill();
+    }
+    ctx.restore();
+
+    // Twin dorsal plasma thruster plumes (intensifies during Solar Surge!)
+    const flameLen = 7 + Math.sin(time * 26) * 2.2 + surge * 14;
+    ctx.save();
+    ctx.fillStyle = surge > 0.05 ? '#fef08a' : accent;
+    ctx.globalAlpha = 0.75 + surge * 0.25;
+    ctx.beginPath();
+    ctx.moveTo(-7, -3);
+    ctx.lineTo(-7 - flameLen, -1);
+    ctx.lineTo(-7, 2);
+    ctx.closePath();
+    ctx.fill();
+    ctx.beginPath();
+    ctx.moveTo(-6, 3);
+    ctx.lineTo(-6 - flameLen * 0.85, 5);
+    ctx.lineTo(-6, 7);
+    ctx.closePath();
+    ctx.fill();
+    ctx.restore();
+
+    // Articulated solar-titanium legs
+    ctx.strokeStyle = '#cbd5e1';
+    ctx.lineWidth = 3.0;
+    ctx.lineCap = 'round';
+    ctx.beginPath();
+    ctx.moveTo(-3.2, 6.5);
+    ctx.lineTo(-4.8 - stride * 0.75, 16.5);
+    ctx.moveTo(3.5, 6.5);
+    ctx.lineTo(4.8 + stride * 0.75, 16.5);
+    ctx.stroke();
+
+    // Blazing boot thrusters
+    ctx.fillStyle = '#fde047';
+    ctx.fillRect(-6.8 - stride * 0.75, 15.4, 4.4, 2.5);
+    ctx.fillRect(2.6 + stride * 0.75, 15.4, 4.4, 2.5);
+
+    // Sleek obsidian-gold armored torso
+    ctx.fillStyle = '#1e1b2e';
+    ctx.strokeStyle = '#fbbf24';
+    ctx.lineWidth = 1.6;
+    roundRect(ctx, -7.8, -5.5, 15.6, 13.5, 4.5);
+    ctx.fill();
+    ctx.stroke();
+
+    // Solar reactor diamond core on chest
+    ctx.fillStyle = coreReady ? '#fde047' : '#64748b';
+    ctx.beginPath();
+    ctx.moveTo(1.5, -3.2);
+    ctx.lineTo(5.4, 1.2);
+    ctx.lineTo(1.5, 5.6);
+    ctx.lineTo(-2.4, 1.2);
+    ctx.closePath();
+    ctx.fill();
+
+    // Streamlined solar helm with sweeping crown crest
+    ctx.fillStyle = '#f8fafc';
+    ctx.strokeStyle = accent;
+    ctx.lineWidth = 1.4;
+    roundRect(ctx, -7.2, -16.2, 15.2, 10.6, 4.8);
+    ctx.fill();
+    ctx.stroke();
+
+    // Golden sun-crest fin on helmet
+    ctx.fillStyle = '#fbbf24';
+    ctx.beginPath();
+    ctx.moveTo(-2, -16.2);
+    ctx.lineTo(-8.5, -20.5);
+    ctx.lineTo(3.5, -16.2);
+    ctx.closePath();
+    ctx.fill();
+
+    // Glowing triangular plasma visor
+    ctx.fillStyle = '#090d16';
+    roundRect(ctx, -1.2, -14.2, 9.0, 6.2, 2.4);
+    ctx.fill();
+    ctx.fillStyle = surge > 0.05 ? '#ffffff' : accent;
+    ctx.beginPath();
+    ctx.moveTo(0.2, -12.6);
+    ctx.lineTo(6.8, -11.1);
+    ctx.lineTo(0.2, -9.6);
+    ctx.closePath();
+    ctx.fill();
+  }
+
   /**
    * Main character render entry point used by Gameplay, Main Menu & Hangar Preview canvases.
    */
@@ -1235,6 +1417,9 @@
         break;
       case 'aegis_mini':
         drawAegisMini(ctx, p, accent, coreReady, stride, time);
+        break;
+      case 'solaris':
+        drawSolaris(ctx, p, accent, coreReady, stride, time);
         break;
       default:
         drawExplorer(ctx, p, accent, coreReady, stride, time);

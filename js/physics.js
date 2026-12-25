@@ -439,6 +439,7 @@
         flipVisual: spawn.gravityDir === -1 ? -1 : 1, // smooth animated orientation -1..1
         flipFlash: 0,
         boostTimer: 0,
+        solarSurgeTimer: 0,
         stepSoundTimer: 0,
         ridingPlatform: null,
         dead: false,
@@ -826,6 +827,7 @@
       input.tickTimers(dt);
       if (p.flipCooldown > 0) p.flipCooldown = Math.max(0, p.flipCooldown - dt);
       if (p.boostTimer > 0) p.boostTimer = Math.max(0, p.boostTimer - dt);
+      if (p.solarSurgeTimer > 0) p.solarSurgeTimer = Math.max(0, p.solarSurgeTimer - dt);
       if (p.flipFlash > 0) p.flipFlash = Math.max(0, p.flipFlash - dt);
       if (p.invulnTimer > 0) p.invulnTimer = Math.max(0, p.invulnTimer - dt);
       p.gliding = false;
@@ -885,11 +887,23 @@
           p.vy = Math.sign(p.vy) * Math.max(Math.abs(p.vy) * 0.7, C.FLIP_LAUNCH_SPEED);
         }
 
+        // SOLARIS-V perk: Solar Surge — crisp forward propulsion burst on every gravity flip!
+        const isSolarSurge = p.perkId === 'solar_surge';
+        if (isSolarSurge) {
+          const surgeDir = moveAxis !== 0 ? moveAxis : p.facing || 1;
+          const surgeSpeed = 420 * hyperMult;
+          p.vx = surgeDir * Math.max(Math.abs(p.vx) * 1.15, surgeSpeed);
+          p.facing = surgeDir;
+          p.boostTimer = Math.max(p.boostTimer, 0.28);
+          p.solarSurgeTimer = 0.28;
+        }
+
         events.push({
           type: 'flip',
           x: p.x + p.w * 0.5,
           y: p.y + p.h * 0.5,
           gravityDir: p.gravityDir,
+          solarSurge: isSolarSurge,
         });
       }
 

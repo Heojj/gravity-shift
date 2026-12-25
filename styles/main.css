@@ -3779,6 +3779,30 @@ kbd {
   height: 100%;
   background: linear-gradient(90deg, #38bdf8, #34d399);
 }
+.mission-card.is-weekly {
+  background: linear-gradient(145deg, rgba(30, 18, 52, 0.84), rgba(15, 23, 42, 0.88));
+  border-color: rgba(251, 146, 60, 0.34);
+}
+.mission-card.is-weekly.is-ready {
+  border-color: rgba(250, 204, 21, 0.78);
+  box-shadow: 0 0 16px rgba(251, 146, 60, 0.24);
+}
+.mission-xp.is-weekly-xp {
+  color: #fde047;
+  background: rgba(251, 146, 60, 0.18);
+  border-color: rgba(251, 191, 36, 0.42);
+}
+.mission-bar-fill.is-weekly-fill {
+  background: linear-gradient(90deg, #fb923c, #fde047);
+}
+.season-tier-card.is-s2-tier {
+  background: linear-gradient(155deg, rgba(251, 146, 60, 0.12), rgba(28, 16, 46, 0.84));
+  border-color: rgba(251, 146, 60, 0.35);
+}
+.season-tier-card.is-s2-tier.is-unlocked {
+  border-color: rgba(250, 204, 21, 0.72);
+  background: linear-gradient(155deg, rgba(251, 146, 60, 0.22), rgba(15, 23, 42, 0.88));
+}
 
 .season-track {
   display: grid;

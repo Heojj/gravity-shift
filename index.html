@@ -50,7 +50,7 @@
     }
   }
   </script>
-  <link rel="stylesheet" href="styles/main.css?v=3.2.5" />
+  <link rel="stylesheet" href="styles/main.css?v=3.3.0" />
 </head>
 <body>
   <div id="app" class="app-shell">
@@ -199,7 +199,7 @@
             <div id="pwa-ios-steps" class="pwa-ios-steps" style="display:none"></div>
           </div>
 
-          <div id="menu-brand-badge" class="brand-badge">EXPERIMENTAL FACILITY // DESKTOP · v3.2.5</div>
+          <div id="menu-brand-badge" class="brand-badge">EXPERIMENTAL FACILITY // DESKTOP · v3.3.0</div>
           <h1 class="game-logo">
             <span class="logo-top">GRAVITY</span>
             <span class="logo-bottom">SHIFT</span>
@@ -209,7 +209,7 @@
           <button id="menu-live-strip" class="menu-live-strip" type="button" title="点击打开实时更新与新推送中心">
             <span class="live-pulse-dot" aria-hidden="true"></span>
             <span id="menu-live-tag" class="live-strip-tag">实时推送</span>
-            <span id="menu-live-text" class="live-strip-text">v3.2.5 移动端无打扰 PWA 安装引导 + v3.x 高清封面与 itch.io Web 分发包就绪</span>
+            <span id="menu-live-text" class="live-strip-text">v3.3.0 第二赛季「超新星纪元」开启：Lv.20 通行证 + 每周高阶悬赏 + 新机甲 SOLARIS-V 上线！</span>
             <span class="live-strip-more">详情 ▸</span>
           </button>
 
@@ -640,8 +640,8 @@
       <div class="modal-card modal-wide">
         <div class="modal-header">
           <div>
-            <div class="modal-eyebrow">SEASON 01 // FREE TACTICAL PASS</div>
-            <h2 id="missions-title">每日战术任务 · 免费赛季通行证</h2>
+            <div class="modal-eyebrow">SEASON 02 // SUPERNOVA FREE PASS</div>
+            <h2 id="missions-title">第二赛季通行证 · 每日与每周战术悬赏</h2>
           </div>
           <button class="btn-close" type="button" data-close-modal aria-label="关闭">✕</button>
         </div>
@@ -650,8 +650,8 @@
         <div class="season-banner">
           <div class="season-banner-top">
             <div>
-              <div id="season-title" class="season-name">第一赛季 · 零界奇点</div>
-              <div id="season-subtitle" class="season-sub">完成每日任务、通关主线/工坊或联机自动获得赛季经验</div>
+              <div id="season-title" class="season-name">第二赛季 · 超新星纪元</div>
+              <div id="season-subtitle" class="season-sub">完整继承 S1 全部奖励，冲刺 Lv.20 解锁新机甲「超新星行者 SOLARIS-V」与日冕外观</div>
             </div>
             <div class="season-level-pill">
               <span id="season-level-badge">LV.1</span>
@@ -673,14 +673,21 @@
 
         <div class="cosmetic-section" style="margin-top:14px">
           <div class="cosmetic-head">
-            <h3>今日战术任务 <small id="missions-date-label">（每日 00:00 自动刷新 · 3 项高额经验悬赏）</small></h3>
+            <h3>今日战术任务 <small id="missions-date-label">（每日 00:00 自动刷新 · 3 项经验悬赏）</small></h3>
           </div>
           <div id="daily-missions-list" class="mission-list"></div>
         </div>
 
+        <div class="cosmetic-section" style="margin-top:14px">
+          <div class="cosmetic-head">
+            <h3>🏆 每周高阶战术任务 <small id="missions-week-label">（每周一 00:00 自动轮换 · 3 项高额 XP 悬赏）</small></h3>
+          </div>
+          <div id="weekly-missions-list" class="mission-list"></div>
+        </div>
+
         <div class="cosmetic-section" style="margin-top:16px">
           <div class="cosmetic-head">
-            <h3>免费通行证奖励轨道 <small>（Lv.1 → Lv.12 · 解锁 4 种动态拖尾 + 2 款隐藏角色模型）</small></h3>
+            <h3>免费通行证奖励轨道 <small>（Lv.1 → Lv.20 · 继承 S1 全部奖励 + 解锁 S2 机甲 SOLARIS-V / 涂装 / 拖尾 / 冲击波）</small></h3>
           </div>
           <div id="season-rewards-track" class="season-track"></div>
         </div>
@@ -1291,25 +1298,25 @@
   </div>
 
   <!-- Modular scripts (compatible with both HTTP server and direct file:// launch) -->
-  <script defer src="js/config.js?v=3.2.5"></script>
-  <script defer src="js/i18n.js?v=3.2.5"></script>
-  <script defer src="js/social.js?v=3.2.5"></script>
-  <script defer src="js/missions.js?v=3.2.5"></script>
-  <script defer src="js/account.js?v=3.2.5"></script>
-  <script defer src="js/storage.js?v=3.2.5"></script>
-  <script defer src="js/audio.js?v=3.2.5"></script>
-  <script defer src="js/input.js?v=3.2.5"></script>
-  <script defer src="js/particles.js?v=3.2.5"></script>
-  <script defer src="js/physics.js?v=3.2.5"></script>
-  <script defer src="js/levels.js?v=3.2.5"></script>
-  <script defer src="js/endless.js?v=3.2.5"></script>
-  <script defer src="js/editor.js?v=3.2.5"></script>
-  <script defer src="js/characters.js?v=3.2.5"></script>
-  <script defer src="js/realtime.js?v=3.2.5"></script>
-  <script defer src="js/poster.js?v=3.2.5"></script>
-  <script defer src="js/renderer.js?v=3.2.5"></script>
-  <script defer src="js/ui.js?v=3.2.5"></script>
-  <script defer src="js/game.js?v=3.2.5"></script>
-  <script defer src="js/main.js?v=3.2.5"></script>
+  <script defer src="js/config.js?v=3.3.0"></script>
+  <script defer src="js/i18n.js?v=3.3.0"></script>
+  <script defer src="js/social.js?v=3.3.0"></script>
+  <script defer src="js/missions.js?v=3.3.0"></script>
+  <script defer src="js/account.js?v=3.3.0"></script>
+  <script defer src="js/storage.js?v=3.3.0"></script>
+  <script defer src="js/audio.js?v=3.3.0"></script>
+  <script defer src="js/input.js?v=3.3.0"></script>
+  <script defer src="js/particles.js?v=3.3.0"></script>
+  <script defer src="js/physics.js?v=3.3.0"></script>
+  <script defer src="js/levels.js?v=3.3.0"></script>
+  <script defer src="js/endless.js?v=3.3.0"></script>
+  <script defer src="js/editor.js?v=3.3.0"></script>
+  <script defer src="js/characters.js?v=3.3.0"></script>
+  <script defer src="js/realtime.js?v=3.3.0"></script>
+  <script defer src="js/poster.js?v=3.3.0"></script>
+  <script defer src="js/renderer.js?v=3.3.0"></script>
+  <script defer src="js/ui.js?v=3.3.0"></script>
+  <script defer src="js/game.js?v=3.3.0"></script>
+  <script defer src="js/main.js?v=3.3.0"></script>
 </body>
 </html>

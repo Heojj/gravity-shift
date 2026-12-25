@@ -2426,14 +2426,27 @@
       ctx.fill();
       ctx.stroke();
 
+      const isEn = Boolean(GS.I18n && typeof GS.I18n.getLang === 'function' && GS.I18n.getLang() === 'en');
+      const rawName = String(b.name || 'BOSS');
+      const bossDisplayName = isEn
+        ? rawName
+            .replace(/\/\/\s*共振塔主/, '// SOLAR CORE')
+            .replace(/\/\/\s*相位织网/, '// PHASE NEXUS')
+            .replace(/\/\/\s*零界守护/, '// ZERO GUARDIAN')
+            .replace(/[\u4e00-\u9fa5]+/g, '')
+            .replace(/\s+\/\//g, ' //')
+            .replace(/\/\/\s*$/, '')
+            .trim()
+        : rawName;
+
       ctx.fillStyle = '#fda4af';
       ctx.font = '800 12px "Segoe UI", "PingFang SC", "Microsoft YaHei", sans-serif';
       ctx.textAlign = 'left';
-      ctx.fillText(`☠ ${b.name}`, bx + 14, by + 16);
+      ctx.fillText(`☠ ${bossDisplayName}`, bx + 14, by + 16);
 
       ctx.textAlign = 'right';
       ctx.fillStyle = '#fde68a';
-      ctx.fillText(`过载节点 ${b.hp} / ${b.maxHp}`, bx + bw - 14, by + 16);
+      ctx.fillText(isEn ? `NODES ${b.hp} / ${b.maxHp}` : `过载节点 ${b.hp} / ${b.maxHp}`, bx + bw - 14, by + 16);
 
       // Segmented HP blocks
       const segW = (bw - 28 - (b.maxHp - 1) * 6) / b.maxHp;
@@ -2737,6 +2750,45 @@
           }
           ctx.restore();
         }
+        return;
+      }
+
+      if (style === 'cyber_matrix') {
+        ctx.save();
+        for (let i = 0; i < p.trail.length; i++) {
+          const t = p.trail[i];
+          const cx = t.x + p.w * 0.5;
+          const cy = t.y + p.h * 0.5;
+          const drift = Math.sin(nowT * 10 + i * 2.1) * 5;
+          ctx.globalAlpha = Math.max(0, t.alpha * 0.82);
+          ctx.fillStyle = i % 3 === 0 ? '#a7f3d0' : i % 2 === 0 ? '#34d399' : '#22d3ee';
+          ctx.fillRect(cx - 5 + drift * 0.4, cy - 8 + drift * 0.3, 3.2, 8 * t.alpha + 2);
+          ctx.fillRect(cx + 2 - drift * 0.3, cy - 4 - drift * 0.4, 3.2, 6 * t.alpha + 2);
+          ctx.fillStyle = '#ecfeff';
+          ctx.fillRect(cx - 5 + drift * 0.4, cy - 8 + drift * 0.3, 3.2, 2.2);
+        }
+        ctx.restore();
+        return;
+      }
+
+      if (style === 'solar_corona') {
+        ctx.save();
+        for (let i = 0; i < p.trail.length; i++) {
+          const t = p.trail[i];
+          const cx = t.x + p.w * 0.5;
+          const cy = t.y + p.h * 0.5;
+          const r = 4.2 + t.alpha * 6.5;
+          ctx.globalAlpha = Math.max(0, t.alpha * 0.78);
+          const grad = ctx.createRadialGradient(cx, cy, 0.8, cx, cy, r);
+          grad.addColorStop(0, '#fef08a');
+          grad.addColorStop(0.55, '#fb923c');
+          grad.addColorStop(1, 'rgba(244, 63, 94, 0)');
+          ctx.fillStyle = grad;
+          ctx.beginPath();
+          ctx.arc(cx, cy, r, 0, Math.PI * 2);
+          ctx.fill();
+        }
+        ctx.restore();
         return;
       }
 

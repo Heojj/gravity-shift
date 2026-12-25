@@ -3,12 +3,12 @@
   const GS = (root.GS = root.GS || {});
 
   const XP_PER_LEVEL = 150;
-  const MAX_LEVEL = 12;
+  const MAX_LEVEL = 20;
 
   const SEASON_META = {
-    id: 'S1_ZERO_SINGULARITY',
-    name: '第一赛季 · 零界奇点',
-    subtitle: 'FREE SEASON PASS // 完成每日战术任务与各类关卡自动积累赛季经验',
+    id: 'S2_SUPERNOVA',
+    name: '第二赛季 · 超新星纪元',
+    subtitle: 'FREE SEASON PASS 02 // 完整继承 S1 全部奖励，冲刺 Lv.20 解锁新机甲「超新星行者 SOLARIS-V」与日冕外观',
   };
 
   // Pool of Daily Tactical Missions (3 distinct missions are picked deterministically each day)
@@ -75,6 +75,70 @@
     },
   ];
 
+  // v3.3.0 Weekly Tactical Operations Pool (3 distinct high-XP missions picked deterministically each ISO week)
+  const WEEKLY_MISSION_POOL = [
+    {
+      id: 'wk_clears_6',
+      metric: 'clears',
+      mode: 'sum',
+      icon: '🚀',
+      title: '星际远征',
+      desc: '本周累计通关任意 6 局关卡（主线 / 工坊 / 联机）',
+      target: 6,
+      xp: 320,
+    },
+    {
+      id: 'wk_crystals_60',
+      metric: 'crystals',
+      mode: 'sum',
+      icon: '◈',
+      title: '高能晶核采集',
+      desc: '本周累计收集 60 枚能量晶体',
+      target: 60,
+      xp: 300,
+    },
+    {
+      id: 'wk_flips_120',
+      metric: 'flips',
+      mode: 'sum',
+      icon: '⇅',
+      title: '引力共振专家',
+      desc: '本周累计触发引力反转 120 次',
+      target: 120,
+      xp: 300,
+    },
+    {
+      id: 'wk_mutator_2',
+      metric: 'mutator_clears',
+      mode: 'sum',
+      icon: '⚡',
+      title: '硬核变异试炼',
+      desc: '开启至少 1 项硬核变异因子并通关 2 局关卡',
+      target: 2,
+      xp: 360,
+    },
+    {
+      id: 'wk_boss_rush_1',
+      metric: 'boss_rush',
+      mode: 'sum',
+      icon: '👑',
+      title: '三核终结令',
+      desc: '本周完成 1 次三连 Boss Rush 讨伐挑战',
+      target: 1,
+      xp: 400,
+    },
+    {
+      id: 'wk_endless_100',
+      metric: 'endless_meters',
+      mode: 'max',
+      icon: '∞',
+      title: '超新星深空突围',
+      desc: '本周在无尽奔袭或每日挑战单局突破 100 米',
+      target: 100,
+      xp: 340,
+    },
+  ];
+
   // v3.1.0 7-Day Daily Check-In Supply Box (Day 7 permanently unlocks Nebula Void paint!)
   const CHECKIN_REWARDS = [
     { day: 1, icon: '⚡', label: '新兵补给', xp: 80 },
@@ -99,8 +163,49 @@
     { level: 9, kind: 'trail', refId: 'golden_stardust', icon: '✦', label: '拖尾 · 黄金星尘', detail: '闪烁星芒与流金彗尾高光残影' },
     { level: 10, kind: 'character', refId: 'aegis_mini', icon: '🧲', label: '隐藏角色 · 迷你核心机', detail: 'AEGIS-MINI 解锁（专属模组：量子磁吸）' },
     { level: 11, kind: 'title', icon: 'Ω', label: '称号 · 零界超越者', detail: '巅峰探索者终阶印记' },
-    { level: 12, kind: 'title', icon: '👑', label: '满级荣耀 · S1 大师', detail: '完成第一赛季全部 12 级通行证挑战' },
+    { level: 12, kind: 'title', icon: '👑', label: 'S1 荣耀 · 零界大师', detail: '完成 S1 全部 12 级经典里程碑' },
+    // v3.3.0 Season 2: Supernova Era (Lv.13 -> Lv.20)
+    { level: 13, kind: 'paint', refId: 'abyssal_frost', icon: '❄️', label: '涂装 · 深渊冰核', detail: '霜蓝与极光冰紫双极反重力限定涂装' },
+    { level: 14, kind: 'title', icon: '🌟', label: '称号 · 日冕先锋', detail: '第二赛季高阶航道开启印记' },
+    { level: 15, kind: 'trail', refId: 'cyber_matrix', icon: '▓', label: '拖尾 · 矩阵代码流', detail: '霓虹赛博码块与量子扫描数据残影' },
+    { level: 16, kind: 'flipfx', refId: 'supernova_ring', icon: '☀', label: '反转特效 · 超新星冲击波', detail: '双层金红日冕光环与高能星芒爆发' },
+    { level: 17, kind: 'paint', refId: 'supernova_flare', icon: '🔥', label: '涂装 · 超新星耀斑', detail: '炽阳流金与深红日冕双极限定涂装' },
+    { level: 18, kind: 'trail', refId: 'solar_corona', icon: '☀', label: '拖尾 · 日冕焰流', detail: '炽热等离子星环与金色耀斑拖尾' },
+    { level: 19, kind: 'character', refId: 'solaris', icon: '☀', label: '隐藏机甲 · 超新星行者', detail: 'SOLARIS-V 解锁（专属模组：炽阳推进）' },
+    { level: 20, kind: 'title', icon: '👑', label: '满级荣耀 · S2 超新星主宰', detail: '完成第二赛季全部 20 级通行证终极试炼' },
   ];
+
+  function getWeekKey(weekOrDateOverride) {
+    if (typeof weekOrDateOverride === 'string' && /^\d{4}-W\d{2}$/.test(weekOrDateOverride)) {
+      return weekOrDateOverride;
+    }
+    if (GS.WeeklyWorkshop && typeof GS.WeeklyWorkshop.getCurrentWeekKey === 'function') {
+      return GS.WeeklyWorkshop.getCurrentWeekKey(weekOrDateOverride);
+    }
+    const base = weekOrDateOverride ? new Date(weekOrDateOverride) : new Date();
+    const utc = new Date(Date.UTC(base.getFullYear(), base.getMonth(), base.getDate()));
+    const dayNum = utc.getUTCDay() || 7;
+    utc.setUTCDate(utc.getUTCDate() + 4 - dayNum);
+    const yearStart = new Date(Date.UTC(utc.getUTCFullYear(), 0, 1));
+    const weekNo = Math.ceil(((utc - yearStart) / 86400000 + 1) / 7);
+    return `${utc.getUTCFullYear()}-W${String(weekNo).padStart(2, '0')}`;
+  }
+
+  function getWeeklyMissions(weekOverride) {
+    const key = getWeekKey(weekOverride);
+    const rng =
+      GS.Social && typeof GS.Social.createSeededRng === 'function'
+        ? GS.Social.createSeededRng('GS_WEEKLY_OPS_V33_' + key)
+        : Math.random;
+    const pool = WEEKLY_MISSION_POOL.slice();
+    for (let i = pool.length - 1; i > 0; i--) {
+      const j = Math.floor(rng() * (i + 1));
+      const tmp = pool[i];
+      pool[i] = pool[j];
+      pool[j] = tmp;
+    }
+    return pool.slice(0, 3);
+  }
 
   function getTodayKey(dateOverride) {
     if (dateOverride) return String(dateOverride);
@@ -148,8 +253,9 @@
     };
   }
 
-  function getClaimableCount(seasonState, dateKey, checkInState) {
+  function getClaimableCount(seasonState, dateKey, checkInState, weekKey) {
     const key = getTodayKey(dateKey);
+    const wk = getWeekKey(weekKey || dateKey);
     const st = seasonState || {};
     const sameDay = st.dailyDate === key;
     const prog = sameDay && st.dailyProgress ? st.dailyProgress : {};
@@ -159,6 +265,14 @@
     for (const m of missions) {
       const cur = Number(prog[m.metric]) || 0;
       if (cur >= m.target && !claimed[m.id]) count++;
+    }
+    const sameWeek = st.weeklyKey === wk;
+    const wProg = sameWeek && st.weeklyProgress ? st.weeklyProgress : {};
+    const wClaimed = sameWeek && st.weeklyClaimed ? st.weeklyClaimed : {};
+    const weeklyMissions = getWeeklyMissions(wk);
+    for (const wm of weeklyMissions) {
+      const cur = Number(wProg[wm.metric]) || 0;
+      if (cur >= wm.target && !wClaimed[wm.id]) count++;
     }
     if (checkInState && checkInState.lastClaimDate !== key) {
       count++;
@@ -171,10 +285,13 @@
     MAX_LEVEL,
     SEASON_META,
     MISSION_POOL,
+    WEEKLY_MISSION_POOL,
     CHECKIN_REWARDS,
     SEASON_REWARDS,
     getTodayKey,
+    getWeekKey,
     getDailyMissions,
+    getWeeklyMissions,
     getSeasonProgress,
     getClaimableCount,
   };

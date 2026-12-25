@@ -1139,7 +1139,8 @@
       const done = this.storage.recordMissionMetric(metric, value, mode);
       if (done && done.length > 0 && this.ui) {
         for (const m of done) {
-          this.ui.showToast(`🎯 每日任务达成：${m.title}（可领 +${m.xp} 赛季 XP）`);
+          const prefix = m.scope === 'weekly' ? '🏆 每周高阶任务达成' : '🎯 每日任务达成';
+          this.ui.showToast(`${prefix}：${m.title}（可领 +${m.xp} 赛季 XP）`);
         }
         if (typeof this.ui._refreshMenuStats === 'function') this.ui._refreshMenuStats();
       }
@@ -1148,6 +1149,9 @@
     _grantSeasonXp(amount, label) {
       if (!amount || !this.storage || typeof this.storage.addSeasonXp !== 'function') return;
       const res = this.storage.addSeasonXp(amount);
+      if (res.newLevel >= 16) {
+        this.unlockAchievement('s2_supernova');
+      }
       if (res.leveledUp && this.ui) {
         const reward =
           GS.Missions && GS.Missions.SEASON_REWARDS
@@ -1708,6 +1712,8 @@
         };
         const { isNewBest } = this.storage.recordBossRushRun(rushResult.score, rushResult.time, rushResult.deaths);
         this.unlockAchievement('boss_rush_victor');
+        this.unlockAchievement('s2_supernova');
+        this._recordMissionProgress('boss_rush', 1, 'sum');
         this._grantSeasonXp(150, 'boss_rush');
         if (this.account && this.account.submitBossRushScoreAsync) {
           const u = this.account.getCurrentUser();
@@ -1912,6 +1918,9 @@
       if (ch1Done) this.unlockAchievement('chapter1_clear');
       const allDone = GS.LEVELS.every((l) => Boolean(this.storage.getLevelStats(l.id)));
       if (allDone) this.unlockAchievement('all_clear');
+      if (Array.isArray(result.mutators) && result.mutators.length >= 1) {
+        this._recordMissionProgress('mutator_clears', 1, 'sum');
+      }
       if (Array.isArray(result.mutators) && result.mutators.length >= 2 && (result.mutatorMultiplier || 1) >= 1.5) {
         this.unlockAchievement('mutator_master');
       }

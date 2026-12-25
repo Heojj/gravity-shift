@@ -106,6 +106,8 @@
     { id: 'star_guide', icon: '✧', title: '引路架构师', desc: '通过邀请链接与好友结伴探索，共启云端旅途' },
     { id: 'mutator_master', icon: '⚡', title: '极限变异者', desc: '开启至少 2 项硬核变异因子（倍率 ≥ ×1.50）通关任意关卡' },
     { id: 'boss_rush_victor', icon: '👑', title: '三核制霸者', desc: '连续讨伐 AEGIS-IX、SINGULARITY-Ω 与 HYPERION-Σ 通关 Boss Rush' },
+    { id: 's2_supernova', icon: '☀', title: '超新星觉醒', desc: '第二赛季通行证达到 Lv.16 或解锁隐藏机甲 SOLARIS-V' },
+    { id: 'weekly_ops_veteran', icon: '🎖', title: '周常特勤老兵', desc: '累计领取至少 3 项每周高阶战术任务悬赏' },
   ];
 
   // 6 Competitive Explorer Tiers (deterministic from score, progression, relics & PK wins)

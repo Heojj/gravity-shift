@@ -56,7 +56,16 @@
       dailyBest: {}, // { [YYYY-MM-DD]: { bestScore, bestMeters, bestChunks } }
       achievements: {}, // { [achievementId]: dateString }
       rivals: [], // [{ name, mode, score, metric, rank, date, sig, isSelf? }]
-      season: { xp: 0, dailyDate: '', dailyProgress: {}, dailyClaimed: {} },
+      season: {
+        xp: 0,
+        dailyDate: '',
+        dailyProgress: {},
+        dailyClaimed: {},
+        weeklyKey: '',
+        weeklyProgress: {},
+        weeklyClaimed: {},
+        weeklyTotalClaimed: 0,
+      },
       bossRush: { bestScore: 0, bestTime: null, clears: 0 },
       weeklyWorkshop: { clears: 0, weeks: {} },
       loginBonusClaimed: false,
@@ -206,6 +215,10 @@
       if (blob.season && typeof blob.season === 'object') {
         const curS = this.getSeasonState();
         curS.xp = Math.max(curS.xp || 0, Math.floor(Number(blob.season.xp) || 0));
+        curS.weeklyTotalClaimed = Math.max(
+          Number(curS.weeklyTotalClaimed) || 0,
+          Math.floor(Number(blob.season.weeklyTotalClaimed) || 0)
+        );
         if (blob.season.dailyDate && blob.season.dailyDate === curS.dailyDate) {
           const rp = blob.season.dailyProgress || {};
           for (const mk of Object.keys(rp)) {
@@ -214,6 +227,16 @@
           const rc = blob.season.dailyClaimed || {};
           for (const ck of Object.keys(rc)) {
             if (rc[ck]) curS.dailyClaimed[ck] = true;
+          }
+        }
+        if (blob.season.weeklyKey && blob.season.weeklyKey === curS.weeklyKey) {
+          const rwp = blob.season.weeklyProgress || {};
+          for (const mk of Object.keys(rwp)) {
+            curS.weeklyProgress[mk] = Math.max(Number(curS.weeklyProgress[mk]) || 0, Number(rwp[mk]) || 0);
+          }
+          const rwc = blob.season.weeklyClaimed || {};
+          for (const ck of Object.keys(rwc)) {
+            if (rwc[ck]) curS.weeklyClaimed[ck] = true;
           }
         }
       }
@@ -299,8 +322,27 @@
                     parsed.season.dailyClaimed && typeof parsed.season.dailyClaimed === 'object'
                       ? Object.assign({}, parsed.season.dailyClaimed)
                       : {},
+                  weeklyKey: String(parsed.season.weeklyKey || ''),
+                  weeklyProgress:
+                    parsed.season.weeklyProgress && typeof parsed.season.weeklyProgress === 'object'
+                      ? Object.assign({}, parsed.season.weeklyProgress)
+                      : {},
+                  weeklyClaimed:
+                    parsed.season.weeklyClaimed && typeof parsed.season.weeklyClaimed === 'object'
+                      ? Object.assign({}, parsed.season.weeklyClaimed)
+                      : {},
+                  weeklyTotalClaimed: Math.max(0, Math.floor(Number(parsed.season.weeklyTotalClaimed) || 0)),
                 }
-              : { xp: 0, dailyDate: '', dailyProgress: {}, dailyClaimed: {} },
+              : {
+                  xp: 0,
+                  dailyDate: '',
+                  dailyProgress: {},
+                  dailyClaimed: {},
+                  weeklyKey: '',
+                  weeklyProgress: {},
+                  weeklyClaimed: {},
+                  weeklyTotalClaimed: 0,
+                },
           bossRush:
             parsed.bossRush && typeof parsed.bossRush === 'object'
               ? {
@@ -559,18 +601,38 @@
       return this.data.achievements || {};
     }
 
-    getSeasonState(dateOverride) {
+    getSeasonState(dateOverride, weekOverride) {
       const today = GS.Missions ? GS.Missions.getTodayKey(dateOverride) : new Date().toISOString().slice(0, 10);
+      const weekKey = GS.Missions && GS.Missions.getWeekKey ? GS.Missions.getWeekKey(weekOverride || dateOverride) : '';
       if (!this.data.season || typeof this.data.season !== 'object') {
-        this.data.season = { xp: 0, dailyDate: today, dailyProgress: {}, dailyClaimed: {} };
+        this.data.season = {
+          xp: 0,
+          dailyDate: today,
+          dailyProgress: {},
+          dailyClaimed: {},
+          weeklyKey: weekKey,
+          weeklyProgress: {},
+          weeklyClaimed: {},
+          weeklyTotalClaimed: 0,
+        };
       }
       if (this.data.season.dailyDate !== today) {
         this.data.season.dailyDate = today;
         this.data.season.dailyProgress = {};
         this.data.season.dailyClaimed = {};
       }
+      if (weekKey && this.data.season.weeklyKey !== weekKey) {
+        this.data.season.weeklyKey = weekKey;
+        this.data.season.weeklyProgress = {};
+        this.data.season.weeklyClaimed = {};
+      }
       if (!this.data.season.dailyProgress) this.data.season.dailyProgress = {};
       if (!this.data.season.dailyClaimed) this.data.season.dailyClaimed = {};
+      if (!this.data.season.weeklyProgress) this.data.season.weeklyProgress = {};
+      if (!this.data.season.weeklyClaimed) this.data.season.weeklyClaimed = {};
+      if (typeof this.data.season.weeklyTotalClaimed !== 'number') {
+        this.data.season.weeklyTotalClaimed = Math.max(0, Math.floor(Number(this.data.season.weeklyTotalClaimed) || 0));
+      }
       return this.data.season;
     }
 
@@ -585,24 +647,42 @@
       return { xp: st.xp, leveledUp: nextLevel > prevLevel, prevLevel, newLevel: nextLevel };
     }
 
-    recordMissionMetric(metric, value, mode, dateOverride) {
+    recordMissionMetric(metric, value, mode, dateOverride, weekOverride) {
       if (!metric) return [];
-      const st = this.getSeasonState(dateOverride);
-      const prevVal = Number(st.dailyProgress[metric]) || 0;
+      const st = this.getSeasonState(dateOverride, weekOverride);
       const numVal = Number(value) || 0;
-      const nextVal = mode === 'max' ? Math.max(prevVal, numVal) : prevVal + numVal;
-      if (nextVal === prevVal) return [];
-      st.dailyProgress[metric] = nextVal;
+      const prevDaily = Number(st.dailyProgress[metric]) || 0;
+      const nextDaily = mode === 'max' ? Math.max(prevDaily, numVal) : prevDaily + numVal;
+      const prevWeekly = Number(st.weeklyProgress[metric]) || 0;
+      const nextWeekly = mode === 'max' ? Math.max(prevWeekly, numVal) : prevWeekly + numVal;
+
+      let changed = false;
       const newlyCompleted = [];
-      if (GS.Missions) {
-        const todays = GS.Missions.getDailyMissions(st.dailyDate);
-        for (const m of todays) {
-          if (m.metric === metric && prevVal < m.target && nextVal >= m.target && !st.dailyClaimed[m.id]) {
-            newlyCompleted.push(m);
+      if (nextDaily !== prevDaily) {
+        st.dailyProgress[metric] = nextDaily;
+        changed = true;
+        if (GS.Missions) {
+          const todays = GS.Missions.getDailyMissions(st.dailyDate);
+          for (const m of todays) {
+            if (m.metric === metric && prevDaily < m.target && nextDaily >= m.target && !st.dailyClaimed[m.id]) {
+              newlyCompleted.push(Object.assign({ scope: 'daily' }, m));
+            }
           }
         }
       }
-      this.save();
+      if (nextWeekly !== prevWeekly) {
+        st.weeklyProgress[metric] = nextWeekly;
+        changed = true;
+        if (GS.Missions && typeof GS.Missions.getWeeklyMissions === 'function') {
+          const weeklies = GS.Missions.getWeeklyMissions(st.weeklyKey);
+          for (const wm of weeklies) {
+            if (wm.metric === metric && prevWeekly < wm.target && nextWeekly >= wm.target && !st.weeklyClaimed[wm.id]) {
+              newlyCompleted.push(Object.assign({ scope: 'weekly' }, wm));
+            }
+          }
+        }
+      }
+      if (changed) this.save();
       return newlyCompleted;
     }
 
@@ -617,6 +697,20 @@
       st.dailyClaimed[m.id] = true;
       const res = this.addSeasonXp(m.xp);
       return Object.assign({ ok: true, mission: m, xpGain: m.xp }, res);
+    }
+
+    claimWeeklyMission(missionId, weekOverride) {
+      if (!GS.Missions || typeof GS.Missions.getWeeklyMissions !== 'function') return { ok: false };
+      const st = this.getSeasonState(null, weekOverride);
+      const m = GS.Missions.getWeeklyMissions(st.weeklyKey).find((item) => item.id === missionId);
+      if (!m) return { ok: false, reason: 'not_found' };
+      if (st.weeklyClaimed[m.id]) return { ok: false, reason: 'already_claimed' };
+      const cur = Number(st.weeklyProgress[m.metric]) || 0;
+      if (cur < m.target) return { ok: false, reason: 'incomplete' };
+      st.weeklyClaimed[m.id] = true;
+      st.weeklyTotalClaimed = (Number(st.weeklyTotalClaimed) || 0) + 1;
+      const res = this.addSeasonXp(m.xp);
+      return Object.assign({ ok: true, mission: m, xpGain: m.xp, weeklyTotalClaimed: st.weeklyTotalClaimed }, res);
     }
 
     getCheckInState(dateOverride) {

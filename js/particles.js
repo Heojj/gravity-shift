@@ -121,6 +121,29 @@
         return;
       }
 
+      if (style === 'supernova_ring') {
+        this.rings.push({ x, y, r: 8, maxR: 88, color: '#fb923c', life: 0.42, maxLife: 0.42, lineWidth: 3.8 });
+        this.rings.push({ x, y, r: 4, maxR: 62, color: '#fde047', life: 0.32, maxLife: 0.32, lineWidth: 2.4 });
+        for (let i = 0; i < 28; i++) {
+          const angle = (Math.PI * 2 * i) / 28 + (Math.random() - 0.5) * 0.14;
+          const speed = 110 + Math.random() * 230;
+          this._pushParticle({
+            x,
+            y,
+            vx: Math.cos(angle) * speed,
+            vy: Math.sin(angle) * speed + gravityDir * 35,
+            size: 2.4 + Math.random() * 3.0,
+            color: i % 4 === 0 ? '#ffffff' : i % 3 === 0 ? '#fde047' : i % 2 === 0 ? '#fb923c' : '#f43f5e',
+            life: 0.3 + Math.random() * 0.28,
+            maxLife: 0.58,
+            drag: 2.3,
+            gravity: 0,
+            shape: i % 2 === 0 ? 'diamond' : 'streak',
+          });
+        }
+        return;
+      }
+
       // Classic: Expanding polarity shock ring + directional warp streaks
       this.rings.push({
         x,
