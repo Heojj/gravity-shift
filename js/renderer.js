@@ -463,6 +463,31 @@
 
       ctx.restore();
 
+      // 2.5 Hardcore Mutator: Phantom Flux Dark-Field Spotlight Mask
+      if (world.mutatorMap && world.mutatorMap.phantom_flux && world.player) {
+        const p = world.player;
+        const sx = (p.x + p.w * 0.5 - camera.x + shakeX) * scale;
+        const sy = (p.y + p.h * 0.5 - camera.y + shakeY) * scale;
+        const innerR = Math.max(58, 96 * scale);
+        const outerR = Math.max(155, 275 * scale);
+        const mask = ctx.createRadialGradient(sx, sy, innerR, sx, sy, outerR);
+        mask.addColorStop(0, 'rgba(2, 6, 16, 0)');
+        mask.addColorStop(0.58, 'rgba(3, 8, 22, 0.42)');
+        mask.addColorStop(0.84, 'rgba(2, 6, 16, 0.86)');
+        mask.addColorStop(1, 'rgba(2, 5, 14, 0.94)');
+        ctx.fillStyle = mask;
+        ctx.fillRect(0, 0, w, h);
+
+        ctx.save();
+        ctx.strokeStyle = p.gravityDir === -1 ? 'rgba(192, 132, 252, 0.28)' : 'rgba(56, 189, 248, 0.26)';
+        ctx.lineWidth = 1.4;
+        ctx.setLineDash([8, 8]);
+        ctx.beginPath();
+        ctx.arc(sx, sy, outerR * 0.72, time * 0.5, time * 0.5 + Math.PI * 2);
+        ctx.stroke();
+        ctx.restore();
+      }
+
       // 3. Subtle gravity polarity screen vignette, flip feedback & chromatic edge pulse
       const isInverted = world.player.gravityDir === -1;
       const edgeColor = isInverted ? '168, 85, 247' : '0, 229, 255';

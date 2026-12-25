@@ -4536,3 +4536,174 @@ kbd {
   font-size: 11px;
   color: #94a3b8;
 }
+
+/* ==========================================================================
+   v3.2.0 Hardcore Mutators Bar, HUD Badge & Boss Rush Leaderboard Shortcuts
+   ========================================================================== */
+.mutator-bar {
+  padding: 10px 20px 12px;
+  border-bottom: 1px solid rgba(56, 189, 248, 0.14);
+  background: linear-gradient(180deg, rgba(15, 23, 42, 0.72), rgba(10, 15, 30, 0.45));
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.mutator-bar-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.mutator-bar-title {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 12px;
+  font-weight: 700;
+  color: #e2e8f0;
+  letter-spacing: 0.03em;
+}
+
+.mutator-mult-pill {
+  display: inline-flex;
+  align-items: center;
+  padding: 2px 9px;
+  border-radius: 999px;
+  font-size: 11px;
+  font-weight: 800;
+  color: #94a3b8;
+  background: rgba(148, 163, 184, 0.14);
+  border: 1px solid rgba(148, 163, 184, 0.25);
+  transition: all 0.2s ease;
+}
+
+.mutator-mult-pill.is-active {
+  color: #fde68a;
+  background: linear-gradient(135deg, rgba(245, 158, 11, 0.26), rgba(239, 68, 68, 0.22));
+  border-color: rgba(251, 191, 36, 0.58);
+  box-shadow: 0 0 12px rgba(245, 158, 11, 0.25);
+}
+
+.mutator-bar-hint {
+  font-size: 11px;
+  color: #64748b;
+}
+
+.mutator-clear-btn {
+  padding: 3px 10px;
+  border-radius: 999px;
+  border: 1px solid rgba(248, 113, 113, 0.4);
+  background: rgba(239, 68, 68, 0.14);
+  color: #fca5a5;
+  font-size: 11px;
+  font-weight: 600;
+  cursor: pointer;
+  transition: all 0.16s ease;
+}
+
+.mutator-clear-btn:hover {
+  background: rgba(239, 68, 68, 0.26);
+  color: #fff;
+}
+
+.mutator-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 7px;
+}
+
+.mutator-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 5px 10px;
+  border-radius: 999px;
+  border: 1px solid rgba(148, 163, 184, 0.24);
+  background: rgba(15, 23, 42, 0.78);
+  color: #cbd5e1;
+  font-size: 12px;
+  font-weight: 600;
+  cursor: pointer;
+  transition: transform 0.15s ease, border-color 0.15s ease, background 0.15s ease, box-shadow 0.15s ease;
+}
+
+.mutator-chip:hover {
+  border-color: rgba(251, 191, 36, 0.5);
+  color: #f8fafc;
+  transform: translateY(-1px);
+}
+
+.mutator-chip.is-on {
+  border-color: rgba(251, 191, 36, 0.78);
+  background: linear-gradient(135deg, rgba(245, 158, 11, 0.24), rgba(168, 85, 247, 0.22));
+  color: #fef3c7;
+  box-shadow: 0 0 12px rgba(251, 191, 36, 0.22);
+}
+
+.mutator-chip-ico {
+  font-size: 13px;
+  line-height: 1;
+}
+
+.mutator-chip-mult {
+  font-size: 10px;
+  font-weight: 800;
+  color: #fbbf24;
+  opacity: 0.92;
+}
+
+.hud-mutator-chip {
+  border-color: rgba(251, 191, 36, 0.55) !important;
+  background: linear-gradient(135deg, rgba(120, 53, 15, 0.52), rgba(88, 28, 135, 0.45)) !important;
+  color: #fde68a !important;
+}
+
+.mutator-result-badge {
+  border-color: rgba(251, 191, 36, 0.55);
+  background: linear-gradient(135deg, rgba(245, 158, 11, 0.22), rgba(168, 85, 247, 0.2));
+  color: #fde68a;
+}
+
+.boss-rush-board-btn {
+  display: inline-flex;
+  align-items: center;
+  padding: 2px 9px;
+  border-radius: 999px;
+  font-size: 11px;
+  font-weight: 700;
+  color: #fde68a;
+  background: rgba(245, 158, 11, 0.2);
+  border: 1px solid rgba(251, 191, 36, 0.45);
+  cursor: pointer;
+  transition: background 0.16s ease, transform 0.16s ease;
+}
+
+.boss-rush-board-btn:hover {
+  background: rgba(245, 158, 11, 0.36);
+  transform: translateY(-1px);
+}
+
+.level-card.is-boss-rush .rank-pill {
+  white-space: nowrap;
+  flex-shrink: 0;
+}
+
+.level-card.is-boss-rush .level-code {
+  min-width: 0;
+}
+
+@media (max-width: 640px) {
+  .mutator-bar {
+    padding: 8px 12px 10px;
+  }
+  .mutator-chips {
+    gap: 5px;
+  }
+  .mutator-chip {
+    padding: 4px 8px;
+    font-size: 11px;
+  }
+}

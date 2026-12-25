@@ -64,6 +64,7 @@
       referral: { invitedBy: null, referredCount: 0 },
       workshopFavorites: [],
       workshopLiked: [],
+      mutators: [],
     };
   }
 
@@ -160,6 +161,9 @@
       if (Array.isArray(blob.workshopLiked)) {
         const mergedLikes = new Set([...(this.data.workshopLiked || []), ...blob.workshopLiked.map(Number).filter(Boolean)]);
         this.data.workshopLiked = Array.from(mergedLikes).slice(0, 200);
+      }
+      if (Array.isArray(blob.mutators) && (!Array.isArray(this.data.mutators) || !this.data.mutators.length)) {
+        this.data.mutators = GS.MutatorHelper ? GS.MutatorHelper.normalizeIds(blob.mutators) : blob.mutators.slice(0, 5);
       }
       if (blob.weeklyWorkshop && typeof blob.weeklyWorkshop === 'object') {
         const curW = this.getWeeklyWorkshopStats();
@@ -336,6 +340,9 @@
             : [],
           workshopLiked: Array.isArray(parsed.workshopLiked)
             ? parsed.workshopLiked.map(Number).filter(Boolean).slice(0, 200)
+            : [],
+          mutators: Array.isArray(parsed.mutators)
+            ? (GS.MutatorHelper ? GS.MutatorHelper.normalizeIds(parsed.mutators) : parsed.mutators.slice(0, 5))
             : [],
         };
       } catch (_err) {
@@ -713,6 +720,29 @@
       if (this.data.workshopLiked.length > 200) this.data.workshopLiked.length = 200;
       this.save();
       return true;
+    }
+
+    getActiveMutators() {
+      const raw = Array.isArray(this.data.mutators) ? this.data.mutators : [];
+      return GS.MutatorHelper ? GS.MutatorHelper.normalizeIds(raw) : raw.slice();
+    }
+
+    setActiveMutators(ids) {
+      this.data.mutators = GS.MutatorHelper ? GS.MutatorHelper.normalizeIds(ids) : [];
+      this.save();
+      return this.data.mutators.slice();
+    }
+
+    toggleMutator(id) {
+      const list = this.getActiveMutators();
+      const idx = list.indexOf(id);
+      if (idx >= 0) list.splice(idx, 1);
+      else if (!GS.MutatorHelper || GS.MutatorHelper.getById(id)) list.push(id);
+      return this.setActiveMutators(list);
+    }
+
+    clearMutators() {
+      return this.setActiveMutators([]);
     }
 
     unlockAchievement(id) {

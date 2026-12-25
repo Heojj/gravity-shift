@@ -255,10 +255,90 @@
     ],
   };
 
-  GS.APP_VERSION = '3.1.5';
+  GS.APP_VERSION = '3.2.0';
   GS.APP_VERSIONS = {
-    desktop: '3.1.5',
-    mobile: '3.1.5',
+    desktop: '3.2.0',
+    mobile: '3.2.0',
+  };
+
+  // v3.2.0 Optional Hardcore Mutators (stacked multiplier capped at x2.00)
+  GS.MUTATORS = [
+    {
+      id: 'hyper_speed',
+      icon: '⚡',
+      name: '超频疾走',
+      short: '超频',
+      mult: 1.25,
+      desc: '移动速度与全局机关节拍提速 +22%',
+    },
+    {
+      id: 'no_checkpoint',
+      icon: '💀',
+      name: '零检查点',
+      short: '无存点',
+      mult: 1.3,
+      desc: '禁用中途检查点，阵亡直返起点',
+    },
+    {
+      id: 'iron_will',
+      icon: '🩸',
+      name: '一击必杀',
+      short: '铁人',
+      mult: 1.35,
+      desc: '零容错铁人模式，禁用护盾且阵亡立即结算失败',
+    },
+    {
+      id: 'gravity_lock',
+      icon: '🧲',
+      name: '重力迟滞',
+      short: '迟滞',
+      mult: 1.25,
+      desc: '重力反转冷却延长至 0.55s，考验极限预判',
+    },
+    {
+      id: 'phantom_flux',
+      icon: '🌑',
+      name: '暗域遮蔽',
+      short: '暗域',
+      mult: 1.2,
+      desc: '视野收缩为角色周边科幻探照光环',
+    },
+  ];
+
+  GS.MutatorHelper = {
+    MAX_MULTIPLIER: 2.0,
+    getById(id) {
+      return GS.MUTATORS.find((m) => m.id === id) || null;
+    },
+    normalizeIds(ids) {
+      if (!Array.isArray(ids) || !ids.length) return [];
+      const seen = new Set();
+      const out = [];
+      for (const raw of ids) {
+        const key = String(raw || '').trim();
+        if (!key || seen.has(key)) continue;
+        if (GS.MUTATORS.some((m) => m.id === key)) {
+          seen.add(key);
+          out.push(key);
+        }
+      }
+      return out;
+    },
+    computeMultiplier(ids) {
+      const clean = this.normalizeIds(ids);
+      if (!clean.length) return 1.0;
+      let raw = 1.0;
+      for (const id of clean) {
+        const m = this.getById(id);
+        if (m) raw *= m.mult;
+      }
+      return Math.min(this.MAX_MULTIPLIER, Number(raw.toFixed(2)));
+    },
+    toMap(ids) {
+      const map = {};
+      for (const id of this.normalizeIds(ids)) map[id] = true;
+      return map;
+    },
   };
 
   // Strict semantic version comparison: returns >0 if a > b, 0 if equal, <0 if a < b
@@ -335,6 +415,15 @@
   };
 
   GS.RELEASE_NOTES = [
+    {
+      version: '3.2.0',
+      tag: 'HARDCORE MUTATORS · BOSS RUSH CLOUD LEADERBOARD & WR GHOSTS',
+      highlights: [
+        '全新 5 项可选「⚡ 硬核变异因子」上线：超频疾走(×1.25)、零检查点(×1.30)、一击必杀(×1.35)、重力迟滞(×1.25)、暗域遮蔽(×1.20)，自由叠算最高 ×2.00 分数与赛季经验倍率！',
+        '全新「☠ 三连 Boss Rush 全服云端竞速榜」上线：AEGIS-IX → SINGULARITY-Ω → HYPERION-Σ 连战记录三段拆分耗时、云端实时排名，三场 Boss 战全部接入全服 WR 金色幽灵同屏竞速！',
+        '新增 2 枚高难荣誉勋章：「⚡ 极限变异者」（×1.50+ 变异通关）与「👑 三核制霸者」（通关三连 Boss Rush），并同步修复云端档案 16 关进度上限',
+      ],
+    },
     {
       version: '3.1.5',
       tag: 'WORKSHOP 4.0 · CHAPTER 5 OFFICIAL MAPS · SEARCH · FAVORITES · CREATORS BOARD',

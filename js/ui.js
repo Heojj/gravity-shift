@@ -28,6 +28,8 @@
         hudAirCharge: id('hud-air-charge'),
         hudPerkPill: id('hud-perk-pill'),
         hudPerkText: id('hud-perk-text'),
+        hudMutatorPill: id('hud-mutator-pill'),
+        hudMutatorText: id('hud-mutator-text'),
         hudProgressBar: id('hud-progress-bar'),
         hudProgressText: id('hud-progress-text'),
         hudProgressLabel: id('hud-progress-label'),
@@ -91,6 +93,7 @@
         menuProgressBar: id('menu-progress-bar'),
 
         modalLevels: id('modal-levels'),
+        mutatorBar: id('mutator-bar'),
         levelGrid: id('level-grid'),
 
         modalHelp: id('modal-help'),
@@ -229,12 +232,14 @@
         compRank: id('comp-rank'),
         compNewBest: id('comp-new-best'),
         compNewWr: id('comp-new-wr'),
+        compMutatorBadge: id('comp-mutator-badge'),
         compScore: id('comp-score'),
         compTime: id('comp-time'),
         compDeaths: id('comp-deaths'),
         compCrystals: id('comp-crystals'),
         compRelic: id('comp-relic'),
         btnNextLevel: id('btn-next-level'),
+        btnCompleteBrBoard: id('btn-complete-br-board'),
         btnCompleteShare: id('btn-complete-share'),
         btnCompletePoster: id('btn-complete-poster'),
         btnCompleteReplay: id('btn-complete-replay'),
@@ -580,6 +585,11 @@
       click('tab-global-records', () => {
         this._switchRecordsTab('global');
         this._loadGlobalLeaderboard();
+      });
+      click('btn-complete-br-board', () => {
+        this.game.audio.playUiClick();
+        if (this.els.modalComplete) this.els.modalComplete.classList.remove('is-open');
+        this.openBossRushLeaderboard();
       });
       if (this.els.globalModeSelect) {
         this.els.globalModeSelect.addEventListener('change', () => this._loadGlobalLeaderboard());
@@ -1693,10 +1703,36 @@
       if (this.els.paneGlobalRecords) this.els.paneGlobalRecords.style.display = isGlobal ? 'block' : 'none';
     }
 
+    openBossRushLeaderboard() {
+      if (this.els.globalModeSelect) this.els.globalModeSelect.value = 'BOSS_RUSH';
+      this.openRecords('global');
+    }
+
     async _loadGlobalLeaderboard() {
       if (!this.els.globalBody) return;
       this.els.globalBody.innerHTML = '<tr><td colspan="5" class="empty-row">正在拉取全服实时排行榜…</td></tr>';
       let mode = this.els.globalModeSelect ? this.els.globalModeSelect.value : 'CAMPAIGN_TOTAL';
+      if (mode === 'BOSS_RUSH' && this.game.account && this.game.account.fetchBossRushLeaderboardAsync) {
+        const bRows = await this.game.account.fetchBossRushLeaderboardAsync(30);
+        if (!bRows.length) {
+          this.els.globalBody.innerHTML =
+            '<tr><td colspan="5" class="empty-row">三连 Boss Rush 竞速榜暂无记录，前往选关顶部直面三核 Boss 抢占全服第一！</td></tr>';
+          return;
+        }
+        const me = this.game.account.getCurrentUser();
+        const medals = ['🥇', '🥈', '🥉'];
+        this.els.globalBody.innerHTML = bRows
+          .map((r, idx) => {
+            const isMe = me && r.friend_code && me.friendCode === r.friend_code;
+            const splitStr =
+              Array.isArray(r.stage_times) && r.stage_times.length >= 3
+                ? ` (${r.stage_times.map((t) => Number(t).toFixed(1)).join('/')})`
+                : '';
+            return `<tr class="${isMe ? 'self-row' : ''}"><td>${medals[idx] || '#' + (idx + 1)}</td><td>${r.player_name}${isMe ? ' (我)' : ''}</td><td>${r.friend_code || '游客'}</td><td class="num-accent">${r.best_score}</td><td>${Number(r.best_time).toFixed(2)}s${splitStr} · ${r.deaths || 0}死</td></tr>`;
+          })
+          .join('');
+        return;
+      }
       if (mode === 'WEEKLY_WORKSHOP' && GS.WeeklyWorkshop && this.game.account && this.game.account.fetchWeeklyWorkshopLeaderboardAsync) {
         const weekKey = GS.WeeklyWorkshop.getCurrentWeekKey();
         const wRows = await this.game.account.fetchWeeklyWorkshopLeaderboardAsync(weekKey, 25);
@@ -3243,12 +3279,79 @@
       return 'ch5';
     }
 
+    _renderMutatorBar() {
+      const bar = this.els.mutatorBar || (typeof document !== 'undefined' ? document.getElementById('mutator-bar') : null);
+      if (!bar || !Array.isArray(GS.MUTATORS) || !GS.MutatorHelper) return;
+      const activeIds = this.game.storage.getActiveMutators ? this.game.storage.getActiveMutators() : [];
+      const mult = GS.MutatorHelper.computeMultiplier(activeIds);
+      const isBoosted = mult > 1.0;
+
+      bar.innerHTML = `
+        <div class="mutator-bar-head">
+          <div class="mutator-bar-title">
+            <span>⚡ 硬核变异因子</span>
+            <span class="mutator-mult-pill ${isBoosted ? 'is-active' : ''}">得分 &amp; XP ×${mult.toFixed(2)}</span>
+          </div>
+          ${
+            activeIds.length
+              ? '<button type="button" id="btn-clear-mutators" class="mutator-clear-btn">清空</button>'
+              : '<span class="mutator-bar-hint">可选叠加，最高 ×2.00（主线/工坊生效）</span>'
+          }
+        </div>
+        <div class="mutator-chips" role="group" aria-label="切换硬核变异因子">
+          ${GS.MUTATORS.map((m) => {
+            const on = activeIds.includes(m.id);
+            return `<button type="button" class="mutator-chip ${on ? 'is-on' : ''}" data-mutator-id="${m.id}" title="${m.desc}" aria-pressed="${on ? 'true' : 'false'}">
+              <span class="mutator-chip-ico">${m.icon}</span>
+              <span class="mutator-chip-name">${m.name}</span>
+              <span class="mutator-chip-mult">×${m.mult.toFixed(2)}</span>
+            </button>`;
+          }).join('')}
+        </div>
+      `;
+
+      const clearBtn = bar.querySelector('#btn-clear-mutators');
+      if (clearBtn) {
+        clearBtn.addEventListener('click', () => {
+          this.game.audio.playUiClick();
+          this.game.storage.clearMutators();
+          this._renderMutatorBar();
+          if (this.game.account && this.game.account.isCloudLoggedIn()) {
+            this.game.account.syncCloudSaveAsync(this.game.storage).catch(() => {});
+          }
+        });
+      }
+      bar.querySelectorAll('[data-mutator-id]').forEach((btn) => {
+        btn.addEventListener('click', () => {
+          const mid = btn.getAttribute('data-mutator-id');
+          if (!mid) return;
+          this.game.audio.playUiClick();
+          const next = this.game.storage.toggleMutator(mid);
+          const nextMult = GS.MutatorHelper.computeMultiplier(next);
+          this._renderMutatorBar();
+          const meta = GS.MutatorHelper.getById(mid);
+          if (meta) {
+            const on = next.includes(mid);
+            this.showToast(
+              on
+                ? `${meta.icon} 已启用「${meta.name}」· 当前倍率 ×${nextMult.toFixed(2)}`
+                : `已关闭「${meta.name}」· 当前倍率 ×${nextMult.toFixed(2)}`
+            );
+          }
+          if (this.game.account && this.game.account.isCloudLoggedIn()) {
+            this.game.account.syncCloudSaveAsync(this.game.storage).catch(() => {});
+          }
+        });
+      });
+    }
+
     openLevelSelect(filterKey) {
       const grid = this.els.levelGrid;
       if (!grid) return;
       const activeFilter = filterKey || 'all';
       this._levelSelectFilter = activeFilter;
       grid.innerHTML = '';
+      this._renderMutatorBar();
 
       const unlocked = this.game.storage.getUnlockedLevel();
       const totalRelics = this.game.storage.getTotalRelics ? this.game.storage.getTotalRelics() : 0;
@@ -3305,17 +3408,26 @@
         rushCard.className = 'level-card is-boss-rush';
         rushCard.innerHTML = `
           <div class="level-card-top">
-            <span class="level-code boss-rush-code">BOSS RUSH // 极速三核连战</span>
+            <span class="level-code boss-rush-code">BOSS RUSH // 极速三核连战 · WR 幽灵</span>
             <span class="rank-pill rank-S">☠ ${brStats.clears > 0 ? brStats.clears + ' 次制霸' : '直通竞技场'}</span>
           </div>
           <div class="level-name">☠ Boss 连战竞速：AEGIS-IX → SINGULARITY-Ω → HYPERION-Σ</div>
-          <div class="level-desc">跳过跑图直入三座核心竞技场连续讨伐，累计用时与连击倍率冲击极限高分！</div>
+          <div class="level-desc">跳过跑图直入三座核心竞技场连续讨伐，三段均接入全服 WR 金色幽灵，冲击三连云端竞速榜！</div>
           <div class="level-meta">
             <span>最高分 <strong>${brStats.bestScore || '--'}</strong></span>
             <span>最快连战 <strong>${brStats.bestTime ? formatTime(brStats.bestTime) : '--:--'}</strong></span>
-            <span class="relic-tag">⚡ 奖励 +150 赛季经验</span>
+            <span class="relic-tag">⚡ +150 赛季经验</span>
+            <span class="boss-rush-board-btn" role="button" tabindex="0" data-open-br-board="1">👑 全服竞速榜 ▸</span>
           </div>
         `;
+        const brBoardBtn = rushCard.querySelector('[data-open-br-board]');
+        if (brBoardBtn) {
+          brBoardBtn.addEventListener('click', (e) => {
+            e.stopPropagation();
+            this.game.audio.playUiClick();
+            this.openBossRushLeaderboard();
+          });
+        }
         rushCard.addEventListener('click', () => {
           this.game.audio.unlock();
           this.game.audio.playUiClick();
@@ -3525,6 +3637,22 @@
         }
       }
 
+      // Active Hardcore Mutators HUD Badge
+      if (this.els.hudMutatorPill && this.els.hudMutatorText) {
+        if (Array.isArray(world.mutators) && world.mutators.length > 0 && GS.MutatorHelper) {
+          const icons = world.mutators
+            .map((id) => {
+              const m = GS.MutatorHelper.getById(id);
+              return m ? m.icon : '';
+            })
+            .join('');
+          this.els.hudMutatorText.textContent = `${icons} ×${(world.mutatorMultiplier || 1).toFixed(2)}`;
+          this.els.hudMutatorPill.style.display = 'inline-flex';
+        } else {
+          this.els.hudMutatorPill.style.display = 'none';
+        }
+      }
+
       // Live Race Real-time Standings Mini Overlay
       if (this.els.hudRaceStandings) {
         if (this.game.mode === 'LIVE_RACE' && this.game.realtime) {
@@ -3639,6 +3767,26 @@
       if (this.els.compNewWr) {
         this.els.compNewWr.style.display = 'none';
       }
+      if (this.els.compMutatorBadge) {
+        if (result.isBossRush) {
+          this.els.compMutatorBadge.textContent = '☁ 正在同步三连 Boss Rush 全服竞速榜…';
+          this.els.compMutatorBadge.style.display = 'inline-flex';
+        } else if (Array.isArray(result.mutators) && result.mutators.length > 0 && (result.mutatorMultiplier || 1) > 1) {
+          const tags = GS.MutatorHelper
+            ? result.mutators.map((id) => {
+                const m = GS.MutatorHelper.getById(id);
+                return m ? `${m.icon}${m.short}` : id;
+              }).join(' · ')
+            : '';
+          this.els.compMutatorBadge.textContent = `⚡ 变异加成 ×${Number(result.mutatorMultiplier).toFixed(2)} (${tags})`;
+          this.els.compMutatorBadge.style.display = 'inline-flex';
+        } else {
+          this.els.compMutatorBadge.style.display = 'none';
+        }
+      }
+      if (this.els.btnCompleteBrBoard) {
+        this.els.btnCompleteBrBoard.style.display = result.isBossRush ? 'inline-flex' : 'none';
+      }
       if (this.els.btnCompleteReplay) {
         const hasSamples = Boolean(this.game.lastRunSummary && this.game.lastRunSummary.samples && this.game.lastRunSummary.samples.length >= 2);
         this.els.btnCompleteReplay.style.display = hasSamples ? 'inline-flex' : 'none';
@@ -3651,7 +3799,11 @@
       }
       if (this.els.compRelic) {
         if (result.isBossRush) {
-          this.els.compRelic.textContent = `最高连击 ${result.maxCombo || 0}x`;
+          const splitTxt =
+            Array.isArray(result.stageTimes) && result.stageTimes.length >= 3
+              ? `三段 ${result.stageTimes.map((t) => Number(t).toFixed(1) + 's').join(' / ')} · `
+              : '';
+          this.els.compRelic.textContent = `${splitTxt}最高连击 ${result.maxCombo || 0}x`;
           this.els.compRelic.className = 'val-gold';
         } else {
           const comboNote = result.maxCombo >= 4 ? ` · 连击${result.maxCombo}x` : '';
@@ -3684,6 +3836,15 @@
       if (this.els.compNewWr) {
         this.els.compNewWr.textContent = `👑 新全服世界纪录 (${Number(timeSec).toFixed(2)}s) · 金色幽灵已上传`;
         this.els.compNewWr.style.display = 'inline-flex';
+      }
+    }
+
+    markBossRushRank(res) {
+      if (this.els.compMutatorBadge && res && res.rank) {
+        this.els.compMutatorBadge.textContent = res.isNewBest
+          ? `👑 三连 Boss Rush 全服第 #${res.rank} 名 · 刷新个人最速 (${Number(res.bestTime).toFixed(2)}s)`
+          : `👑 三连 Boss Rush 全服第 #${res.rank} 名 · 个人最佳 ${Number(res.bestTime).toFixed(2)}s`;
+        this.els.compMutatorBadge.style.display = 'inline-flex';
       }
     }
 
@@ -3750,8 +3911,11 @@
     }
 
     showFailed(world) {
-      const hasCheckpoint = world.checkpoints.some((c) => c.activated);
-      if (this.els.failTitle) this.els.failTitle.textContent = '信号中断 · 探索者离线';
+      const isIronWill = Boolean(world.mutatorMap && world.mutatorMap.iron_will);
+      const hasCheckpoint = !isIronWill && !(world.mutatorMap && world.mutatorMap.no_checkpoint) && world.checkpoints.some((c) => c.activated);
+      if (this.els.failTitle) {
+        this.els.failTitle.textContent = isIronWill ? '🩸 铁人模式失败 · 一击必杀已触发' : '信号中断 · 探索者离线';
+      }
       if (this.els.failScore) this.els.failScore.textContent = String(world.score);
       if (this.els.failCrystals) {
         this.els.failCrystals.textContent = `${world.crystalsCollected} / ${world.totalCrystals}`;

@@ -624,6 +624,10 @@
       return {
         characterId: this.getSelectedCharacterId(),
         tacticalPerks: forceStandard ? false : this.isTacticalPerksEnabled(),
+        mutators:
+          forceStandard || !this.storage || !this.storage.getActiveMutators
+            ? []
+            : this.storage.getActiveMutators(),
       };
     }
 
@@ -652,6 +656,7 @@
       this.bossRushState = {
         stages: [9, 12, 15], // Level 10 (AEGIS-IX) -> Level 13 (SINGULARITY-Ω) -> Level 16 (HYPERION-Σ)
         stageIdx: 0,
+        stageTimes: [],
         totalTime: 0,
         totalScore: 0,
         totalDeaths: 0,
@@ -664,7 +669,7 @@
       const br = this.bossRushState;
       const lvlIdx = br.stages[stageIdx];
       const def = GS.LEVELS[lvlIdx];
-      const world = GS.PhysicsEngine.createWorld(def, this._getPhysicsOptions(false));
+      const world = GS.PhysicsEngine.createWorld(def, this._getPhysicsOptions(true));
       // Jump straight to the checkpoint right before the Boss Arena!
       const bossCp = world.checkpoints && world.checkpoints.length ? world.checkpoints[world.checkpoints.length - 1] : null;
       if (bossCp) {
@@ -695,13 +700,15 @@
       this.activeWorkshopLevelId = (meta && meta.workshopId) || null;
       this.activeWeeklyKey = (meta && meta.weeklyKey) || null;
       this.unlockAchievement('architect');
-      this._launchWorld(levelDef, GS.PhysicsEngine.createWorld(levelDef, this._getPhysicsOptions(false)));
+      const isFairWeekly = Boolean(this.activeWeeklyKey);
+      this._launchWorld(levelDef, GS.PhysicsEngine.createWorld(levelDef, this._getPhysicsOptions(isFairWeekly)));
     }
 
     _getCurrentTrackKey() {
       if (!this.world) return null;
       if (this.mode === 'CAMPAIGN') return `campaign_${this.world.levelId}`;
       if (this.mode === 'CUSTOM' && this.activeWorkshopLevelId) return `workshop_${this.activeWorkshopLevelId}`;
+      if (this.mode === 'BOSS_RUSH' && this.bossRushState) return `boss_rush_${this.bossRushState.stageIdx}`;
       return null;
     }
 
@@ -1449,6 +1456,9 @@
             this._pendingFail = true;
             if (this.mode === 'ENDLESS' || this.mode === 'DAILY') {
               this._deathDelayTimer = 0.55;
+            } else if (this.world.mutatorMap && this.world.mutatorMap.iron_will) {
+              this._deathDelayTimer = 0.52;
+              this.ui.showToast('🩸 铁人模式（一击必杀）触发 · 本次挑战终止', 'danger');
             } else {
               this._deathDelayTimer = this.storage.getSettings().instantRespawn ? 0.44 : 0.52;
               if (this.storage.getSettings().instantRespawn) {
@@ -1668,6 +1678,10 @@
       }
       if (this.mode === 'BOSS_RUSH' && this.bossRushState) {
         const br = this.bossRushState;
+        const stageNames = ['Boss 连战 1/3 · AEGIS-IX', 'Boss 连战 2/3 · SINGULARITY-Ω', 'Boss 连战 3/3 · HYPERION-Σ'];
+        br.stageTimes.push(Number(result.time.toFixed(2)));
+        // Submit per-stage Boss Rush WR ghost automatically
+        this._captureLastRunAndSubmitWr(result, stageNames[br.stageIdx] || 'Boss 连战');
         br.totalTime += result.time;
         br.totalScore += result.score;
         br.totalDeaths += result.deaths;
@@ -1688,11 +1702,42 @@
           totalCrystals: result.totalCrystals,
           relicCollected: false,
           maxCombo: br.maxCombo,
+          stageTimes: br.stageTimes.slice(),
           isBossRush: true,
           rank: combinedRank,
         };
         const { isNewBest } = this.storage.recordBossRushRun(rushResult.score, rushResult.time, rushResult.deaths);
+        this.unlockAchievement('boss_rush_victor');
         this._grantSeasonXp(150, 'boss_rush');
+        if (this.account && this.account.submitBossRushScoreAsync) {
+          const u = this.account.getCurrentUser();
+          const playerName = (u && u.username) || this.storage.getSettings().playerName || '探索者';
+          const playerKey = u && u.friendCode ? u.friendCode : `guest:${playerName}`;
+          this.account
+            .submitBossRushScoreAsync({
+              playerKey,
+              playerName,
+              friendCode: u ? u.friendCode : null,
+              characterId: this.getSelectedCharacterId(),
+              paintId: this.getSelectedPaintId(),
+              time: rushResult.time,
+              score: rushResult.score,
+              deaths: rushResult.deaths,
+              stageTimes: rushResult.stageTimes,
+            })
+            .then((res) => {
+              if (res && res.ok) {
+                if (this.ui && this.ui.markBossRushRank) this.ui.markBossRushRank(res);
+                if (res.isNewBest && res.rank) {
+                  this.ui.showToast(`👑 三连 Boss Rush 成绩已上云 · 全服第 #${res.rank} 名！`);
+                }
+              }
+            })
+            .catch(() => {});
+        }
+        if (this.account && this.account.isCloudLoggedIn()) {
+          this.account.syncCloudSaveAsync(this.storage).catch(() => {});
+        }
         this.ui.showLevelComplete(rushResult, isNewBest, false, false);
         return;
       }
@@ -1867,9 +1912,14 @@
       if (ch1Done) this.unlockAchievement('chapter1_clear');
       const allDone = GS.LEVELS.every((l) => Boolean(this.storage.getLevelStats(l.id)));
       if (allDone) this.unlockAchievement('all_clear');
+      if (Array.isArray(result.mutators) && result.mutators.length >= 2 && (result.mutatorMultiplier || 1) >= 1.5) {
+        this.unlockAchievement('mutator_master');
+      }
 
       // Sync cloud save & Global Leaderboard
-      this._grantSeasonXp(result.rank === 'S' ? 55 : 40, 'campaign');
+      const baseCampaignXp = result.rank === 'S' ? 55 : 40;
+      const mutXp = Math.round(baseCampaignXp * (result.mutatorMultiplier || 1.0));
+      this._grantSeasonXp(mutXp, 'campaign');
       if (this.account.isCloudLoggedIn()) {
         this.account.syncCloudSaveAsync(this.storage).catch(() => {});
       }
@@ -2048,7 +2098,7 @@
                         .catch(() => {});
                     }
                     this.ui.showEndlessFailed(this.world, endRes.isNewBest, endRes.stats);
-                  } else if (this.storage.getSettings().instantRespawn) {
+                  } else if (this.storage.getSettings().instantRespawn && !(this.world.mutatorMap && this.world.mutatorMap.iron_will)) {
                     this.respawnFromCheckpoint(true);
                   } else {
                     this.state = GS.CONFIG.STATE.FAILED;

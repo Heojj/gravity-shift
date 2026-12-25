@@ -104,6 +104,8 @@
     { id: 'endless_150', icon: '⚡', title: '光墙逃逸', desc: '无尽或每日挑战突破 150 米' },
     { id: 'architect', icon: '⚒', title: '设施架构师', desc: '在关卡工坊试玩或发布自定义关卡' },
     { id: 'star_guide', icon: '✧', title: '引路架构师', desc: '通过邀请链接与好友结伴探索，共启云端旅途' },
+    { id: 'mutator_master', icon: '⚡', title: '极限变异者', desc: '开启至少 2 项硬核变异因子（倍率 ≥ ×1.50）通关任意关卡' },
+    { id: 'boss_rush_victor', icon: '👑', title: '三核制霸者', desc: '连续讨伐 AEGIS-IX、SINGULARITY-Ω 与 HYPERION-Σ 通关 Boss Rush' },
   ];
 
   // 6 Competitive Explorer Tiers (deterministic from score, progression, relics & PK wins)

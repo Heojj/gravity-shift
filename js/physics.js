@@ -337,6 +337,16 @@
         tacticalEnabled && GS.Characters && GS.Characters.getById(charId).perk
           ? GS.Characters.getById(charId).perk.id
           : null;
+      const mutators = GS.MutatorHelper
+        ? GS.MutatorHelper.normalizeIds(options && options.mutators)
+        : [];
+      const mutatorMap = GS.MutatorHelper ? GS.MutatorHelper.toMap(mutators) : {};
+      const mutatorMultiplier = GS.MutatorHelper ? GS.MutatorHelper.computeMultiplier(mutators) : 1.0;
+
+      const player = PhysicsEngine.createPlayer(spawn, perkId);
+      if (mutatorMap.iron_will) {
+        player.shieldReady = false;
+      }
 
       const world = {
         levelId: levelDef.id,
@@ -344,6 +354,9 @@
         characterId: charId,
         tacticalPerks: tacticalEnabled,
         perkId,
+        mutators,
+        mutatorMap,
+        mutatorMultiplier,
         width: cols * T,
         height: rows * T,
         grid: levelDef.grid,
@@ -381,7 +394,7 @@
         comboTimer: 0,
         maxCombo: 0,
         comboMultiplier: 1.0,
-        player: PhysicsEngine.createPlayer(spawn, perkId),
+        player,
         events: [],
       };
 
@@ -435,6 +448,9 @@
 
     static respawnPlayer(world) {
       world.player = PhysicsEngine.createPlayer(world.activeCheckpoint, world.perkId);
+      if (world.mutatorMap && world.mutatorMap.iron_will) {
+        world.player.shieldReady = false;
+      }
       world.combo = 0;
       world.comboTimer = 0;
       world.comboMultiplier = 1.0;
@@ -521,7 +537,9 @@
       const p = world.player;
       if (p.dead) return events;
 
-      world.time += dt;
+      const mut = world.mutatorMap || {};
+      const worldDt = mut.hyper_speed ? dt * 1.22 : dt;
+      world.time += worldDt;
       world.levelElapsed += dt;
       if (world.comboTimer > 0) {
         world.comboTimer = Math.max(0, world.comboTimer - dt);
@@ -820,11 +838,13 @@
         p.coyoteTimer = Math.max(0, p.coyoteTimer - dt);
       }
 
-      // Horizontal movement (KAGE-07 speed perk grants +11% top speed; CHRONO-X grants +45% aerial maneuverability)
+      // Horizontal movement (KAGE-07 speed perk grants +11% top speed; CHRONO-X grants +45% aerial maneuverability; hyper_speed mutator adds +22%)
       const moveAxis = input.getMoveAxis();
-      const speedMult = p.perkId === 'speed' ? 1.11 : 1.0;
+      const hyperMult = mut.hyper_speed ? 1.22 : 1.0;
+      const speedMult = (p.perkId === 'speed' ? 1.11 : 1.0) * hyperMult;
       const accelMult =
-        p.perkId === 'speed' ? 1.35 : !p.grounded && p.perkId === 'chrono_control' ? 1.45 : 1.0;
+        (p.perkId === 'speed' ? 1.35 : !p.grounded && p.perkId === 'chrono_control' ? 1.45 : 1.0) *
+        (mut.hyper_speed ? 1.25 : 1.0);
       const fricMult =
         p.perkId === 'speed' ? 1.25 : !p.grounded && p.perkId === 'chrono_control' ? 1.35 : 1.0;
       const maxSpeed = p.boostTimer > 0 ? C.MAX_BOOST_SPEED * speedMult : C.MAX_RUN_SPEED * speedMult;
@@ -855,7 +875,7 @@
         p.grounded = false;
         p.coyoteTimer = 0;
         p.ridingPlatform = null;
-        p.flipCooldown = C.FLIP_COOLDOWN;
+        p.flipCooldown = mut.gravity_lock ? 0.55 : C.FLIP_COOLDOWN;
         p.flipFlash = 1.0;
 
         // Dampen opposite momentum and give crisp polarity impulse
@@ -1342,6 +1362,7 @@
         if (cp.activated && cp.anim < 1) {
           cp.anim = Math.min(1, cp.anim + dt * 2.5);
         }
+        if (mut.no_checkpoint) continue;
         if (!cp.activated && aabbOverlap(p, cp)) {
           cp.activated = true;
           cp.anim = 0.05;
@@ -1545,10 +1566,12 @@
       const maxCombo = world.maxCombo || 0;
       const comboBonus = Math.min(600, maxCombo * 30);
 
-      const finalScore = Math.max(
+      const baseScore = Math.max(
         200,
         world.score + C.SCORE_LEVEL_CLEAR + timeBonus + noDeathBonus + comboBonus - deathPenalty
       );
+      const mutatorMultiplier = world.mutatorMultiplier || 1.0;
+      const finalScore = Math.round(baseScore * mutatorMultiplier);
 
       // Rank calculation based on crystals, time, and deaths
       const crystalPct = world.totalCrystals > 0 ? world.crystalsCollected / world.totalCrystals : 1;
@@ -1573,6 +1596,9 @@
         levelId: world.levelId,
         levelName: world.levelDef.name,
         score: finalScore,
+        baseScore,
+        mutators: Array.isArray(world.mutators) ? world.mutators.slice() : [],
+        mutatorMultiplier,
         time: world.levelElapsed,
         deaths: world.deaths,
         crystalsCollected: world.crystalsCollected,

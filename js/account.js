@@ -468,6 +468,7 @@
           referral: storage.getReferralState ? storage.data.referral : null,
           workshopFavorites: storage.getWorkshopFavorites ? storage.getWorkshopFavorites() : [],
           workshopLiked: storage.data && Array.isArray(storage.data.workshopLiked) ? storage.data.workshopLiked : [],
+          mutators: storage.getActiveMutators ? storage.getActiveMutators() : [],
           tacticalPerks: storage.getSettings().tacticalPerks !== false,
           keybinds: storage.getSettings().keybinds || null,
           touchScale: storage.getSettings().touchScale,
@@ -739,6 +740,39 @@
         const rows = await callRpc('gs_get_weekly_workshop_leaderboard', {
           p_week_key: String(wk),
           p_limit: Math.max(1, Math.min(50, Number(limit) || 20)),
+        });
+        this.cloudOnline = true;
+        return Array.isArray(rows) ? rows : [];
+      } catch (_err) {
+        return [];
+      }
+    }
+
+    async submitBossRushScoreAsync(payload) {
+      if (!payload || typeof payload.time !== 'number') return null;
+      try {
+        const res = await callRpc('gs_submit_boss_rush_score', {
+          p_player_key: String(payload.playerKey || 'guest:explorer'),
+          p_player_name: String(payload.playerName || '探索者'),
+          p_friend_code: payload.friendCode || null,
+          p_character_id: payload.characterId || 'explorer',
+          p_paint_id: payload.paintId || 'default',
+          p_time: Number(Number(payload.time || 0).toFixed(2)),
+          p_score: Math.round(Number(payload.score) || 0),
+          p_deaths: Math.max(0, Math.round(Number(payload.deaths) || 0)),
+          p_stage_times: Array.isArray(payload.stageTimes) ? payload.stageTimes : null,
+        });
+        this.cloudOnline = true;
+        return res;
+      } catch (_err) {
+        return null;
+      }
+    }
+
+    async fetchBossRushLeaderboardAsync(limit) {
+      try {
+        const rows = await callRpc('gs_get_boss_rush_leaderboard', {
+          p_limit: Math.max(1, Math.min(50, Number(limit) || 30)),
         });
         this.cloudOnline = true;
         return Array.isArray(rows) ? rows : [];
