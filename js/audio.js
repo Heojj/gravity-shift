@@ -90,7 +90,7 @@
 
     setSectorTheme(themeIndex) {
       const idx = Math.max(0, Number(themeIndex) || 0);
-      const next = idx === 9 || idx === 12 ? 5 : idx % 5;
+      const next = idx === 9 || idx === 12 || idx === 15 ? 5 : idx % 5;
       if (this.sectorTheme === next) return;
       this.sectorTheme = next;
       if (this.bgmRunning) {
@@ -334,6 +334,20 @@
     playSwitch() {
       this._playTone({ type: 'square', freqStart: 320, freqEnd: 640, duration: 0.12, volume: 0.14 });
       this._playTone({ type: 'sine', freqStart: 640, freqEnd: 960, duration: 0.22, volume: 0.2, delay: 0.07 });
+    }
+
+    playWindWhoosh() {
+      this._playTone({ type: 'sine', freqStart: 220, freqEnd: 480, duration: 0.16, volume: 0.12 });
+      this._playTone({ type: 'triangle', freqStart: 360, freqEnd: 620, duration: 0.14, volume: 0.08, delay: 0.03 });
+    }
+
+    playResonanceTick(remaining) {
+      const f = remaining <= 1 ? 880 : remaining <= 2 ? 740 : 620;
+      this._playTone({ type: 'triangle', freqStart: f, freqEnd: f * 0.92, duration: 0.075, volume: 0.14 });
+    }
+
+    playGateClose() {
+      this._playTone({ type: 'sawtooth', freqStart: 360, freqEnd: 140, duration: 0.18, volume: 0.15 });
     }
 
     playFlux() {

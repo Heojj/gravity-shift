@@ -50,7 +50,7 @@
     }
   }
   </script>
-  <link rel="stylesheet" href="styles/main.css?v=2.9.7" />
+  <link rel="stylesheet" href="styles/main.css?v=3.0.0" />
 </head>
 <body>
   <div id="app" class="app-shell">
@@ -151,6 +151,7 @@
     <section id="screen-menu" class="overlay menu-overlay is-open" aria-label="游戏主菜单">
       <!-- Top-Right Utility Icons + Player Profile Pill -->
       <div class="menu-topbar-right">
+        <button id="btn-lang-toggle" class="menu-icon-btn is-lang" type="button" title="Switch to English (切换英文)" aria-label="切换语言">EN</button>
         <button id="btn-share-game" class="menu-icon-btn is-share" type="button" title="分享游戏 / 邀请好友即点即玩" aria-label="分享游戏">↗</button>
         <button id="btn-settings" class="menu-icon-btn" type="button" title="系统设置" aria-label="系统设置">⚙</button>
         <button id="btn-help" class="menu-icon-btn" type="button" title="操作说明" aria-label="操作说明">?</button>
@@ -180,7 +181,7 @@
             <button id="btn-apply-update" class="btn btn-gold btn-sm" type="button">🚀 立即更新</button>
           </div>
 
-          <div id="menu-brand-badge" class="brand-badge">EXPERIMENTAL FACILITY // DESKTOP · v2.9.7</div>
+          <div id="menu-brand-badge" class="brand-badge">EXPERIMENTAL FACILITY // DESKTOP · v3.0.0</div>
           <h1 class="game-logo">
             <span class="logo-top">GRAVITY</span>
             <span class="logo-bottom">SHIFT</span>
@@ -190,7 +191,7 @@
           <button id="menu-live-strip" class="menu-live-strip" type="button" title="点击打开实时更新与新推送中心">
             <span class="live-pulse-dot" aria-hidden="true"></span>
             <span id="menu-live-tag" class="live-strip-tag">实时推送</span>
-            <span id="menu-live-text" class="live-strip-text">v2.9.7 已实装 · 实时观战 · 每周工坊挑战赛 · 周赛耀金涂装</span>
+            <span id="menu-live-text" class="live-strip-text">v3.0.0 第五章「引力共振塔」上线 · 离子风场 · 定时共振闸 · 多阶段 Boss HYPERION-Σ</span>
             <span class="live-strip-more">详情 ▸</span>
           </button>
 
@@ -278,7 +279,7 @@
         <div class="modal-body">
         <div class="updates-status-bar">
           <div>
-            <strong id="updates-ver-status">当前运行版本：v2.9.7</strong>
+            <strong id="updates-ver-status">当前运行版本：v3.0.0</strong>
             <small id="updates-check-time" class="help-note" style="margin:2px 0 0">自动实时监听云端更新与推送中</small>
           </div>
           <div style="display:flex;gap:8px;flex-wrap:wrap">
@@ -383,6 +384,13 @@
           <div class="setting-row">
             <label for="set-player-name">探索者代号（排行榜署名）</label>
             <input id="set-player-name" type="text" maxlength="14" class="text-input short-name-input" placeholder="探索者" />
+          </div>
+          <div class="setting-row">
+            <label for="set-lang-select">界面语言 / Language</label>
+            <select id="set-lang-select" class="text-input short-name-input">
+              <option value="zh">简体中文</option>
+              <option value="en">English</option>
+            </select>
           </div>
           <div class="setting-row">
             <label for="set-bgm-toggle">背景音乐 (BGM)</label>
@@ -978,8 +986,12 @@
             <button class="brush-btn" type="button" data-brush="O">弹射球 O</button>
             <button class="brush-btn" type="button" data-brush="J">旋刃 J</button>
             <button class="brush-btn" type="button" data-brush="Q">轨道旋刃 Q</button>
+            <button class="brush-btn" type="button" data-brush="U">上升风洞 U</button>
+            <button class="brush-btn" type="button" data-brush="R">顺风喷流 R</button>
+            <button class="brush-btn" type="button" data-brush="M">定时终端 M</button>
+            <button class="brush-btn" type="button" data-brush="H">共振闸门 H</button>
           </div>
-          <div class="editor-hint-bar">提示：左键拖拽连续绘制 · 右键快速擦除 · Ctrl+Z / Ctrl+Y 撤销重做 · 虫洞 W 按顺序两两自动配对</div>
+          <div class="editor-hint-bar">提示：左键拖拽连续绘制 · 右键擦除 · Ctrl+Z/Y 撤销重做 · 虫洞 W 成对配对 · 定时终端 M 开启共振闸门 H</div>
 
           <div class="editor-canvas-wrap">
             <canvas id="editor-canvas"></canvas>
@@ -1184,24 +1196,25 @@
   </div>
 
   <!-- Modular scripts (compatible with both HTTP server and direct file:// launch) -->
-  <script defer src="js/config.js?v=2.9.7"></script>
-  <script defer src="js/social.js?v=2.9.7"></script>
-  <script defer src="js/missions.js?v=2.9.7"></script>
-  <script defer src="js/account.js?v=2.9.7"></script>
-  <script defer src="js/storage.js?v=2.9.7"></script>
-  <script defer src="js/audio.js?v=2.9.7"></script>
-  <script defer src="js/input.js?v=2.9.7"></script>
-  <script defer src="js/particles.js?v=2.9.7"></script>
-  <script defer src="js/physics.js?v=2.9.7"></script>
-  <script defer src="js/levels.js?v=2.9.7"></script>
-  <script defer src="js/endless.js?v=2.9.7"></script>
-  <script defer src="js/editor.js?v=2.9.7"></script>
-  <script defer src="js/characters.js?v=2.9.7"></script>
-  <script defer src="js/realtime.js?v=2.9.7"></script>
-  <script defer src="js/poster.js?v=2.9.7"></script>
-  <script defer src="js/renderer.js?v=2.9.7"></script>
-  <script defer src="js/ui.js?v=2.9.7"></script>
-  <script defer src="js/game.js?v=2.9.7"></script>
-  <script defer src="js/main.js?v=2.9.7"></script>
+  <script defer src="js/config.js?v=3.0.0"></script>
+  <script defer src="js/i18n.js?v=3.0.0"></script>
+  <script defer src="js/social.js?v=3.0.0"></script>
+  <script defer src="js/missions.js?v=3.0.0"></script>
+  <script defer src="js/account.js?v=3.0.0"></script>
+  <script defer src="js/storage.js?v=3.0.0"></script>
+  <script defer src="js/audio.js?v=3.0.0"></script>
+  <script defer src="js/input.js?v=3.0.0"></script>
+  <script defer src="js/particles.js?v=3.0.0"></script>
+  <script defer src="js/physics.js?v=3.0.0"></script>
+  <script defer src="js/levels.js?v=3.0.0"></script>
+  <script defer src="js/endless.js?v=3.0.0"></script>
+  <script defer src="js/editor.js?v=3.0.0"></script>
+  <script defer src="js/characters.js?v=3.0.0"></script>
+  <script defer src="js/realtime.js?v=3.0.0"></script>
+  <script defer src="js/poster.js?v=3.0.0"></script>
+  <script defer src="js/renderer.js?v=3.0.0"></script>
+  <script defer src="js/ui.js?v=3.0.0"></script>
+  <script defer src="js/game.js?v=3.0.0"></script>
+  <script defer src="js/main.js?v=3.0.0"></script>
 </body>
 </html>

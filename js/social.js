@@ -83,7 +83,7 @@
     };
   }
 
-  // 14 Sci-Fi Achievements / Exploration Medals
+  // 18 Sci-Fi Achievements / Exploration Medals
   const ACHIEVEMENTS = [
     { id: 'first_flip', icon: '⇅', title: '初次反转', desc: '首次启动引力反转装置' },
     { id: 'sector1_clear', icon: '◈', title: '引力觉醒', desc: '突破第 1 关「引力觉醒」' },
@@ -92,11 +92,13 @@
     { id: 'boss_slayer', icon: '☠', title: '核心终结者', desc: '击败第 10 关中控 AI「AEGIS-IX」达成真结局' },
     { id: 'phase_walker', icon: '❖', title: '相位行者', desc: '突破第四章第 11 关「相位觉醒」' },
     { id: 'omega_ascendant', icon: 'Ω', title: '奇点飞升', desc: '击败第 13 关终极 Boss「SINGULARITY-Ω」' },
-    { id: 'all_clear', icon: '♛', title: '零界主宰', desc: '通关全部 13 个主线实验区域' },
+    { id: 'wind_surfer', icon: '🌬', title: '风洞驭者', desc: '突破第五章第 14 关「风洞跃升」' },
+    { id: 'hyperion_breaker', icon: 'Σ', title: '共振塔主宰', desc: '击败第 16 关多阶段 Boss「HYPERION-Σ」' },
+    { id: 'all_clear', icon: '♛', title: '零界主宰', desc: '通关全部 16 个主线实验区域' },
     { id: 'flawless_run', icon: '✦', title: '零失误特工', desc: '零死亡通关任意主线关卡' },
     { id: 's_rank_master', icon: 'S', title: 'S 级同步', desc: '在任意主线关卡取得 S 级评价' },
     { id: 'relic_hunter', icon: '◆', title: '数据猎手', desc: '累计回收 3 枚隐藏数据核心' },
-    { id: 'relic_all', icon: '❖', title: '全知档案', desc: '回收全部 10 枚隐藏数据核心' },
+    { id: 'relic_all', icon: '❖', title: '全知档案', desc: '回收全部 16 枚隐藏数据核心' },
     { id: 'warp_traveler', icon: '◎', title: '空间跃迁者', desc: '首次穿越配对量子虫洞' },
     { id: 'endless_50', icon: '∞', title: '深空冲刺', desc: '无尽或每日挑战突破 50 米' },
     { id: 'endless_150', icon: '⚡', title: '光墙逃逸', desc: '无尽或每日挑战突破 150 米' },
@@ -132,19 +134,55 @@
 
   const PUBLIC_BASE_URL = 'https://heojj.github.io/gravity-shift/';
 
+  function normalizeBaseUrl(raw) {
+    const clean = String(raw || '').trim();
+    if (!clean) return '';
+    return clean.endsWith('/') ? clean : clean + '/';
+  }
+
+  function getPublicBaseUrl() {
+    // 1. If running on a live public HTTPS host (e.g. Cloudflare Pages / EdgeOne mirror or custom domain),
+    //    preserve that fast host when sharing with friends.
+    try {
+      if (typeof window !== 'undefined' && window.location && window.location.protocol === 'https:') {
+        const host = String(window.location.hostname || '').toLowerCase();
+        if (host && host !== 'localhost' && host !== '127.0.0.1' && !host.endsWith('.local')) {
+          const dir = (window.location.pathname || '/').replace(/[^/]*$/, '');
+          return `${window.location.origin}${dir.endsWith('/') ? dir : dir + '/'}`;
+        }
+      }
+    } catch (_e) {}
+
+    // 2. Otherwise prefer configured domestic mirror URL (for Desktop EXE / Android / local testing)
+    const mirror = GS.CONFIG && GS.CONFIG.MIRROR_PUBLIC_URL ? normalizeBaseUrl(GS.CONFIG.MIRROR_PUBLIC_URL) : '';
+    if (mirror && /^https?:\/\//i.test(mirror)) return mirror;
+
+    // 3. Fallback to primary GitHub Pages URL
+    return PUBLIC_BASE_URL;
+  }
+
   function buildShareUrl(paramName, code) {
-    return `${PUBLIC_BASE_URL}?${paramName}=${encodeURIComponent(code)}`;
+    return `${getPublicBaseUrl()}?${paramName}=${encodeURIComponent(code)}`;
   }
 
   function buildInviteMessage(accountUser) {
+    const isEn = GS.I18n && GS.I18n.getLang && GS.I18n.getLang() === 'en';
     const hasFriend = accountUser && accountUser.friendCode;
-    const url = hasFriend ? buildShareUrl('friend', accountUser.friendCode) : PUBLIC_BASE_URL;
-    const name = accountUser && accountUser.username ? accountUser.username : '探索者';
-    const text = hasFriend
-      ? `【GRAVITY SHIFT · 零界引力】${name} 邀请你来玩超爽科幻反重力闯关！13大关卡 + 实时同屏竞速 + 创意工坊，浏览器免安装即点即玩：\n${url}\n（好友码：${accountUser.friendCode}）`
-      : `【GRAVITY SHIFT · 零界引力】免费科幻反重力平台跳跃游戏！一键反转天地，13大关卡 + 实时联机竞速 + 创意工坊，电脑/手机浏览器即点即玩：\n${url}`;
+    const originBase = getPublicBaseUrl();
+    const baseUrl = isEn ? `${originBase}?lang=en` : originBase;
+    const url = hasFriend
+      ? `${originBase}?friend=${encodeURIComponent(accountUser.friendCode)}${isEn ? '&lang=en' : ''}`
+      : baseUrl;
+    const name = accountUser && accountUser.username ? accountUser.username : isEn ? 'Explorer' : '探索者';
+    const text = isEn
+      ? hasFriend
+        ? `[GRAVITY SHIFT] ${name} invited you to a free sci-fi anti-gravity platformer! 16 sectors, 3 boss fights, live multiplayer & workshop — play instantly in browser:\n${url}\n(Friend Code: ${accountUser.friendCode})`
+        : `[GRAVITY SHIFT] Free sci-fi anti-gravity platformer! Flip gravity, beat 16 sectors, race live & play custom Workshop tracks right in your browser:\n${url}`
+      : hasFriend
+        ? `【GRAVITY SHIFT · 零界引力】${name} 邀请你来玩超爽科幻反重力闯关！16大关卡 + 三核Boss + 实时同屏竞速 + 创意工坊，浏览器免安装即点即玩：\n${url}\n（好友码：${accountUser.friendCode}）`
+        : `【GRAVITY SHIFT · 零界引力】免费科幻反重力平台跳跃游戏！一键反转天地，16大关卡 + 实时联机竞速 + 创意工坊，电脑/手机浏览器即点即玩：\n${url}`;
     return {
-      title: 'GRAVITY SHIFT · 零界引力',
+      title: isEn ? 'GRAVITY SHIFT — Sci-Fi Anti-Gravity Platformer' : 'GRAVITY SHIFT · 零界引力',
       text,
       url,
     };
@@ -152,6 +190,7 @@
 
   GS.Social = {
     PUBLIC_BASE_URL,
+    getPublicBaseUrl,
     createSeededRng,
     getTodayDateKey,
     encodeChallengeCard,

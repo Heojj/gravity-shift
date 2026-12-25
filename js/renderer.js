@@ -379,8 +379,9 @@
       // Switch -> Gate glowing circuit conduits (underneath tiles/entities)
       this._drawConduits(ctx, world, time);
 
-      // Gravity Zones (Low-G & Forced Polarity Curtains)
+      // Gravity Zones (Low-G & Forced Polarity Curtains) & Ion Wind Streams
       this._drawGravityZones(ctx, world, time);
+      this._drawWindZones(ctx, world, time);
 
       // World tutorial/diegetic hologram hints
       this._drawHints(ctx, world, time, keybinds);
@@ -757,6 +758,75 @@
           ctx.arc(mx, my, 24 + (i % 3) * 14, 0, Math.PI * 2);
           ctx.stroke();
         }
+      } else if (themeIndex === 13) {
+        // Sector 14: Ion Wind Turbines & Vertical Airflow Conduits
+        const spacing = 340;
+        const off = (((camera.x * 0.14) % spacing) + spacing) % spacing;
+        for (let x = -off + 110; x < w + spacing; x += spacing) {
+          ctx.fillStyle = 'rgba(6, 182, 212, 0.045)';
+          ctx.fillRect(x - 36, 0, 72, h);
+          ctx.strokeStyle = 'rgba(56, 189, 248, 0.15)';
+          ctx.lineWidth = 1.4;
+          ctx.strokeRect(x - 36, 0, 72, h);
+          const shift = (time * 90) % 120;
+          ctx.strokeStyle = 'rgba(103, 232, 249, 0.2)';
+          ctx.lineWidth = 1.5;
+          for (let y = h - shift; y > -40; y -= 120) {
+            ctx.beginPath();
+            ctx.moveTo(x - 12, y + 10);
+            ctx.lineTo(x, y - 4);
+            ctx.lineTo(x + 12, y + 10);
+            ctx.stroke();
+          }
+        }
+      } else if (themeIndex === 14) {
+        // Sector 15: Golden Resonance Tuning Forks & Harmonic Rings
+        const cx = w * 0.54 - (camera.x * 0.09) % 260;
+        const cy = h * 0.5;
+        ctx.lineWidth = 1.8;
+        for (let i = 0; i < 4; i++) {
+          const r = 68 + i * 48 + ((time * 28) % 48);
+          const alpha = Math.max(0.02, 0.18 - i * 0.038);
+          ctx.strokeStyle = i % 2 === 0 ? `rgba(245, 158, 11, ${alpha.toFixed(3)})` : `rgba(34, 211, 238, ${alpha.toFixed(3)})`;
+          ctx.beginPath();
+          ctx.arc(cx, cy, r, 0, Math.PI * 2);
+          ctx.stroke();
+        }
+      } else if (themeIndex === 15) {
+        // Sector 16: HYPERION-Σ Solar Resonance Prism Spire
+        const cx = w * 0.55 - (camera.x * 0.05) % 200;
+        const cy = h * 0.46;
+        const baseR = Math.min(w, h) * 0.36;
+        const grad = ctx.createRadialGradient(cx, cy, 10, cx, cy, baseR * 1.2);
+        grad.addColorStop(0, 'rgba(251, 191, 36, 0.22)');
+        grad.addColorStop(0.5, 'rgba(244, 63, 94, 0.1)');
+        grad.addColorStop(1, 'rgba(0, 0, 0, 0)');
+        ctx.fillStyle = grad;
+        ctx.beginPath();
+        ctx.arc(cx, cy, baseR * 1.2, 0, Math.PI * 2);
+        ctx.fill();
+
+        ctx.save();
+        ctx.translate(cx, cy);
+        for (let i = 0; i < 3; i++) {
+          ctx.save();
+          ctx.rotate(time * (0.22 + i * 0.15) * (i % 2 === 0 ? 1 : -1));
+          ctx.strokeStyle = i === 1 ? 'rgba(244, 63, 94, 0.22)' : 'rgba(251, 191, 36, 0.22)';
+          ctx.lineWidth = 2;
+          const r = baseR * (0.42 + i * 0.24);
+          ctx.beginPath();
+          for (let k = 0; k < 6; k++) {
+            const a = (Math.PI / 3) * k;
+            const px = Math.cos(a) * r;
+            const py = Math.sin(a) * r;
+            if (k === 0) ctx.moveTo(px, py);
+            else ctx.lineTo(px, py);
+          }
+          ctx.closePath();
+          ctx.stroke();
+          ctx.restore();
+        }
+        ctx.restore();
       } else {
         // Sector 5 & Sector 8: Colossal spinning Singularity Reactor Core
         const cx = w * 0.56 - (camera.x * 0.05) % 180;
@@ -1051,6 +1121,91 @@
       }
     }
 
+    _drawWindZones(ctx, world, time) {
+      for (const wz of world.windZones || []) {
+        const fx = wz.fx || 0;
+        const fy = wz.fy || 0;
+        const mag = Math.hypot(fx, fy) || 1;
+        const nx = fx / mag;
+        const ny = fy / mag;
+        const isVert = Math.abs(ny) >= Math.abs(nx);
+        const accent = isVert
+          ? ny < 0
+            ? { fill: 'rgba(6, 182, 212, 0.11)', border: 'rgba(34, 211, 238, 0.48)', line: 'rgba(165, 243, 252, 0.72)', nozzle: '#22d3ee' }
+            : { fill: 'rgba(59, 130, 246, 0.11)', border: 'rgba(96, 165, 250, 0.48)', line: 'rgba(191, 219, 254, 0.72)', nozzle: '#60a5fa' }
+          : nx > 0
+          ? { fill: 'rgba(45, 212, 191, 0.11)', border: 'rgba(45, 212, 191, 0.48)', line: 'rgba(153, 246, 228, 0.75)', nozzle: '#2dd4bf' }
+          : { fill: 'rgba(251, 146, 60, 0.10)', border: 'rgba(251, 146, 60, 0.48)', line: 'rgba(254, 215, 170, 0.72)', nozzle: '#fb923c' };
+
+        ctx.save();
+        ctx.fillStyle = accent.fill;
+        ctx.fillRect(wz.x, wz.y, wz.w, wz.h);
+        ctx.strokeStyle = accent.border;
+        ctx.lineWidth = 1.4;
+        ctx.setLineDash([7, 7]);
+        ctx.strokeRect(wz.x + 0.5, wz.y + 0.5, wz.w - 1, wz.h - 1);
+        ctx.setLineDash([]);
+
+        ctx.beginPath();
+        ctx.rect(wz.x, wz.y, wz.w, wz.h);
+        ctx.clip();
+
+        const speed = 135;
+        if (isVert) {
+          const dir = ny < 0 ? -1 : 1;
+          const lanes = Math.max(2, Math.floor(wz.w / 28));
+          const stepX = wz.w / (lanes + 1);
+          ctx.strokeStyle = accent.line;
+          ctx.lineWidth = 1.8;
+          for (let i = 1; i <= lanes; i++) {
+            const lx = wz.x + stepX * i;
+            const spacing = 56;
+            const phase = (time * speed + i * 19) % spacing;
+            for (let off = -spacing; off < wz.h + spacing; off += spacing) {
+              const ly = dir < 0 ? wz.y + wz.h - (off + phase) : wz.y + (off + phase);
+              ctx.beginPath();
+              ctx.moveTo(lx, ly - dir * 16);
+              ctx.lineTo(lx, ly + dir * 6);
+              ctx.stroke();
+              ctx.beginPath();
+              ctx.moveTo(lx - 5, ly + dir * 1);
+              ctx.lineTo(lx, ly + dir * 8);
+              ctx.lineTo(lx + 5, ly + dir * 1);
+              ctx.stroke();
+            }
+          }
+          ctx.fillStyle = accent.nozzle;
+          ctx.fillRect(wz.x + 2, dir < 0 ? wz.y + wz.h - 5 : wz.y, wz.w - 4, 5);
+        } else {
+          const dir = nx > 0 ? 1 : -1;
+          const lanes = Math.max(2, Math.floor(wz.h / 30));
+          const stepY = wz.h / (lanes + 1);
+          ctx.strokeStyle = accent.line;
+          ctx.lineWidth = 1.8;
+          for (let i = 1; i <= lanes; i++) {
+            const ly = wz.y + stepY * i;
+            const spacing = 64;
+            const phase = (time * speed + i * 23) % spacing;
+            for (let off = -spacing; off < wz.w + spacing; off += spacing) {
+              const lx = dir > 0 ? wz.x + (off + phase) : wz.x + wz.w - (off + phase);
+              ctx.beginPath();
+              ctx.moveTo(lx - dir * 18, ly);
+              ctx.lineTo(lx + dir * 6, ly);
+              ctx.stroke();
+              ctx.beginPath();
+              ctx.moveTo(lx + dir * 1, ly - 5);
+              ctx.lineTo(lx + dir * 8, ly);
+              ctx.lineTo(lx + dir * 1, ly + 5);
+              ctx.stroke();
+            }
+          }
+          ctx.fillStyle = accent.nozzle;
+          ctx.fillRect(dir > 0 ? wz.x : wz.x + wz.w - 5, wz.y + 2, 5, wz.h - 4);
+        }
+        ctx.restore();
+      }
+    }
+
     _drawCrumblePlatforms(ctx, world, time) {
       for (const cp of world.crumblePlatforms) {
         ctx.save();
@@ -1314,10 +1469,12 @@
       for (const sw of world.switches) {
         const cx = sw.x + sw.w * 0.5;
         const cy = sw.y + sw.h * 0.5;
-        const col = sw.activated ? '#00e5ff' : '#fb7185';
+        const isTimed = sw.duration > 0;
+        const ratio = isTimed && sw.activated ? Math.max(0, Math.min(1, sw.timer / sw.duration)) : 0;
+        const urgent = isTimed && sw.activated && sw.timer <= 2.0;
+        const col = sw.activated ? (urgent ? '#fbbf24' : '#00e5ff') : isTimed ? '#f59e0b' : '#fb7185';
 
         ctx.save();
-        // Console housing
         ctx.fillStyle = '#0f172a';
         this._roundRect(ctx, sw.x + 2, sw.y + 4, sw.w - 4, sw.h - 4, 5);
         ctx.fill();
@@ -1325,15 +1482,42 @@
         ctx.lineWidth = 2;
         ctx.stroke();
 
-        // Glowing core indicator
-        const pulse = 0.65 + 0.35 * Math.sin(time * 5);
+        const pulse = 0.65 + 0.35 * Math.sin(time * (urgent ? 18 : 5));
         ctx.fillStyle = col;
-        ctx.globalAlpha = sw.activated ? 1 : pulse;
+        ctx.globalAlpha = sw.activated ? (urgent ? pulse : 1) : pulse;
         ctx.beginPath();
         ctx.arc(cx, cy + 2, 6, 0, Math.PI * 2);
         ctx.fill();
 
-        // Screen scanline bar
+        if (isTimed) {
+          ctx.globalAlpha = 0.92;
+          ctx.strokeStyle = 'rgba(148, 163, 184, 0.35)';
+          ctx.lineWidth = 2.5;
+          ctx.beginPath();
+          ctx.arc(cx, cy + 2, 13, 0, Math.PI * 2);
+          ctx.stroke();
+
+          if (sw.activated && ratio > 0) {
+            ctx.strokeStyle = urgent ? '#fbbf24' : '#22d3ee';
+            ctx.lineWidth = 3;
+            ctx.beginPath();
+            ctx.arc(cx, cy + 2, 13, -Math.PI * 0.5, -Math.PI * 0.5 + Math.PI * 2 * ratio);
+            ctx.stroke();
+
+            ctx.fillStyle = urgent ? '#fde68a' : '#a5f3fc';
+            ctx.font = '800 10px monospace';
+            ctx.textAlign = 'center';
+            ctx.textBaseline = 'bottom';
+            ctx.fillText(`${sw.timer.toFixed(1)}s`, cx, sw.y - 2);
+          } else {
+            ctx.fillStyle = '#fde68a';
+            ctx.font = '700 9px monospace';
+            ctx.textAlign = 'center';
+            ctx.textBaseline = 'bottom';
+            ctx.fillText(`${sw.duration.toFixed(0)}s`, cx, sw.y - 2);
+          }
+        }
+
         ctx.globalAlpha = 0.9;
         ctx.fillStyle = '#ffffff';
         ctx.fillRect(cx - 8, sw.y + 8, 16, 2);
@@ -1343,18 +1527,54 @@
 
     _drawGates(ctx, world, time) {
       for (const g of world.gates) {
-        if (g.open && g.openAnim >= 1) continue;
+        let activeTimedSw = null;
+        for (const sw of world.switches || []) {
+          if (sw.targetGateId === g.id && sw.duration > 0 && sw.activated) {
+            if (!activeTimedSw || sw.timer > activeTimedSw.timer) activeTimedSw = sw;
+          }
+        }
+
+        if (g.open && g.openAnim >= 1) {
+          if (activeTimedSw) {
+            const pct = Math.max(0, Math.min(1, activeTimedSw.timer / activeTimedSw.duration));
+            const urgent = activeTimedSw.timer <= 2.0;
+            ctx.save();
+            ctx.strokeStyle = urgent ? 'rgba(251, 191, 36, 0.65)' : 'rgba(34, 211, 238, 0.35)';
+            ctx.lineWidth = 1.4;
+            ctx.setLineDash([5, 5]);
+            ctx.strokeRect(g.x + 2, g.y + 3, g.w - 4, g.h - 6);
+            ctx.setLineDash([]);
+            ctx.fillStyle = urgent ? '#fbbf24' : '#22d3ee';
+            ctx.fillRect(g.x - 4, g.y - 8, (g.w + 8) * pct, 3.5);
+            ctx.fillStyle = '#334155';
+            ctx.fillRect(g.x - 2, g.y - 3, g.w + 4, 6);
+            ctx.fillRect(g.x - 2, g.y + g.h - 3, g.w + 4, 6);
+            ctx.restore();
+          }
+          continue;
+        }
         const remainH = g.h * (1 - g.openAnim);
         ctx.save();
         if (g.hazard) {
-          // Energy laser barrier
-          const flicker = 0.78 + 0.22 * Math.sin(time * 26);
-          ctx.fillStyle = `rgba(255, 42, 109, ${(0.28 * flicker).toFixed(2)})`;
-          ctx.fillRect(g.x - 4, g.y, g.w + 8, remainH);
-          ctx.fillStyle = '#ff2a6d';
-          ctx.fillRect(g.x + 3, g.y, g.w - 6, remainH);
-          ctx.fillStyle = '#ffe4e6';
-          ctx.fillRect(g.x + g.w * 0.5 - 1.5, g.y, 3, remainH);
+          if (g.closingWarn > 0) {
+            const blink = 0.45 + 0.5 * Math.abs(Math.sin(time * 26));
+            ctx.strokeStyle = `rgba(251, 191, 36, ${blink.toFixed(2)})`;
+            ctx.lineWidth = 2.5;
+            ctx.setLineDash([6, 6]);
+            ctx.beginPath();
+            ctx.moveTo(g.x + g.w * 0.5, g.y);
+            ctx.lineTo(g.x + g.w * 0.5, g.y + g.h);
+            ctx.stroke();
+            ctx.setLineDash([]);
+          } else {
+            const flicker = 0.78 + 0.22 * Math.sin(time * 26);
+            ctx.fillStyle = `rgba(255, 42, 109, ${(0.28 * flicker).toFixed(2)})`;
+            ctx.fillRect(g.x - 4, g.y, g.w + 8, remainH);
+            ctx.fillStyle = '#ff2a6d';
+            ctx.fillRect(g.x + 3, g.y, g.w - 6, remainH);
+            ctx.fillStyle = '#ffe4e6';
+            ctx.fillRect(g.x + g.w * 0.5 - 1.5, g.y, 3, remainH);
+          }
         } else {
           ctx.fillStyle = '#1e293b';
           ctx.fillRect(g.x, g.y, g.w, remainH);
@@ -1362,7 +1582,6 @@
           ctx.lineWidth = 1.5;
           ctx.strokeRect(g.x, g.y, g.w, remainH);
         }
-        // Emitter caps
         ctx.fillStyle = '#334155';
         ctx.fillRect(g.x - 2, g.y - 3, g.w + 4, 6);
         ctx.fillRect(g.x - 2, g.y + g.h - 3, g.w + 4, 6);
@@ -2047,24 +2266,47 @@
         ctx.restore();
       }
 
-      // 4. AEGIS-IX Core AI Body (Multi-ringed Singularity Eye)
+      // 4. Boss Core AI Body (Multi-ringed Singularity Eye / HYPERION-Σ Solar Resonance Prism)
       ctx.save();
       ctx.translate(b.x, b.y);
       const hurt = b.hurtFlash > 0.1;
-      const coreCol = hurt ? '#ffffff' : '#ff2a6d';
+      const isHyperion = b.style === 'hyperion';
+      const coreCol = hurt ? '#ffffff' : isHyperion ? '#fbbf24' : '#ff2a6d';
+      const ringCol = isHyperion ? '#22d3ee' : '#fbbf24';
 
-      const aura = ctx.createRadialGradient(0, 0, 10, 0, 0, 74);
-      aura.addColorStop(0, hurt ? 'rgba(255,255,255,0.65)' : 'rgba(255, 42, 109, 0.42)');
+      const aura = ctx.createRadialGradient(0, 0, 10, 0, 0, isHyperion ? 84 : 74);
+      aura.addColorStop(
+        0,
+        hurt ? 'rgba(255,255,255,0.68)' : isHyperion ? 'rgba(251, 191, 36, 0.44)' : 'rgba(255, 42, 109, 0.42)'
+      );
       aura.addColorStop(1, 'rgba(0,0,0,0)');
       ctx.fillStyle = aura;
       ctx.beginPath();
-      ctx.arc(0, 0, 74, 0, Math.PI * 2);
+      ctx.arc(0, 0, isHyperion ? 84 : 74, 0, Math.PI * 2);
       ctx.fill();
+
+      if (isHyperion) {
+        ctx.save();
+        ctx.rotate(time * 0.9);
+        ctx.strokeStyle = b.hp <= 1 ? '#f43f5e' : 'rgba(251, 191, 36, 0.85)';
+        ctx.lineWidth = 2.6;
+        ctx.beginPath();
+        for (let k = 0; k < 6; k++) {
+          const a = (Math.PI / 3) * k;
+          const hx = Math.cos(a) * 52;
+          const hy = Math.sin(a) * 52;
+          if (k === 0) ctx.moveTo(hx, hy);
+          else ctx.lineTo(hx, hy);
+        }
+        ctx.closePath();
+        ctx.stroke();
+        ctx.restore();
+      }
 
       // Outer counter-rotating armor rings
       ctx.save();
       ctx.rotate(time * 1.4);
-      ctx.strokeStyle = '#fbbf24';
+      ctx.strokeStyle = ringCol;
       ctx.lineWidth = 3;
       ctx.setLineDash([22, 14]);
       ctx.beginPath();

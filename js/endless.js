@@ -293,6 +293,49 @@
         ],
       };
     },
+    function chunkIonUpdraftVault() {
+      const g = makeEmptyChunkGrid();
+      fill(g, 4, 13, 13, 13, '.');
+      fill(g, 9, 7, 9, 12, '#');
+      return {
+        grid: g,
+        crystals: [{ x: 6.2, y: 7.2 }, { x: 9.2, y: 4.2 }, { x: 12.2, y: 8.5 }],
+        lasers: [{ x: 4.1, y: 13.35, w: 9.8, h: 0.35, period: 0 }],
+        drones: [],
+        crumblePlatforms: [],
+        fluxRings: [{ x: 12.2, y: 6.8, boostX: 270 }],
+        boostPads: [],
+        bumpers: [],
+        saws: [],
+        gravityZones: [],
+        windZones: [{ x: 4.5, y: 2.2, w: 4.2, h: 10.8, fx: 0, fy: -2350 }],
+        wormholes: [],
+        phaseBlocks: [],
+        switches: [],
+        gates: [],
+      };
+    },
+    function chunkResonanceGateSprint() {
+      const g = makeEmptyChunkGrid();
+      fill(g, 13, 2, 13, 8, '#');
+      return {
+        grid: g,
+        crystals: [{ x: 6.5, y: 11.0 }, { x: 9.5, y: 11.0 }, { x: 11.8, y: 11.0 }],
+        lasers: [],
+        drones: [],
+        crumblePlatforms: [],
+        fluxRings: [],
+        boostPads: [],
+        bumpers: [],
+        saws: [{ x: 9.5, y: 6.0, r: 0.48, orbitRadius: 1.2, orbitSpeed: 1.4, phase: 0.3 }],
+        gravityZones: [],
+        windZones: [{ x: 5.0, y: 9.5, w: 7.5, h: 3.5, fx: 1620, fy: 0 }],
+        wormholes: [],
+        phaseBlocks: [],
+        switches: [{ x: 3.2, y: 12.1, targetGateId: 'erg', duration: 6.0 }],
+        gates: [{ id: 'erg', x: 13.25, y: 9, w: 0.5, h: 4, hazard: true }],
+      };
+    },
   ];
 
   class EndlessManager {
@@ -358,6 +401,7 @@
         crumblePlatforms: [],
         wormholes: [],
         gravityZones: [],
+        windZones: [],
         lasers: [],
         drones: [],
         switches: [],
@@ -589,6 +633,51 @@
           type: 'phase',
         });
       }
+
+      for (const wz of chunk.windZones || []) {
+        world.windZones.push({
+          id: `ewz_${chunkId}_${world.windZones.length}`,
+          x: (baseCol + wz.x) * T,
+          y: wz.y * T,
+          w: (wz.w || 2) * T,
+          h: (wz.h || 4) * T,
+          fx: wz.fx || 0,
+          fy: wz.fy || 0,
+          maxSpeedX: wz.maxSpeedX || 480,
+          maxSpeedY: wz.maxSpeedY || 560,
+          entered: false,
+        });
+      }
+
+      for (const sw of chunk.switches || []) {
+        world.switches.push({
+          id: `esw_${chunkId}_${world.switches.length}`,
+          x: (baseCol + sw.x) * T,
+          y: sw.y * T,
+          w: T * 0.85,
+          h: T * 0.85,
+          targetGateId: `eg_${chunkId}_${sw.targetGateId}`,
+          activated: false,
+          duration: sw.duration || 0,
+          timer: 0,
+          lastTickSec: 0,
+        });
+      }
+
+      for (const g of chunk.gates || []) {
+        world.gates.push({
+          id: `eg_${chunkId}_${g.id}`,
+          x: (baseCol + g.x) * T,
+          y: g.y * T,
+          w: (g.w || 0.5) * T,
+          h: g.h * T,
+          open: false,
+          openAnim: 0,
+          hazard: Boolean(g.hazard),
+          closingWarn: 0,
+          pendingClose: false,
+        });
+      }
     }
 
     update(world, dt) {
@@ -634,6 +723,9 @@
         world.fluxRings = world.fluxRings.filter((f) => f.x > cullX);
         world.boostPads = world.boostPads.filter((b) => b.x + b.w > cullX);
         world.gravityZones = world.gravityZones.filter((g) => g.x + g.w > cullX);
+        world.windZones = (world.windZones || []).filter((w) => w.x + w.w > cullX);
+        world.switches = (world.switches || []).filter((s) => s.x + s.w > cullX);
+        world.gates = (world.gates || []).filter((g) => g.x + g.w > cullX);
         world.wormholes = world.wormholes.filter((w) => w.x > cullX);
         world.bumpers = (world.bumpers || []).filter((b) => b.x > cullX);
         world.saws = (world.saws || []).filter((s) => s.anchorX + s.orbitRadius + s.r > cullX);

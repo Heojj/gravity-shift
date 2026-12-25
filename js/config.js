@@ -212,13 +212,49 @@
         tileEdge: '#e879f9',
         pillar: 'rgba(48, 12, 64, 0.75)',
       },
+      {
+        name: 'SECTOR 14 // ION UPDRAFT',
+        bgTop: '#030c18',
+        bgBottom: '#081e30',
+        grid: 'rgba(6, 182, 212, 0.09)',
+        accent: '#06b6d4',
+        accentAlt: '#38bdf8',
+        tileFill: '#0b1b2b',
+        tileInner: '#132c44',
+        tileEdge: '#22d3ee',
+        pillar: 'rgba(12, 38, 58, 0.7)',
+      },
+      {
+        name: 'SECTOR 15 // RESONANCE VAULT',
+        bgTop: '#0b0814',
+        bgBottom: '#1f1428',
+        grid: 'rgba(245, 158, 11, 0.09)',
+        accent: '#f59e0b',
+        accentAlt: '#22d3ee',
+        tileFill: '#1b1426',
+        tileInner: '#2b203c',
+        tileEdge: '#fbbf24',
+        pillar: 'rgba(46, 28, 56, 0.72)',
+      },
+      {
+        name: 'SECTOR 16 // HYPERION SPIRE',
+        bgTop: '#0a0416',
+        bgBottom: '#240d2e',
+        grid: 'rgba(251, 191, 36, 0.095)',
+        accent: '#fbbf24',
+        accentAlt: '#f43f5e',
+        tileFill: '#1d102a',
+        tileInner: '#301a42',
+        tileEdge: '#fbbf24',
+        pillar: 'rgba(54, 18, 46, 0.76)',
+      },
     ],
   };
 
-  GS.APP_VERSION = '2.9.7';
+  GS.APP_VERSION = '3.0.0';
   GS.APP_VERSIONS = {
-    desktop: '2.9.7',
-    mobile: '2.9.7',
+    desktop: '3.0.0',
+    mobile: '3.0.0',
   };
 
   // Strict semantic version comparison: returns >0 if a > b, 0 if equal, <0 if a < b
@@ -295,6 +331,17 @@
   };
 
   GS.RELEASE_NOTES = [
+    {
+      version: '3.0.0',
+      tag: 'CHAPTER 5 · RESONANCE SPIRE · HYPERION-Σ · WORKSHOP 3.5',
+      highlights: [
+        '全新第五章「引力共振塔」第 14–16 关盛大开放：穿越风洞跃升、共振闸廊，直面 5 节点多阶段太阳共振塔主「HYPERION-Σ」（单发 → 双叉散射 → 三连共振扇射）',
+        '两大全新核心机关上线：「定向离子风场（上升/顺风/下压气流）」与「金色定时共振开关 & 激光闸门」（含倒计时光环、3-2-1 声效提示与防夹死安全预警）',
+        'Boss 连战竞速升级为「极速三核连战（AEGIS-IX → SINGULARITY-Ω → HYPERION-Σ）」，单次通关奖励提升至 +150 赛季经验；新增 2 枚第五章成就与 3 套远景视差地标',
+        '工坊 3.5 开放 4 款新画笔：上升风洞(U)、顺风喷流(R)、定时终端(M)、共振闸门(H)；无尽奔袭与每日挑战同步扩容至 15 套拼接舱段，选关新增「第5章 共振塔」筛选',
+        '全新「⚡ 3 秒免密一键领号」上线：无需设密码即可用随机科幻代号一键云端建档并 100% 继承游客进度，首登即送限定涂装「星穹先驱」+ 200 赛季经验！',
+      ],
+    },
     {
       version: '2.9.7',
       tag: 'SECTOR 11 PHASE RIFT SMOOTHING FIX',

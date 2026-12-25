@@ -70,6 +70,17 @@
         menuAccountName: id('menu-account-name'),
         menuAccountTier: id('menu-account-tier'),
         menuAccountCode: id('menu-account-code'),
+        modalQuickLogin: id('modal-quick-login'),
+        quickLoginEyebrow: id('quick-login-eyebrow'),
+        quickLoginTitle: id('quick-login-title'),
+        quickLoginSub: id('quick-login-sub'),
+        quickLoginInput: id('quick-login-username'),
+        quickAvatarPicker: id('quick-avatar-picker'),
+        btnQuickSubmit: id('btn-quick-submit'),
+        completeLoginBanner: id('complete-login-banner'),
+        completeLoginTitle: id('complete-login-title'),
+        completeLoginSub: id('complete-login-sub'),
+        profileRecoveryNote: id('profile-recovery-note'),
         menuPkBadge: id('menu-pk-badge'),
         menuMissionBadge: id('menu-mission-badge'),
         tabPkBadge: id('tab-pk-badge'),
@@ -267,11 +278,88 @@
       click('btn-levels', () => this.openLevelSelect());
       click('btn-endless', () => this.game.startEndless());
       click('btn-daily', () => this.game.startDailyChallenge());
-      click('btn-live-race', () => this.openLiveRoomModal());
-      click('btn-social-hub', () => this.openSocialHub('friends'));
+      click('btn-live-race', () =>
+        this._promptQuickLoginOrRun({
+          title: '⚡ 3 秒领号 · 带上代号与段位进入实时联机',
+          sub: '免设密码一键建档，实时联机自动展示你的专属昵称、段位徽章并同步联机胜绩！',
+          onSuccess: () => this.openLiveRoomModal(),
+          onSkip: () => this.openLiveRoomModal(),
+        })
+      );
+      click('btn-social-hub', () =>
+        this._promptQuickLoginOrRun({
+          title: '⚡ 3 秒领号 · 解锁专属好友 ID 与好友 PK',
+          sub: '自动生成 GS-XXXXXX 好友码与云端存档，立即添加好友发起幽灵对战！',
+          onSuccess: () => this.openSocialHub('friends'),
+          onSkip: () => this.openSocialHub('friends'),
+        })
+      );
       click('btn-characters', () => this.openCharacterSelect());
       click('btn-missions', () => this.openMissionsModal());
-      click('menu-account-pill', () => this.openSocialHub('account'));
+      click('menu-account-pill', () => {
+        if (!this.game.account || !this.game.account.getCurrentUser()) {
+          this.openQuickLogin({
+            title: '⚡ 3 秒领号 · 存档上云领限定涂装',
+            sub: '无需设置密码！选一个酷炫探索者代号即可自动建档，当前游客进度与分数 100% 保留。',
+          });
+        } else {
+          this.openSocialHub('account');
+        }
+      });
+      click('btn-quick-reroll', () => {
+        if (this.els.quickLoginInput && GS.AccountCodec && GS.AccountCodec.generateRandomCallsign) {
+          this.els.quickLoginInput.value = GS.AccountCodec.generateRandomCallsign();
+        }
+      });
+      click('btn-quick-to-password', () => {
+        this._quickLoginCallbacks = null;
+        this.openSocialHub('account');
+      });
+      click('btn-quick-skip', () => {
+        const cbs = this._quickLoginCallbacks;
+        this._quickLoginCallbacks = null;
+        if (this.els.modalQuickLogin) this.els.modalQuickLogin.classList.remove('is-open');
+        if (cbs && typeof cbs.onSkip === 'function') cbs.onSkip();
+      });
+      click('btn-quick-submit', async () => {
+        const btn = this.els.btnQuickSubmit;
+        if (btn && btn.disabled) return;
+        const name = this.els.quickLoginInput ? this.els.quickLoginInput.value.trim() : '';
+        const av = Number(this._quickSelectedAvatar) || 0;
+        if (btn) {
+          btn.disabled = true;
+          btn.textContent = '正在为你生成云端探索者档案…';
+        }
+        try {
+          const { user, isCloud, bonusGranted } = await this.game.quickClaimAccountAsync(name, av);
+          const cbs = this._quickLoginCallbacks;
+          this._quickLoginCallbacks = null;
+          if (this.els.modalQuickLogin) this.els.modalQuickLogin.classList.remove('is-open');
+          this._refreshMenuStats();
+          if (this.els.completeLoginBanner) this.els.completeLoginBanner.style.display = 'none';
+          const bonusTxt = bonusGranted ? ' · 🎁 已解锁「星穹先驱」涂装 +200 赛季经验！' : '';
+          this.showToast(
+            `${isCloud ? '☁ ' : ''}欢迎 ${user.username} (${user.friendCode})${bonusTxt}`
+          );
+          if (cbs && typeof cbs.onSuccess === 'function') cbs.onSuccess(user);
+        } catch (err) {
+          this.showToast((err && err.message) || '建档失败，请重试', 'danger');
+        } finally {
+          if (btn) {
+            btn.disabled = false;
+            btn.textContent = '⚡ 一键领号开玩（免设密码）';
+          }
+        }
+      });
+      click('btn-complete-quick-login', () => {
+        this.openQuickLogin({
+          title: '⚡ 3 秒认领成绩 · 上全服榜并领限定涂装',
+          sub: '免设密码立即建档！刚才的通关分数、最佳用时与数据核心将 100% 自动同步云端。',
+          onSuccess: () => {
+            if (this.els.completeLoginBanner) this.els.completeLoginBanner.style.display = 'none';
+          },
+        });
+      });
       click('btn-editor', () => this.openEditor('plaza'));
       click('btn-ann-close', () => {
         if (this._activeAnnSig) this._dismissedAnnSig = this._activeAnnSig;
@@ -296,6 +384,19 @@
         this.els.workshopSortSelect.addEventListener('change', () => this._loadWorkshopPlaza());
       }
       click('btn-achievements', () => this.openAchievements());
+      click('btn-lang-toggle', () => {
+        if (!GS.I18n) return;
+        const next = GS.I18n.toggleLang();
+        this.showToast(next === 'en' ? 'Language switched to English' : '已切换为简体中文');
+      });
+      const langSelect = document.getElementById('set-lang-select');
+      if (langSelect) {
+        langSelect.addEventListener('change', () => {
+          if (!GS.I18n) return;
+          const next = GS.I18n.setLang(langSelect.value);
+          this.showToast(next === 'en' ? 'Language switched to English' : '已切换为简体中文');
+        });
+      }
       click('btn-share-game', () => this._shareGameInvite());
       click('btn-help', () => this.openModal(this.els.modalHelp));
       click('btn-settings', () => {
@@ -655,23 +756,31 @@
           this.game.startCustomLevel(def, { shareCode: code, workshopId: null });
           return;
         }
-        try {
-          const user = this.game.account.getCurrentUser();
-          const authorName = user ? user.username : this.game.storage.getSettings().playerName || '匿名架构师';
-          this.showToast('正在发布关卡到云端创意工坊…');
-          const res = await this.game.account.publishWorkshopLevelAsync(
-            this.editor.title,
-            code,
-            this.game.verifiedEditorClearTime || 10,
-            authorName
-          );
-          this.game.unlockAchievement('architect');
-          this.showToast(`☁ 发布成功！「${res.title}」已上架全服创意工坊！`);
-          this._switchWorkshopTab('plaza');
-          this._loadWorkshopPlaza();
-        } catch (err) {
-          this.showToast(err.message || '发布失败，请检查网络连接', 'danger');
-        }
+        const doPublish = async () => {
+          try {
+            const user = this.game.account.getCurrentUser();
+            const authorName = user ? user.username : this.game.storage.getSettings().playerName || '匿名架构师';
+            this.showToast('正在发布关卡到云端创意工坊…');
+            const res = await this.game.account.publishWorkshopLevelAsync(
+              this.editor.title,
+              code,
+              this.game.verifiedEditorClearTime || 10,
+              authorName
+            );
+            this.game.unlockAchievement('architect');
+            this.showToast(`☁ 发布成功！「${res.title}」已上架全服创意工坊！`);
+            this._switchWorkshopTab('plaza');
+            this._loadWorkshopPlaza();
+          } catch (err) {
+            this.showToast(err.message || '发布失败，请检查网络连接', 'danger');
+          }
+        };
+        this._promptQuickLoginOrRun({
+          title: '⚡ 3 秒领号 · 署名发布你的原创赛道',
+          sub: '免设密码领一个专属架构师代号，让全服玩家看到你的大名并同步工坊数据！',
+          onSuccess: doPublish,
+          onSkip: doPublish,
+        });
       });
       click('btn-editor-undo', () => {
         if (this.editor.undo()) this.showToast('已撤销上一步绘制');
@@ -781,6 +890,17 @@
           this.game.returnToMenu();
           this.openEditor();
         } else {
+          const isGuest = !this.game.account || !this.game.account.getCurrentUser();
+          if (isGuest && this.game.currentLevelIndex === 4 && !this._ch2PromptShown) {
+            this._ch2PromptShown = true;
+            this.openQuickLogin({
+              title: '☁ 进度已达第 2 章 · 3 秒云端防丢档',
+              sub: '你已通关第一章全部 5 关！免设密码领号即可永久备份存档，还送限定涂装「星穹先驱」+200 赛季经验。',
+              onSuccess: () => this.game.nextLevel(),
+              onSkip: () => this.game.nextLevel(),
+            });
+            return;
+          }
           this.game.nextLevel();
         }
       });
@@ -1576,19 +1696,27 @@
       const playBtn = banner.querySelector('#btn-weekly-ws-play');
       if (playBtn) {
         playBtn.addEventListener('click', () => {
-          try {
-            this.game.audio.playUiClick();
-            const parsed = GS.CustomLevelCodec.decodeShareCode(weeklyMap.share_code);
-            const def = GS.CustomLevelCodec.matrixToLevelDef(weeklyMap.title || parsed.title, parsed.matrix);
-            this.game.account.recordWorkshopRunAsync(weeklyMap.id, false, null, '').catch(() => {});
-            this.game.startCustomLevel(def, {
-              shareCode: weeklyMap.share_code,
-              workshopId: weeklyMap.id,
-              weeklyKey,
-            });
-          } catch (err) {
-            this.showToast('周赛地图载入失败：' + err.message, 'danger');
-          }
+          const launchWeekly = () => {
+            try {
+              this.game.audio.playUiClick();
+              const parsed = GS.CustomLevelCodec.decodeShareCode(weeklyMap.share_code);
+              const def = GS.CustomLevelCodec.matrixToLevelDef(weeklyMap.title || parsed.title, parsed.matrix);
+              this.game.account.recordWorkshopRunAsync(weeklyMap.id, false, null, '').catch(() => {});
+              this.game.startCustomLevel(def, {
+                shareCode: weeklyMap.share_code,
+                workshopId: weeklyMap.id,
+                weeklyKey,
+              });
+            } catch (err) {
+              this.showToast('周赛地图载入失败：' + err.message, 'danger');
+            }
+          };
+          this._promptQuickLoginOrRun({
+            title: '⚡ 3 秒领号 · 携专属代号冲击全服周赛榜',
+            sub: '免设密码建档后，本周周赛最速纪录将实时登上全服 Top 25 排行榜并云端保存！',
+            onSuccess: launchWeekly,
+            onSkip: launchWeekly,
+          });
         });
       }
 
@@ -2047,11 +2175,13 @@
           this.els.menuAccountAvatar.style.color = av.color;
           this.els.menuAccountName.textContent = user.username;
           this.els.menuAccountCode.textContent = `${user.isCloud ? '☁ ' : ''}${user.friendCode}`;
+          if (this.els.menuAccountPill) this.els.menuAccountPill.classList.remove('is-guest-cta');
         } else {
-          this.els.menuAccountAvatar.textContent = '○';
-          this.els.menuAccountAvatar.style.color = '#94a3b8';
+          this.els.menuAccountAvatar.textContent = '🎁';
+          this.els.menuAccountAvatar.style.color = '#fbbf24';
           this.els.menuAccountName.textContent = '游客模式';
-          this.els.menuAccountCode.textContent = '点击云端注册 / 登录';
+          this.els.menuAccountCode.textContent = '3秒领涂装 +200XP';
+          if (this.els.menuAccountPill) this.els.menuAccountPill.classList.add('is-guest-cta');
         }
       }
 
@@ -2074,6 +2204,62 @@
       if (this.els.modalSocialHub && this.els.modalSocialHub.classList.contains('is-open')) {
         this._renderSocialHub();
       }
+    }
+
+    openQuickLogin(opts) {
+      const cfg = opts || {};
+      this._quickLoginCallbacks = {
+        onSuccess: typeof cfg.onSuccess === 'function' ? cfg.onSuccess : null,
+        onSkip: typeof cfg.onSkip === 'function' ? cfg.onSkip : null,
+      };
+      if (this.els.quickLoginTitle) {
+        this.els.quickLoginTitle.textContent = cfg.title || '⚡ 3 秒领号 · 存档上云领涂装';
+      }
+      if (this.els.quickLoginSub) {
+        this.els.quickLoginSub.textContent =
+          cfg.sub || '无需设置密码！选一个酷炫探索者代号即可自动建档，当前游客进度与分数将 100% 保留。';
+      }
+      if (this.els.quickLoginInput) {
+        const curName = this.game.storage ? (this.game.storage.getSettings().playerName || '').trim() : '';
+        const useSaved = curName && curName !== '探索者' && curName.length >= 2 && curName.length <= 14;
+        this.els.quickLoginInput.value = useSaved
+          ? curName
+          : GS.AccountCodec && GS.AccountCodec.generateRandomCallsign
+          ? GS.AccountCodec.generateRandomCallsign()
+          : 'Nova-742';
+      }
+      if (this.els.quickAvatarPicker && GS.AccountCodec && GS.AccountCodec.AVATARS) {
+        if (typeof this._quickSelectedAvatar !== 'number') {
+          this._quickSelectedAvatar = Math.floor(Math.random() * GS.AccountCodec.AVATARS.length);
+        }
+        this.els.quickAvatarPicker.innerHTML = '';
+        GS.AccountCodec.AVATARS.forEach((av, idx) => {
+          const btn = document.createElement('button');
+          btn.type = 'button';
+          btn.className = 'avatar-opt' + (idx === this._quickSelectedAvatar ? ' is-selected' : '');
+          btn.style.color = av.color;
+          btn.textContent = av.glyph;
+          btn.title = av.label;
+          btn.addEventListener('click', () => {
+            this._quickSelectedAvatar = idx;
+            this.els.quickAvatarPicker.querySelectorAll('.avatar-opt').forEach((el, i) => {
+              el.classList.toggle('is-selected', i === idx);
+            });
+          });
+          this.els.quickAvatarPicker.appendChild(btn);
+        });
+      }
+      this.openModal(this.els.modalQuickLogin);
+    }
+
+    _promptQuickLoginOrRun(opts) {
+      const cfg = opts || {};
+      const isLoggedIn = Boolean(this.game.account && this.game.account.getCurrentUser());
+      if (isLoggedIn) {
+        if (typeof cfg.onSuccess === 'function') cfg.onSuccess(this.game.account.getCurrentUser());
+        return;
+      }
+      this.openQuickLogin(cfg);
     }
 
     openSocialHub(tab, pendingFriendCode) {
@@ -2133,6 +2319,29 @@
             <div class="stat-chip"><span>无尽纪录</span><strong>${stats.endlessBest}</strong></div>
             <div class="stat-chip"><span>PK 战绩</span><strong>${wins} 胜 / ${losses} 负</strong></div>
           `;
+        }
+        if (this.els.profileRecoveryNote) {
+          const rec = this.game.account.getQuickRecoveryInfo ? this.game.account.getQuickRecoveryInfo() : null;
+          if (rec && rec.secret) {
+            this.els.profileRecoveryNote.style.display = 'flex';
+            this.els.profileRecoveryNote.innerHTML = `
+              <span>🔑 免密登录换机凭据：用户名 <strong>${rec.username}</strong> · 密钥 <code>${rec.secret}</code></span>
+              <button id="btn-copy-recovery-secret" class="btn btn-secondary btn-sm" type="button">复制换机密钥</button>
+            `;
+            const copyBtn = this.els.profileRecoveryNote.querySelector('#btn-copy-recovery-secret');
+            if (copyBtn) {
+              copyBtn.addEventListener('click', () => {
+                const txt = `零界引力账号：${rec.username} / 密钥：${rec.secret}`;
+                if (navigator.clipboard && navigator.clipboard.writeText) {
+                  navigator.clipboard.writeText(txt).then(() => this.showToast('🔑 换机登录密钥已复制到剪贴板！')).catch(() => {});
+                } else {
+                  this.showToast(txt);
+                }
+              });
+            }
+          } else {
+            this.els.profileRecoveryNote.style.display = 'none';
+          }
         }
       }
 
@@ -2718,12 +2927,31 @@
         }
       }
 
-      // Hidden Relic
-      if (lvl.relic) {
+      // Ion Wind Streams
+      if (Array.isArray(lvl.windZones)) {
+        for (const wz of lvl.windZones) {
+          ctx.fillStyle = Math.abs(wz.fx || 0) > Math.abs(wz.fy || 0) ? 'rgba(45, 212, 191, 0.34)' : 'rgba(34, 211, 238, 0.32)';
+          ctx.fillRect(wz.x * cellW, wz.y * cellH, Math.max(3, (wz.w || 2) * cellW), Math.max(3, (wz.h || 4) * cellH));
+        }
+      }
+
+      // Resonance Switches & Gates
+      if (Array.isArray(lvl.gates)) {
+        ctx.fillStyle = '#f59e0b';
+        for (const g of lvl.gates) {
+          ctx.fillRect(g.x * cellW, g.y * cellH, Math.max(2, (g.w || 0.5) * cellW), Math.max(3, (g.h || 3) * cellH));
+        }
+      }
+
+      // Hidden Relics
+      const relicList = Array.isArray(lvl.relics) ? lvl.relics : lvl.relic ? [lvl.relic] : [];
+      if (relicList.length) {
         ctx.fillStyle = '#fbbf24';
-        ctx.beginPath();
-        ctx.arc(lvl.relic.x * cellW, lvl.relic.y * cellH, 3, 0, Math.PI * 2);
-        ctx.fill();
+        for (const rel of relicList) {
+          ctx.beginPath();
+          ctx.arc(rel.x * cellW, rel.y * cellH, 3, 0, Math.PI * 2);
+          ctx.fill();
+        }
       }
 
       // Boss arena marker
@@ -2757,7 +2985,8 @@
       if (levelId <= 5) return 'ch1';
       if (levelId <= 8) return 'ch2';
       if (levelId <= 10) return 'ch3';
-      return 'ch4';
+      if (levelId <= 13) return 'ch4';
+      return 'ch5';
     }
 
     openLevelSelect(filterKey) {
@@ -2794,6 +3023,7 @@
           { id: 'ch2', label: '第2章 跃迁' },
           { id: 'ch3', label: '第3章 潮汐' },
           { id: 'ch4', label: '第4章 相位' },
+          { id: 'ch5', label: '第5章 共振塔' },
           { id: 'need_s', label: `★ 未拿 S (${needSCount})` },
           { id: 'need_relic', label: `◆ 未收核心 (${needRelicCount})` },
         ];
@@ -2821,15 +3051,15 @@
         rushCard.className = 'level-card is-boss-rush';
         rushCard.innerHTML = `
           <div class="level-card-top">
-            <span class="level-code boss-rush-code">BOSS RUSH // 极速双核连战</span>
+            <span class="level-code boss-rush-code">BOSS RUSH // 极速三核连战</span>
             <span class="rank-pill rank-S">☠ ${brStats.clears > 0 ? brStats.clears + ' 次制霸' : '直通竞技场'}</span>
           </div>
-          <div class="level-name">☠ Boss 连战竞速：AEGIS-IX → SINGULARITY-Ω</div>
-          <div class="level-desc">跳过跑图直入两座核心竞技场连续讨伐，累计用时与连击倍率冲击极限高分！</div>
+          <div class="level-name">☠ Boss 连战竞速：AEGIS-IX → SINGULARITY-Ω → HYPERION-Σ</div>
+          <div class="level-desc">跳过跑图直入三座核心竞技场连续讨伐，累计用时与连击倍率冲击极限高分！</div>
           <div class="level-meta">
             <span>最高分 <strong>${brStats.bestScore || '--'}</strong></span>
             <span>最快连战 <strong>${brStats.bestTime ? formatTime(brStats.bestTime) : '--:--'}</strong></span>
-            <span class="relic-tag">⚡ 奖励 +120 赛季经验</span>
+            <span class="relic-tag">⚡ 奖励 +150 赛季经验</span>
           </div>
         `;
         rushCard.addEventListener('click', () => {
@@ -2852,8 +3082,8 @@
         empty.className = 'level-filter-empty';
         empty.innerHTML =
           activeFilter === 'need_s'
-            ? '🏆 <strong>全 13 关均已达成 S 级最高评价！</strong><span>你是真正的零界引力大师。</span>'
-            : '💎 <strong>全 13 枚隐藏数据核心已全部回收！</strong><span>设施全部机密档案已解锁。</span>';
+            ? `🏆 <strong>全 ${GS.LEVELS.length} 关均已达成 S 级最高评价！</strong><span>你是真正的零界引力大师。</span>`
+            : `💎 <strong>全 ${GS.LEVELS.length} 枚隐藏数据核心已全部回收！</strong><span>设施全部机密档案已解锁。</span>`;
         grid.appendChild(empty);
       }
 
@@ -3132,11 +3362,13 @@
     showLevelComplete(result, isNewBest, hasNext, isCustom) {
       if (this.els.compTitle) {
         this.els.compTitle.textContent = result.isBossRush
-          ? '☠ Boss 连战制霸 · 双核心已全部摧毁'
+          ? '☠ Boss 连战制霸 · 三核心已全部摧毁'
           : isCustom
           ? `工坊关卡突破 · ${result.levelName}`
+          : result.levelId === 16
+          ? `Σ 共振塔顶制霸 · HYPERION-Σ 已彻底终结`
           : result.levelId === 13
-          ? `Ω 终极奇点飞升 · SINGULARITY-Ω 已彻底终结`
+          ? `Ω 第四章突破 · SINGULARITY-Ω 已终结 · 第五章共振塔开启`
           : result.levelId === 10
           ? `🏆 第三章突破 · AEGIS-IX 已关闭 · 第四章相位裂隙开启`
           : hasNext
@@ -3178,6 +3410,18 @@
       }
       if (this.els.btnCompleteShare) {
         this.els.btnCompleteShare.style.display = isCustom ? 'none' : 'inline-flex';
+      }
+      if (this.els.completeLoginBanner) {
+        const isGuest = !this.game.account || !this.game.account.getCurrentUser();
+        this.els.completeLoginBanner.style.display = isGuest ? 'flex' : 'none';
+        if (isGuest && this.els.completeLoginTitle) {
+          this.els.completeLoginTitle.textContent =
+            result.levelId === 1
+              ? '🎉 首关告捷！3 秒领号把这份成绩送上全服榜'
+              : result.rank === 'S'
+              ? '★ S 级神操作！3 秒领号永久锁定这份高光纪录'
+              : '☁ 当前为本机游客成绩 · 3 秒领号同步云端不丢档';
+        }
       }
       if (this.els.modalComplete) this.els.modalComplete.classList.add('is-open');
     }

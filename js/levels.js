@@ -1722,6 +1722,369 @@
     };
   }
 
+  // =========================================================================
+  // LEVEL 14: 风洞跃升 (Ion Updraft) — Chapter 5 Opener!
+  // Introduces Directional Ion Wind Streams (Updraft, Tailwind, Downdraft)
+  // =========================================================================
+  function buildLevel14() {
+    const g = createGrid(102, 17).border(true, true);
+    g.fill(1, 15, 100, 16, '#');
+    g.fill(1, 0, 100, 1, '#');
+
+    // Chamber 1: Vertical Updraft Shaft over divider bulkhead (cols 11..24)
+    g.clear(11, 15, 23, 15);
+    g.fill(18, 7, 18, 14, '#');
+    g.fill(20, 8, 24, 8, '#');
+
+    // Chamber 2: Tailwind Jet Corridor (cols 32..48)
+    g.clear(32, 15, 48, 15);
+
+    // Chamber 3: Dual Wind Slalom + Phase Decks (cols 57..75)
+    g.clear(57, 15, 75, 15);
+    g.fill(66, 9, 66, 14, '#');
+
+    // Chamber 4: Vortex Vault S-Curve Finale (cols 82..94)
+    g.clear(82, 15, 94, 15);
+    g.fill(88, 9, 88, 14, '#');
+    g.fill(92, 2, 92, 8, '#');
+
+    return {
+      id: 14,
+      code: 'SECTOR 14',
+      name: '风洞跃升',
+      subtitle: 'Ion Updraft',
+      description: '第五章开启：驾驭上升、顺风与下压定向离子风场，乘气流跃越高墙与能量裂谷。',
+      themeIndex: 13,
+      parTime: 86,
+      spawn: { x: 2, y: 14, gravityDir: 1 },
+      portal: { x: 97, y: 13 },
+      grid: g.build(),
+      hints: [
+        { x: 9.5, y: 12.2, text: '第五章 · 踏入青色离子上升风洞，顺气流跃越高墙！' },
+        { x: 31, y: 11.8, text: '借顺风喷流高速飞跃裂谷 · 衔接弹射球！' },
+        { x: 56.5, y: 12.0, text: '乘上升气流冲顶可回收隐藏数据核心 ◆' },
+      ],
+      platforms: [],
+      crumblePlatforms: [
+        { x: 41.5, y: 11.5, w: 3.0, h: 0.48, shakeDur: 0.72, respawnDur: 2.3 },
+      ],
+      phaseBlocks: [
+        { x: 62.2, y: 6.5, w: 3.8, h: 0.7, polarity: -1 },
+        { x: 69.5, y: 12.0, w: 4.2, h: 0.7, polarity: 1 },
+      ],
+      windZones: [
+        { x: 11.5, y: 2.5, w: 5.5, h: 12.5, fx: 0, fy: -2350 },
+        { x: 31.5, y: 9.5, w: 9.5, h: 4.5, fx: 1650, fy: 0 },
+        { x: 57.5, y: 2.2, w: 4.2, h: 12.8, fx: 0, fy: -2420 },
+        { x: 67.2, y: 2.5, w: 3.4, h: 11.5, fx: 0, fy: 2150 },
+        { x: 82.5, y: 2.5, w: 4.5, h: 12.5, fx: 0, fy: -2350 },
+        { x: 87.0, y: 2.8, w: 4.5, h: 5.2, fx: 1550, fy: 0 },
+        { x: 89.2, y: 3.0, w: 2.5, h: 11.2, fx: 0, fy: 2100 },
+      ],
+      wormholes: [],
+      bumpers: [
+        { x: 46.2, y: 11.2, vx: 290, vy: -300 },
+        { x: 93.2, y: 12.0, vx: 280, vy: -260 },
+      ],
+      saws: [
+        { x: 39, y: 5.8, r: 0.5, orbitRadius: 1.4, orbitSpeed: 1.4, phase: 0.3 },
+        { x: 64.5, y: 10.5, r: 0.5, orbitRadius: 1.2, orbitSpeed: -1.4, phase: 0.8 },
+      ],
+      gravityZones: [],
+      lasers: [
+        { x: 11.1, y: 15.35, w: 12.8, h: 0.35, period: 0 },
+        { x: 32.1, y: 15.35, w: 16.8, h: 0.35, period: 0 },
+        { x: 57.1, y: 15.35, w: 18.8, h: 0.35, period: 0 },
+        { x: 82.1, y: 15.35, w: 12.8, h: 0.35, period: 0 },
+      ],
+      drones: [
+        { x: 22, y: 3.5, endX: 22, endY: 6.5, w: 0.75, h: 0.75, speed: 1.35, phase: 0 },
+      ],
+      switches: [],
+      gates: [],
+      fluxRings: [
+        { x: 24.5, y: 6.0, boostX: 250 },
+        { x: 74.5, y: 9.5, boostX: 270 },
+      ],
+      boostPads: [],
+      checkpoints: [
+        { x: 27, y: 13.5, gravityDir: 1 },
+        { x: 51.5, y: 13.5, gravityDir: 1 },
+        { x: 78, y: 13.5, gravityDir: 1 },
+      ],
+      crystals: [
+        { x: 14, y: 10.5 },
+        { x: 14, y: 5.5 },
+        { x: 21.5, y: 6.5 },
+        { x: 34.5, y: 11.2 },
+        { x: 38.5, y: 11.2 },
+        { x: 43, y: 9.8 },
+        { x: 47.5, y: 8.8 },
+        { x: 59.5, y: 9.5 },
+        { x: 64, y: 5.0 },
+        { x: 71.5, y: 10.2 },
+        { x: 84.5, y: 9.5 },
+        { x: 84.5, y: 5.0 },
+        { x: 90.2, y: 6.5 },
+        { x: 94.2, y: 11.0 },
+      ],
+      relics: [
+        { x: 59.5, y: 3.0 }, // High updraft apex in Chamber 3
+      ],
+    };
+  }
+
+  // =========================================================================
+  // LEVEL 15: 共振闸廊 (Resonance Vault) — Timed Resonance Switches & Gates!
+  // Combines Timed Countdown Gates, Ion Wind Streams, Wormholes & Phase Decks
+  // =========================================================================
+  function buildLevel15() {
+    const g = createGrid(106, 17).border(true, true);
+    g.fill(1, 15, 104, 16, '#');
+    g.fill(1, 0, 104, 1, '#');
+
+    // Hall 1: Timed Switch + Tailwind Sprint Gate (cols 9..29)
+    g.fill(25, 2, 25, 10, '#');
+
+    // Hall 2: Ceiling Timed Switch + Updraft + Crumble Bridge (cols 32..55)
+    g.clear(35, 15, 50, 15);
+    g.fill(51, 2, 51, 10, '#');
+
+    // Hall 3: Wormhole Resonance Bypass + Relic Vault (cols 58..81)
+    g.fill(70, 2, 70, 10, '#');
+    g.fill(78, 2, 78, 10, '#');
+
+    // Hall 4: Final Phase & Wind Timed Gate Sprint (cols 84..99)
+    g.clear(86, 15, 96, 15);
+    g.fill(97, 2, 97, 10, '#');
+
+    return {
+      id: 15,
+      code: 'SECTOR 15',
+      name: '共振闸廊',
+      subtitle: 'Resonance Vault',
+      description: '触发金色定时共振终端，在倒计时归零前借风场、虫洞与相位台疾驰穿越激光闸门！',
+      themeIndex: 14,
+      parTime: 96,
+      spawn: { x: 2, y: 14, gravityDir: 1 },
+      portal: { x: 101, y: 13 },
+      grid: g.build(),
+      hints: [
+        { x: 10.5, y: 11.8, text: '触发金色定时共振终端，在倒计时结束前冲过前方激光闸门！' },
+        { x: 35, y: 11.2, text: '乘风洞直冲顶部终端解锁闸门 · 顺势飞跃碎裂桥！' },
+        { x: 60.5, y: 11.5, text: '触发终端后乘虫洞捷径直穿隔墙并拾取隐藏核心 ◆' },
+      ],
+      platforms: [],
+      crumblePlatforms: [
+        { x: 40.5, y: 11.5, w: 3.0, h: 0.48, shakeDur: 0.72, respawnDur: 2.3 },
+      ],
+      phaseBlocks: [
+        { x: 87.5, y: 12.0, w: 3.4, h: 0.7, polarity: 1 },
+        { x: 91.5, y: 6.5, w: 3.6, h: 0.7, polarity: -1 },
+      ],
+      windZones: [
+        { x: 13.0, y: 10.5, w: 10.5, h: 4.2, fx: 1620, fy: 0 },
+        { x: 34.5, y: 2.2, w: 4.0, h: 12.8, fx: 0, fy: -2380 },
+        { x: 63.0, y: 2.5, w: 4.0, h: 12.5, fx: 0, fy: -2350 },
+        { x: 86.5, y: 8.2, w: 9.5, h: 3.4, fx: 1520, fy: 0 },
+      ],
+      wormholes: [
+        { id: 'wh_15a', pairId: 'res15', slot: 'A', x: 65.0, y: 4.5, exitVx: 180, exitVy: 0 },
+        { id: 'wh_15b', pairId: 'res15', slot: 'B', x: 74.0, y: 5.5, exitVx: 230, exitVy: 0 },
+      ],
+      bumpers: [
+        { x: 45.2, y: 11.2, vx: 295, vy: -290 },
+        { x: 94.8, y: 11.8, vx: 270, vy: -240 },
+      ],
+      saws: [
+        { x: 73.5, y: 11.2, r: 0.5, orbitRadius: 1.3, orbitSpeed: 1.45, phase: 0.4 },
+      ],
+      gravityZones: [],
+      lasers: [
+        { x: 18.35, y: 2.0, w: 0.3, h: 8.2, period: 2.6, onDuration: 1.0, phase: 0.3 },
+        { x: 35.1, y: 15.35, w: 15.8, h: 0.35, period: 0 },
+        { x: 86.1, y: 15.35, w: 10.8, h: 0.35, period: 0 },
+      ],
+      drones: [
+        { x: 47.5, y: 4.5, endX: 47.5, endY: 9.5, w: 0.75, h: 0.75, speed: 1.4, phase: 0.2 },
+      ],
+      switches: [
+        { id: 'sw_15_1', x: 11.0, y: 14.1, targetGateId: 'rg_15_1', duration: 6.5 },
+        { id: 'sw_15_2', x: 36.1, y: 2.1, targetGateId: 'rg_15_2', duration: 7.2 },
+        { id: 'sw_15_3', x: 60.2, y: 14.1, targetGateId: 'rg_15_3', duration: 7.5 },
+        { id: 'sw_15_4', x: 84.0, y: 14.1, targetGateId: 'rg_15_4', duration: 7.2 },
+      ],
+      gates: [
+        { id: 'rg_15_1', x: 25.25, y: 11, w: 0.5, h: 4, hazard: true },
+        { id: 'rg_15_2', x: 51.25, y: 11, w: 0.5, h: 4, hazard: true },
+        { id: 'rg_15_3', x: 78.25, y: 11, w: 0.5, h: 4, hazard: true },
+        { id: 'rg_15_4', x: 97.25, y: 11, w: 0.5, h: 4, hazard: true },
+      ],
+      fluxRings: [
+        { x: 48.2, y: 9.2, boostX: 260 },
+        { x: 90.2, y: 9.5, boostX: 260 },
+      ],
+      boostPads: [],
+      checkpoints: [
+        { x: 28, y: 13.5, gravityDir: 1 },
+        { x: 54, y: 13.5, gravityDir: 1 },
+        { x: 81, y: 13.5, gravityDir: 1 },
+      ],
+      crystals: [
+        { x: 15, y: 12.5 },
+        { x: 19, y: 12.5 },
+        { x: 22.5, y: 12.5 },
+        { x: 36.5, y: 8.5 },
+        { x: 42, y: 9.8 },
+        { x: 46.5, y: 8.8 },
+        { x: 65, y: 9.5 },
+        { x: 71.8, y: 13.5 },
+        { x: 75.5, y: 7.5 },
+        { x: 88.8, y: 10.2 },
+        { x: 93, y: 5.0 },
+        { x: 95.5, y: 10.5 },
+        { x: 99, y: 13.5 },
+      ],
+      relics: [
+        { x: 74.0, y: 2.8 }, // Crown right above Wormhole B exit!
+      ],
+    };
+  }
+
+  // =========================================================================
+  // LEVEL 16: 塔顶奇点 (HYPERION-Σ) — Chapter 5 Multi-Phase Resonance Boss!
+  // 5-Node Solar Resonance Boss with Twin Updrafts, Phase Decks & Spread Phases
+  // =========================================================================
+  function buildLevel16() {
+    const g = createGrid(112, 19).border(true, true);
+    g.fill(1, 17, 110, 18, '#');
+    g.fill(1, 0, 110, 1, '#');
+
+    // Act 1A: Timed Resonance Gate + Wind Ascent (cols 10..30)
+    g.clear(10, 17, 24, 17);
+    g.fill(29, 2, 29, 12, '#');
+
+    // Act 1B: Spire Outer Conduit (cols 37..52)
+    g.clear(37, 17, 51, 17);
+
+    // Act 2: HYPERION-Σ Resonance Boss Arena (cols 59..101)
+    g.fill(102, 2, 102, 12, '#'); // Boss vault bulkhead (gate_hyperion_exit at rows 13..16)
+
+    return {
+      id: 16,
+      code: 'SECTOR 16',
+      name: '塔顶奇点',
+      subtitle: 'HYPERION-Σ // Resonance Boss',
+      description: '第五章终极对决：突破共振风洞外塔直面多阶段塔主「HYPERION-Σ」，引爆 5 座过载节点！',
+      themeIndex: 15,
+      parTime: 122,
+      spawn: { x: 2, y: 16, gravityDir: 1 },
+      portal: { x: 107, y: 15 },
+      grid: g.build(),
+      hints: [
+        { x: 8.5, y: 13.5, text: '触发共振终端并乘上升气流冲过共振塔外闸！' },
+        { x: 37, y: 12.2, text: '借碎裂桥、上升风洞与弹射球冲入塔顶核心竞技场！' },
+        { x: 61, y: 14.5, text: '双侧离子风洞 + 相位台协同机动，引爆 5 座金色过载节点！' },
+      ],
+      boss: {
+        name: 'HYPERION-Σ // 共振塔主',
+        style: 'hyperion',
+        spreadPhase: true,
+        x: 80.5,
+        y: 10.2,
+        triggerX: 58.5,
+        arenaLeft: 59,
+        arenaRight: 102,
+        exitGateId: 'gate_hyperion_exit',
+        firePeriod: 1.9,
+        laserPeriod: 4.15,
+        nodes: [
+          { id: 'hyp_nw', x: 63.5, y: 2.2, w: 1.1, h: 1.1 },
+          { id: 'hyp_sw', x: 69.5, y: 15.85, w: 1.1, h: 1.1 },
+          { id: 'hyp_top', x: 80.0, y: 2.2, w: 1.1, h: 1.1 },
+          { id: 'hyp_ne', x: 96.2, y: 2.2, w: 1.1, h: 1.1 },
+          { id: 'hyp_se', x: 90.5, y: 15.85, w: 1.1, h: 1.1 },
+        ],
+      },
+      platforms: [],
+      crumblePlatforms: [
+        { x: 38.5, y: 13.2, w: 2.8, h: 0.48, shakeDur: 0.72, respawnDur: 2.3 },
+      ],
+      phaseBlocks: [
+        { x: 19.0, y: 13.5, w: 3.6, h: 0.7, polarity: 1 },
+        // Boss arena dual-polarity staging decks
+        { x: 66.5, y: 11.5, w: 4.0, h: 0.7, polarity: 1 },
+        { x: 72.5, y: 6.8, w: 4.2, h: 0.7, polarity: -1 },
+        { x: 78.5, y: 13.0, w: 4.2, h: 0.7, polarity: 1 },
+        { x: 85.0, y: 6.8, w: 4.2, h: 0.7, polarity: -1 },
+        { x: 91.0, y: 11.5, w: 4.0, h: 0.7, polarity: 1 },
+      ],
+      windZones: [
+        { x: 11.0, y: 3.0, w: 4.5, h: 14.0, fx: 0, fy: -2350 },
+        { x: 16.0, y: 5.8, w: 9.5, h: 4.5, fx: 1650, fy: 0 },
+        { x: 42.5, y: 3.0, w: 4.0, h: 14.0, fx: 0, fy: -2350 },
+        // Arena twin lateral updraft towers
+        { x: 60.2, y: 2.5, w: 3.5, h: 14.5, fx: 0, fy: -2300 },
+        { x: 97.6, y: 2.5, w: 3.5, h: 14.5, fx: 0, fy: -2300 },
+      ],
+      wormholes: [],
+      bumpers: [
+        { x: 48.0, y: 11.5, vx: 300, vy: -300 },
+        { x: 70.5, y: 13.8, vx: 0, vy: -460 },
+        { x: 90.0, y: 13.8, vx: 0, vy: -460 },
+      ],
+      saws: [
+        { x: 47.5, y: 6.2, r: 0.5, orbitRadius: 1.5, orbitSpeed: 1.45, phase: 0.2 },
+      ],
+      gravityZones: [],
+      lasers: [
+        { x: 10.1, y: 17.35, w: 14.8, h: 0.35, period: 0 },
+        { x: 37.1, y: 17.35, w: 14.8, h: 0.35, period: 0 },
+      ],
+      drones: [],
+      switches: [
+        { id: 'sw_16_1', x: 8.5, y: 16.1, targetGateId: 'rg_16_1', duration: 7.5 },
+      ],
+      gates: [
+        { id: 'rg_16_1', x: 29.25, y: 13, w: 0.5, h: 4, hazard: true },
+        { id: 'gate_hyperion_exit', x: 102.25, y: 13, w: 0.5, h: 4, hazard: true },
+      ],
+      fluxRings: [
+        { x: 25.5, y: 10.5, boostX: 260 },
+        { x: 68.5, y: 7.5, boostX: 0 },
+        { x: 80.5, y: 6.2, boostX: 0 },
+        { x: 92.5, y: 7.5, boostX: 0 },
+      ],
+      boostPads: [
+        { x: 65.0, y: 16.55, w: 1.4, h: 0.45, vx: 0, vy: -640 },
+        { x: 94.5, y: 16.55, w: 1.4, h: 0.45, vx: 0, vy: -640 },
+      ],
+      checkpoints: [
+        { x: 31.5, y: 15.5, gravityDir: 1 },
+        { x: 56.5, y: 15.5, gravityDir: 1 },
+      ],
+      crystals: [
+        { x: 13.2, y: 10.5 },
+        { x: 19.5, y: 7.5 },
+        { x: 24.5, y: 14.5 },
+        { x: 39.8, y: 11.2 },
+        { x: 44.5, y: 8.5 },
+        { x: 49.5, y: 9.8 },
+        { x: 62.0, y: 9.5 },
+        { x: 68.5, y: 9.8 },
+        { x: 74.5, y: 5.0 },
+        { x: 80.5, y: 11.2 },
+        { x: 87.0, y: 5.0 },
+        { x: 93.0, y: 9.8 },
+        { x: 99.2, y: 9.5 },
+        { x: 104.5, y: 15.0 },
+      ],
+      relics: [
+        { x: 80.5, y: 4.5 }, // Suspended beneath HYPERION-Σ top node
+      ],
+    };
+  }
+
   GS.LEVELS = [
     buildLevel1(),
     buildLevel2(),
@@ -1736,5 +2099,8 @@
     buildLevel11(),
     buildLevel12(),
     buildLevel13(),
+    buildLevel14(),
+    buildLevel15(),
+    buildLevel16(),
   ];
 })(typeof window !== 'undefined' ? window : globalThis);

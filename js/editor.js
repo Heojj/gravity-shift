@@ -10,8 +10,9 @@
   // 'T' timed laser, 'K' crumble platform, 'F' flux ring, 'B' boost pad,
   // 'G' low-g zone, 'V' invert-g field, 'D' drone, 'W' paired wormhole,
   // 'X' cyan phase block (normal G solid), 'Z' purple phase block (inverted G solid),
-  // 'O' quantum bumper orb, 'J' static plasma saw, 'Q' orbiting plasma saw
-  const VALID_CHARS = new Set(['#', '.', 'S', 'P', 'C', 'L', 'T', 'K', 'F', 'B', 'G', 'V', 'D', 'W', 'X', 'Z', 'O', 'J', 'Q']);
+  // 'O' quantum bumper orb, 'J' static plasma saw, 'Q' orbiting plasma saw,
+  // 'U' ion updraft wind, 'R' ion tailwind right, 'M' timed resonance switch, 'H' resonance laser gate
+  const VALID_CHARS = new Set(['#', '.', 'S', 'P', 'C', 'L', 'T', 'K', 'F', 'B', 'G', 'V', 'D', 'W', 'X', 'Z', 'O', 'J', 'Q', 'U', 'R', 'M', 'H']);
   const MAX_HISTORY = 40;
 
   function cloneMatrix(m) {
@@ -163,7 +164,10 @@
     const bumpers = [];
     const saws = [];
     const gravityZones = [];
+    const windZones = [];
     const phaseBlocks = [];
+    const switches = [];
+    const gates = [];
     const wormholeCoords = [];
 
     for (let r = 0; r < ROWS; r++) {
@@ -186,6 +190,10 @@
         else if (ch === 'O') bumpers.push({ x: c, y: r, power: 560 });
         else if (ch === 'J') saws.push({ x: c, y: r, r: 0.54 });
         else if (ch === 'Q') saws.push({ x: c, y: r, r: 0.5, orbitRadius: 1.65, orbitSpeed: 1.45, phase: (c % 4) * 0.8 });
+        else if (ch === 'U') windZones.push({ x: c, y: r, w: 1, h: 1, fx: 0, fy: -2300 });
+        else if (ch === 'R') windZones.push({ x: c, y: r, w: 1, h: 1, fx: 1650, fy: 0 });
+        else if (ch === 'M') switches.push({ id: `csw_${r}_${c}`, x: c, y: r, targetGateId: 'custom_rg', duration: 6.5 });
+        else if (ch === 'H') gates.push({ id: 'custom_rg', x: c + 0.25, y: r, w: 0.5, h: 1, hazard: true });
         else if (ch === 'W') wormholeCoords.push({ x: c, y: r });
         else if (ch === 'D') {
           drones.push({
@@ -229,11 +237,12 @@
       crumblePlatforms,
       wormholes,
       gravityZones,
+      windZones,
       phaseBlocks,
       lasers,
       drones,
-      switches: [],
-      gates: [],
+      switches,
+      gates,
       fluxRings,
       boostPads,
       bumpers,
@@ -263,6 +272,10 @@
     O: '#34d399',
     J: '#fb7185',
     Q: '#f97316',
+    U: 'rgba(34, 211, 238, 0.55)',
+    R: 'rgba(45, 212, 191, 0.55)',
+    M: '#f59e0b',
+    H: '#f43f5e',
   };
 
   function renderThumbnail(canvas, matrix) {
@@ -297,7 +310,7 @@
           ctx.fillRect(x + 0.5, y + sy * 0.3, Math.max(1, sx - 1), Math.max(1.5, sy * 0.4));
         } else if (cell === 'P') {
           ctx.fillRect(x, Math.max(0, y - sy), Math.ceil(sx * 1.2), Math.ceil(sy * 2));
-        } else if (cell === 'G' || cell === 'V') {
+        } else if (cell === 'G' || cell === 'V' || cell === 'U' || cell === 'R') {
           ctx.fillRect(x, y, Math.ceil(sx), Math.ceil(sy));
         } else {
           ctx.beginPath();
@@ -475,6 +488,10 @@
         O: '#10b981',
         J: '#e11d48',
         Q: '#ea580c',
+        U: 'rgba(34, 211, 238, 0.5)',
+        R: 'rgba(45, 212, 191, 0.5)',
+        M: '#f59e0b',
+        H: '#f43f5e',
       };
 
       for (let r = 0; r < ROWS; r++) {

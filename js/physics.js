@@ -74,6 +74,8 @@
         open: false,
         openAnim: 0,
         hazard: Boolean(g.hazard),
+        closingWarn: 0,
+        pendingClose: false,
       }));
 
       const switches = (levelDef.switches || []).map((sw, idx) => ({
@@ -84,6 +86,9 @@
         h: T * 0.85,
         targetGateId: sw.targetGateId,
         activated: false,
+        duration: sw.duration || 0,
+        timer: 0,
+        lastTickSec: 0,
       }));
 
       const lasers = (levelDef.lasers || []).map((l, idx) => ({
@@ -238,6 +243,20 @@
         triggered: false,
       }));
 
+      // v3.0 Chapter 5: Directional Ion Wind Streams
+      const windZones = (levelDef.windZones || []).map((wz, idx) => ({
+        id: 'wind_' + idx,
+        x: wz.x * T,
+        y: wz.y * T,
+        w: (wz.w || 2) * T,
+        h: (wz.h || 4) * T,
+        fx: wz.fx || 0,
+        fy: wz.fy || 0,
+        maxSpeedX: wz.maxSpeedX || 480,
+        maxSpeedY: wz.maxSpeedY || 560,
+        entered: false,
+      }));
+
       // v2.6 Chapter 4: Gravity Phase Blocks (polarity 1 = cyan solid in normal G; -1 = purple solid in inverted G)
       const initG = levelDef.spawn && levelDef.spawn.gravityDir === -1 ? -1 : 1;
       const phaseBlocks = (levelDef.phaseBlocks || []).map((pb, idx) => {
@@ -264,10 +283,12 @@
           }
         : null;
 
-      // v2.0 Chapter 3: Core AI Boss Arena (Level 10 — AEGIS-IX)
+      // v2.0/v3.0 Core AI Boss Arena (AEGIS-IX / SINGULARITY-Ω / HYPERION-Σ)
       const boss = levelDef.boss
         ? {
             name: levelDef.boss.name || 'AEGIS-IX // 零界核心',
+            style: levelDef.boss.style || 'aegis',
+            spreadPhase: Boolean(levelDef.boss.spreadPhase),
             anchorX: levelDef.boss.x * T,
             anchorY: levelDef.boss.y * T,
             x: levelDef.boss.x * T,
@@ -342,6 +363,7 @@
         wormholes,
         crumblePlatforms,
         gravityZones,
+        windZones,
         phaseBlocks,
         gravityPulse,
         boss,
@@ -429,6 +451,25 @@
         cp.timer = 0;
       }
       for (const gz of world.gravityZones) gz.triggered = false;
+      for (const wz of world.windZones || []) wz.entered = false;
+      for (const sw of world.switches || []) {
+        if (sw.duration > 0) {
+          sw.activated = false;
+          sw.timer = 0;
+          sw.lastTickSec = 0;
+          for (const g of world.gates) {
+            if (g.id === sw.targetGateId) {
+              g.open = false;
+              g.openAnim = 0;
+              g.closingWarn = 0;
+              g.pendingClose = false;
+            }
+          }
+          for (const l of world.lasers) {
+            if (l.gateId === sw.targetGateId) l.disabled = false;
+          }
+        }
+      }
       for (const pb of world.phaseBlocks || []) {
         pb.solidActive = pb.polarity === world.player.gravityDir;
       }
@@ -544,8 +585,64 @@
       }
 
       for (const g of world.gates) {
+        if (g.closingWarn > 0) {
+          g.closingWarn = Math.max(0, g.closingWarn - dt);
+        }
+        if (g.pendingClose && !aabbOverlap(p, g)) {
+          g.pendingClose = false;
+          g.open = false;
+        }
         if (g.open && g.openAnim < 1) {
           g.openAnim = Math.min(1, g.openAnim + dt * 3.5);
+        } else if (!g.open && g.openAnim > 0) {
+          g.openAnim = Math.max(0, g.openAnim - dt * 3.8);
+        }
+      }
+
+      // 2a. v3.0 Timed Resonance Switches countdown & gate re-arm
+      for (const sw of world.switches || []) {
+        if (sw.activated && sw.duration > 0) {
+          sw.timer -= dt;
+          const ceilSec = Math.ceil(sw.timer);
+          if (ceilSec <= 3 && ceilSec >= 1 && ceilSec < sw.lastTickSec) {
+            sw.lastTickSec = ceilSec;
+            events.push({
+              type: 'resonance_tick',
+              x: sw.x + sw.w * 0.5,
+              y: sw.y + sw.h * 0.5,
+              remaining: ceilSec,
+              targetGateId: sw.targetGateId,
+            });
+          }
+          if (sw.timer <= 0) {
+            sw.activated = false;
+            sw.timer = 0;
+            sw.lastTickSec = 0;
+            const stillHeld = world.switches.some(
+              (other) => other !== sw && other.activated && other.targetGateId === sw.targetGateId
+            );
+            if (!stillHeld) {
+              for (const g of world.gates) {
+                if (g.id === sw.targetGateId) {
+                  if (!g.hazard && aabbOverlap(p, g)) {
+                    g.pendingClose = true;
+                  } else {
+                    g.open = false;
+                    g.closingWarn = g.hazard ? 0.42 : 0;
+                  }
+                }
+              }
+              for (const l of world.lasers) {
+                if (l.gateId === sw.targetGateId) l.disabled = false;
+              }
+              events.push({
+                type: 'gate_close',
+                x: sw.x + sw.w * 0.5,
+                y: sw.y + sw.h * 0.5,
+                targetGateId: sw.targetGateId,
+              });
+            }
+          }
         }
       }
 
@@ -603,35 +700,43 @@
         }
       }
 
-      // 2c. v2.0 Core AI Boss Simulation (Level 10 — AEGIS-IX)
+      // 2c. v2.0/v3.0 Core AI Boss Simulation (AEGIS-IX / SINGULARITY-Ω / HYPERION-Σ)
       if (world.boss && !world.boss.defeated) {
         const b = world.boss;
         if (!b.active && p.x >= b.triggerX) {
           b.active = true;
-          events.push({ type: 'boss_awaken', name: b.name, x: b.x, y: b.y });
+          events.push({ type: 'boss_awaken', name: b.name, maxHp: b.maxHp, x: b.x, y: b.y });
         }
         if (b.hurtFlash > 0) b.hurtFlash = Math.max(0, b.hurtFlash - dt * 2.5);
-        const rage = 1 + (b.maxHp - b.hp) * 0.24;
+        const rage = 1 + (b.maxHp - b.hp) * 0.22;
         b.x = b.anchorX + Math.sin(world.time * 1.15 * rage) * 68;
         b.y = b.anchorY + Math.sin(world.time * 2.1 * rage) * 58;
 
         if (b.active) {
-          // Aimed plasma orbs
+          // Aimed plasma orbs (HYPERION-Σ unlocks twin spread in Phase 2 and triple fan in Phase 3!)
           b.fireTimer -= dt * rage;
           if (b.fireTimer <= 0) {
             b.fireTimer = b.firePeriod;
             const dx = p.x + p.w * 0.5 - b.x;
             const dy = p.y + p.h * 0.5 - b.y;
-            const len = Math.hypot(dx, dy) || 1;
-            const spd = 235 + (b.maxHp - b.hp) * 28;
-            b.projectiles.push({
-              x: b.x,
-              y: b.y,
-              vx: (dx / len) * spd,
-              vy: (dy / len) * spd,
-              r: 10,
-              life: 4.5,
-            });
+            const baseAngle = Math.atan2(dy, dx);
+            const spd = 235 + (b.maxHp - b.hp) * 24;
+            let angles = [0];
+            if (b.spreadPhase) {
+              if (b.hp <= 1) angles = [-0.28, 0, 0.28];
+              else if (b.hp <= Math.ceil(b.maxHp * 0.6)) angles = [-0.22, 0.22];
+            }
+            for (const offset of angles) {
+              const ang = baseAngle + offset;
+              b.projectiles.push({
+                x: b.x,
+                y: b.y,
+                vx: Math.cos(ang) * spd,
+                vy: Math.sin(ang) * spd,
+                r: 10,
+                life: 4.5,
+              });
+            }
           }
 
           // Locked core sweep laser (1.15s telegraph -> 0.65s active beam)
@@ -842,8 +947,48 @@
         maxFall = Math.min(maxFall, 185);
       }
       p.vy += p.gravityDir * activeGravity * dt;
-      if (p.vy > maxFall) p.vy = maxFall;
-      if (p.vy < -maxFall) p.vy = -maxFall;
+
+      // v3.0 Directional Ion Wind Streams (smooth directional thrust + air-flip recharge on lifting drafts)
+      let inWindZone = false;
+      for (const wz of world.windZones || []) {
+        if (aabbOverlap(p, wz)) {
+          inWindZone = true;
+          if (wz.fx !== 0) {
+            p.vx += wz.fx * dt;
+            if (p.vx > wz.maxSpeedX) p.vx = wz.maxSpeedX;
+            if (p.vx < -wz.maxSpeedX) p.vx = -wz.maxSpeedX;
+            if (Math.abs(wz.fx) >= 900) p.boostTimer = Math.max(p.boostTimer, 0.14);
+          }
+          if (wz.fy !== 0) {
+            p.vy += wz.fy * dt;
+            if (p.vy > wz.maxSpeedY) p.vy = wz.maxSpeedY;
+            if (p.vy < -wz.maxSpeedY) p.vy = -wz.maxSpeedY;
+            if (wz.fy * p.gravityDir < -400) {
+              p.grounded = false;
+              p.ridingPlatform = null;
+            }
+          }
+          if (!wz.entered) {
+            wz.entered = true;
+            if (wz.fy * p.gravityDir < -400 || Math.abs(wz.fx) >= 1000) {
+              p.airFlipsLeft = p.maxAirFlips || 1;
+            }
+            events.push({
+              type: 'wind_enter',
+              x: p.x + p.w * 0.5,
+              y: p.y + p.h * 0.5,
+              fx: wz.fx,
+              fy: wz.fy,
+            });
+          }
+        } else {
+          wz.entered = false;
+        }
+      }
+
+      const effMaxFall = inWindZone ? Math.max(maxFall, 580) : maxFall;
+      if (p.vy > effMaxFall) p.vy = effMaxFall;
+      if (p.vy < -effMaxFall) p.vy = -effMaxFall;
 
       // Sync Gravity Phase Blocks with active polarity (Ghost-Inside safe: never trap player inside)
       for (const pb of world.phaseBlocks || []) {
@@ -1051,12 +1196,21 @@
         if (p.trail[i].alpha <= 0) p.trail.splice(i, 1);
       }
 
-      // 7. Interactive Entities: Switches, Flux Rings, Boost Pads, Checkpoints, Crystals, Relics
+      // 7. Interactive Entities: Switches (permanent or timed resonance), Flux Rings, Boost Pads, Checkpoints, Crystals, Relics
       for (const sw of world.switches) {
-        if (!sw.activated && aabbOverlap(p, sw)) {
+        const canRetrigger = sw.duration > 0 && sw.activated && sw.timer < sw.duration * 0.85;
+        if ((!sw.activated || canRetrigger) && aabbOverlap(p, sw)) {
           sw.activated = true;
+          if (sw.duration > 0) {
+            sw.timer = sw.duration;
+            sw.lastTickSec = Math.ceil(sw.duration) + 1;
+          }
           for (const g of world.gates) {
-            if (g.id === sw.targetGateId) g.open = true;
+            if (g.id === sw.targetGateId) {
+              g.open = true;
+              g.pendingClose = false;
+              g.closingWarn = 0;
+            }
           }
           for (const l of world.lasers) {
             if (l.gateId === sw.targetGateId) {
@@ -1070,6 +1224,8 @@
             x: sw.x + sw.w * 0.5,
             y: sw.y + sw.h * 0.5,
             targetGateId: sw.targetGateId,
+            timed: sw.duration > 0,
+            duration: sw.duration,
           });
         }
       }
@@ -1272,6 +1428,7 @@
               }
               events.push({
                 type: 'boss_defeat',
+                bossName: b.name,
                 x: b.x,
                 y: b.y,
                 nodeX: node.x + node.w * 0.5,
@@ -1280,6 +1437,7 @@
             } else {
               events.push({
                 type: 'boss_hit',
+                bossName: b.name,
                 x: b.x,
                 y: b.y,
                 nodeX: node.x + node.w * 0.5,
@@ -1305,7 +1463,7 @@
         }
         if (!hitReason) {
           for (const g of world.gates) {
-            if (!g.open && g.hazard && aabbOverlap(hurtbox, g)) {
+            if (!g.open && g.hazard && !(g.closingWarn > 0) && aabbOverlap(hurtbox, g)) {
               hitReason = 'laser_gate';
               break;
             }

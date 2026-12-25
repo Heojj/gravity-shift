@@ -7,6 +7,9 @@
     if (!canvas) return;
     const ui = new GS.UIManager();
     GS.instance = new GS.Game(canvas, ui);
+    if (GS.I18n && GS.I18n.init) {
+      GS.I18n.init();
+    }
 
     // Register offline-capable PWA Service Worker on http(s) origins (bypass HTTP cache for sw.js itself!)
     if (

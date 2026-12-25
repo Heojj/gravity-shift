@@ -436,18 +436,42 @@
       }
     }
 
+    _grantLoginWelcomeBonusIfEligible() {
+      if (!this.storage || !this.storage.data || this.storage.data.loginBonusClaimed) return false;
+      this.storage.data.loginBonusClaimed = true;
+      this.storage.save();
+      this._grantSeasonXp(200, 'login_bonus');
+      return true;
+    }
+
     async registerAccountAsync(username, password, avatarIndex) {
       const wasGuest = !this.account.getCurrentUser();
       const { user, saveBlob, isCloud } = await this.account.registerAsync(username, password, avatarIndex);
       this.storage.switchStorageKey(this.account.getActiveStorageKey(), wasGuest);
       if (saveBlob) this.storage.mergeCloudSave(saveBlob);
       this.storage.updateSettings({ playerName: user.username });
+      const bonusGranted = this._grantLoginWelcomeBonusIfEligible();
       this.audio.applySettings(this.storage.getSettings());
       if (isCloud) {
         this.account.syncCloudSaveAsync(this.storage).catch(() => {});
       }
       this._sendActivityHeartbeat();
-      return { user, isCloud };
+      return { user, isCloud, bonusGranted };
+    }
+
+    async quickClaimAccountAsync(username, avatarIndex) {
+      const wasGuest = !this.account.getCurrentUser();
+      const { user, saveBlob, isCloud, quickSecret } = await this.account.quickRegisterAsync(username, avatarIndex);
+      this.storage.switchStorageKey(this.account.getActiveStorageKey(), wasGuest);
+      if (saveBlob) this.storage.mergeCloudSave(saveBlob);
+      this.storage.updateSettings({ playerName: user.username });
+      const bonusGranted = this._grantLoginWelcomeBonusIfEligible();
+      this.audio.applySettings(this.storage.getSettings());
+      if (isCloud) {
+        this.account.syncCloudSaveAsync(this.storage).catch(() => {});
+      }
+      this._sendActivityHeartbeat();
+      return { user, isCloud, quickSecret, bonusGranted };
     }
 
     async loginAccountAsync(username, password) {
@@ -455,12 +479,13 @@
       this.storage.switchStorageKey(this.account.getActiveStorageKey(), false);
       if (saveBlob) this.storage.mergeCloudSave(saveBlob);
       this.storage.updateSettings({ playerName: user.username });
+      const bonusGranted = this._grantLoginWelcomeBonusIfEligible();
       this.audio.applySettings(this.storage.getSettings());
       if (isCloud) {
         this.account.syncCloudSaveAsync(this.storage).catch(() => {});
       }
       this._sendActivityHeartbeat();
-      return { user, isCloud };
+      return { user, isCloud, bonusGranted };
     }
 
     logoutAccount() {
@@ -578,7 +603,7 @@
     startBossRush() {
       this.mode = 'BOSS_RUSH';
       this.bossRushState = {
-        stages: [9, 12], // Level 10 (AEGIS-IX) -> Level 13 (SINGULARITY-Ω)
+        stages: [9, 12, 15], // Level 10 (AEGIS-IX) -> Level 13 (SINGULARITY-Ω) -> Level 16 (HYPERION-Σ)
         stageIdx: 0,
         totalTime: 0,
         totalScore: 0,
@@ -607,12 +632,12 @@
       this.currentLevelIndex = lvlIdx;
       this._launchWorld(def, world);
       if (this.ui && this.ui.showToast) {
-        this.ui.showToast(
-          stageIdx === 0
-            ? '☠ Boss 连战 [1/2]：直面 AEGIS-IX 零界核心！'
-            : '☠ Boss 连战 [2/2]：终极相位核心 SINGULARITY-Ω！',
-          'danger'
-        );
+        const toastLabels = [
+          '☠ Boss 连战 [1/3]：直面 AEGIS-IX 零界核心！',
+          '☠ Boss 连战 [2/3]：终极相位核心 SINGULARITY-Ω！',
+          '☠ Boss 连战 [3/3]：多阶段共振塔主 HYPERION-Σ！',
+        ];
+        this.ui.showToast(toastLabels[stageIdx] || toastLabels[0], 'danger');
       }
     }
 
@@ -1324,31 +1349,46 @@
             this._triggerShake(6.5, 0.22);
             this.ui.showToast('≋ 引力潮汐脉冲触发 · 全场重力反转！');
             break;
+          case 'wind_enter':
+            if (this.particles.spawnWindGust) this.particles.spawnWindGust(ev.x, ev.y, ev.fx, ev.fy);
+            if (this.audio.playWindWhoosh) this.audio.playWindWhoosh();
+            break;
+          case 'resonance_tick':
+            if (this.audio.playResonanceTick) this.audio.playResonanceTick(ev.remaining);
+            break;
+          case 'gate_close':
+            if (this.audio.playGateClose) this.audio.playGateClose();
+            this._triggerShake(2.2, 0.1);
+            break;
           case 'boss_awaken':
             this.audio.playPulseWave();
             this._triggerShake(5.5, 0.25);
-            this.ui.showToast(`☠ 警报：${ev.name} 已苏醒！引爆 3 座金色过载节点！`, 'danger');
+            this.ui.showToast(`☠ 警报：${ev.name} 已苏醒！引爆 ${ev.maxHp || 3} 座金色过载节点！`, 'danger');
             break;
-          case 'boss_hit':
-            this.particles.spawnBossExplosion(ev.nodeX, ev.nodeY, false);
-            this.particles.spawnBossExplosion(ev.x, ev.y, false);
+          case 'boss_hit': {
+            const bShort = String(ev.bossName || 'BOSS').split('//')[0].trim();
+            this.particles.spawnBossExplosion(ev.nodeX, ev.nodeY, false, ev.bossName);
+            this.particles.spawnBossExplosion(ev.x, ev.y, false, ev.bossName);
             this.audio.playBossHit();
             this.screenFlash = 0.9;
             this.chromaticFlash = 0.9;
             this.hitStopTimer = Math.max(this.hitStopTimer, 0.055);
             this._triggerShake(8.0, 0.28);
-            this.ui.showToast(`⚡ 过载节点引爆！AEGIS-IX 剩余核心：${ev.hpLeft} / ${ev.maxHp}`);
+            this.ui.showToast(`⚡ 过载节点引爆！${bShort} 剩余核心：${ev.hpLeft} / ${ev.maxHp}`);
             break;
-          case 'boss_defeat':
-            this.particles.spawnBossExplosion(ev.nodeX, ev.nodeY, false);
-            this.particles.spawnBossExplosion(ev.x, ev.y, true);
+          }
+          case 'boss_defeat': {
+            const bShort = String(ev.bossName || 'BOSS').split('//')[0].trim();
+            this.particles.spawnBossExplosion(ev.nodeX, ev.nodeY, false, ev.bossName);
+            this.particles.spawnBossExplosion(ev.x, ev.y, true, ev.bossName);
             this.audio.playBossDefeat();
             this.screenFlash = 1.0;
             this.chromaticFlash = 1.0;
             this.hitStopTimer = Math.max(this.hitStopTimer, 0.075);
             this._triggerShake(11.0, 0.42);
-            this.ui.showToast('🏆 AEGIS-IX 已被彻底瓦解！终极能源门已开启！');
+            this.ui.showToast(`🏆 ${bShort} 已被彻底瓦解！终极能源门已开启！`);
             break;
+          }
           case 'death':
             this.world.deaths += 1;
             this.particles.spawnDeath(ev.x, ev.y);
@@ -1590,10 +1630,10 @@
           this._launchBossRushStage(br.stageIdx);
           return;
         }
-        const combinedRank = br.totalDeaths === 0 && br.totalTime <= 75 ? 'S' : br.totalDeaths <= 3 ? 'A' : br.totalDeaths <= 7 ? 'B' : 'C';
+        const combinedRank = br.totalDeaths === 0 && br.totalTime <= 115 ? 'S' : br.totalDeaths <= 4 ? 'A' : br.totalDeaths <= 9 ? 'B' : 'C';
         const rushResult = {
           levelId: 999,
-          levelName: 'Boss 连战 · AEGIS-IX + SINGULARITY-Ω',
+          levelName: 'Boss 连战 · AEGIS-IX + SINGULARITY-Ω + HYPERION-Σ',
           score: br.totalScore,
           time: br.totalTime,
           deaths: br.totalDeaths,
@@ -1605,7 +1645,7 @@
           rank: combinedRank,
         };
         const { isNewBest } = this.storage.recordBossRushRun(rushResult.score, rushResult.time, rushResult.deaths);
-        this._grantSeasonXp(120, 'boss_rush');
+        this._grantSeasonXp(150, 'boss_rush');
         this.ui.showLevelComplete(rushResult, isNewBest, false, false);
         return;
       }
@@ -1769,6 +1809,8 @@
       if (result.levelId === 10) this.unlockAchievement('boss_slayer');
       if (result.levelId === 11) this.unlockAchievement('phase_walker');
       if (result.levelId === 13) this.unlockAchievement('omega_ascendant');
+      if (result.levelId === 14) this.unlockAchievement('wind_surfer');
+      if (result.levelId === 16) this.unlockAchievement('hyperion_breaker');
       if (result.deaths === 0) this.unlockAchievement('flawless_run');
       if (result.rank === 'S') this.unlockAchievement('s_rank_master');
       const totalRelics = this.storage.getTotalRelics();

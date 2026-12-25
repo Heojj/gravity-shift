@@ -231,6 +231,17 @@
       unlockText: '完成任意 1 次「每周工坊挑战赛」通关即可永久解锁',
       isUnlocked: (st) => (st.weeklyWorkshopClears || 0) >= 1,
     },
+    {
+      id: 'pioneer_cyan',
+      name: '星穹先驱',
+      swatch: ['#38bdf8', '#fde047'],
+      accentNormal: '#38bdf8',
+      accentInvert: '#facc15',
+      trailNormal: '#7dd3fc',
+      trailInvert: '#fef08a',
+      unlockText: '注册/登录云端探索者账号即可免费永久解锁',
+      isUnlocked: (st) => Boolean(st && st.hasAccount),
+    },
   ];
 
   // Unlockable Gravity-Flip Particle VFX Styles
@@ -359,7 +370,21 @@
     if (account && account.getPkHistory) {
       pkWins = account.getPkHistory().filter((h) => h.outcome === 'WIN').length;
     }
-    return { clearedLevels, sRanks, relics, achievements, endlessMeters, pkWins, seasonXp, seasonLevel, weeklyWorkshopClears };
+    const hasAccount = Boolean(
+      account && typeof account.getCurrentUser === 'function' && account.getCurrentUser()
+    );
+    return {
+      clearedLevels,
+      sRanks,
+      relics,
+      achievements,
+      endlessMeters,
+      pkWins,
+      seasonXp,
+      seasonLevel,
+      weeklyWorkshopClears,
+      hasAccount,
+    };
   }
 
   function getColors(charDef, gravityDir, paintId) {

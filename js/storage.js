@@ -120,6 +120,9 @@
           clears: Math.max(curB.clears, Number(blob.bossRush.clears) || 0),
         };
       }
+      if (blob.loginBonusClaimed) {
+        this.data.loginBonusClaimed = true;
+      }
       if (blob.weeklyWorkshop && typeof blob.weeklyWorkshop === 'object') {
         const curW = this.getWeeklyWorkshopStats();
         const mergedWeeks = Object.assign({}, curW.weeks || {});

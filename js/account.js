@@ -5,6 +5,34 @@
   const ACCOUNTS_KEY = 'gravity_shift_accounts_v1';
   const SESSION_KEY = 'gravity_shift_session_v1';
   const CLOUD_SESSION_KEY = 'gravity_shift_cloud_session_v1';
+  const QUICK_SECRET_KEY = 'gravity_shift_quick_secret_v1';
+
+  const CALLSIGN_PREFIXES = [
+    '星穹行者',
+    '量子疾风',
+    '脉冲游侠',
+    '零界先驱',
+    '相位跃迁',
+    '奇点猎手',
+    '星轨脉冲',
+    '风洞行者',
+    'Nova',
+    'Vortex',
+    'Zephyr',
+    'Aether',
+  ];
+
+  function generateRandomCallsign() {
+    const pre = CALLSIGN_PREFIXES[Math.floor(Math.random() * CALLSIGN_PREFIXES.length)];
+    const num = Math.floor(100 + Math.random() * 900);
+    return `${pre}-${num}`.slice(0, 14);
+  }
+
+  function generateAutoSecret() {
+    const partA = Math.random().toString(36).slice(2, 8);
+    const partB = Date.now().toString(36).slice(-4);
+    return ('GS' + partA + partB).slice(0, 14);
+  }
   const PUBLIC_BASE_URL = 'https://heojj.github.io/gravity-shift/';
 
   // Live Supabase Project (Publishable key — safe for public frontend; protected by RLS & private_auth schema)
@@ -325,6 +353,40 @@
         const local = this.register(username, password, avatarIndex);
         return { user: local, saveBlob: null, isCloud: false };
       }
+    }
+
+    // ---- 3-Second Passwordless Quick-Claim Registration (auto-generates strong local secret & avoids name collisions) ----
+    async quickRegisterAsync(username, avatarIndex) {
+      let cleanName = String(username || '').trim().slice(0, 14);
+      if (cleanName.length < 2) cleanName = generateRandomCallsign();
+      const autoSecret = generateAutoSecret();
+      const av = Number(avatarIndex) || 0;
+      let res;
+      try {
+        res = await this.registerAsync(cleanName, autoSecret, av);
+      } catch (err) {
+        const msg = String((err && err.message) || '');
+        if (err && err.isRemoteApiError && /已存在|已被占用|duplicate|exists|taken/i.test(msg)) {
+          const suffix = String(Math.floor(10 + Math.random() * 90));
+          const retryName = (cleanName.slice(0, 11) + '-' + suffix).slice(0, 14);
+          res = await this.registerAsync(retryName, autoSecret, av);
+        } else {
+          throw err;
+        }
+      }
+      this._writeJson(QUICK_SECRET_KEY, {
+        username: res.user.username,
+        friendCode: res.user.friendCode,
+        secret: autoSecret,
+      });
+      return Object.assign({ quickSecret: autoSecret }, res);
+    }
+
+    getQuickRecoveryInfo() {
+      const info = this._readJson(QUICK_SECRET_KEY, null);
+      if (!info || !this.currentUser) return null;
+      if (info.friendCode !== this.currentUser.friendCode) return null;
+      return info;
     }
 
     async loginAsync(username, password) {
@@ -905,6 +967,8 @@
   GS.AccountManager = AccountManager;
   GS.AccountCodec = {
     AVATARS,
+    generateRandomCallsign,
+    generateAutoSecret,
     encodeFriendCard,
     decodeFriendCard,
     encodePkChallenge,

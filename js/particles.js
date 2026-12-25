@@ -190,8 +190,9 @@
       });
     }
 
-    spawnBossExplosion(x, y, isFinal) {
+    spawnBossExplosion(x, y, isFinal, bossName) {
       const col = isFinal ? '#fbbf24' : '#ff2a6d';
+      const shortName = String(bossName || 'AEGIS-IX').split('//')[0].trim();
       this.rings.push({
         x,
         y,
@@ -223,11 +224,33 @@
       this.popups.push({
         x,
         y: y - 24,
-        text: isFinal ? 'AEGIS-IX 核心瓦解！' : '过载节点引爆 · 核心受损!',
+        text: isFinal ? `${shortName} 核心瓦解！` : '过载节点引爆 · 核心受损!',
         color: isFinal ? '#fde047' : '#fda4af',
         life: 1.5,
         maxLife: 1.5,
       });
+    }
+
+    spawnWindGust(x, y, fx, fy) {
+      const mag = Math.hypot(fx || 0, fy || 0) || 1;
+      const nx = (fx || 0) / mag;
+      const ny = (fy || 0) / mag;
+      for (let i = 0; i < 10; i++) {
+        const spd = 110 + Math.random() * 140;
+        this._pushParticle({
+          x: x + (Math.random() - 0.5) * 26,
+          y: y + (Math.random() - 0.5) * 26,
+          vx: nx * spd + (Math.random() - 0.5) * 35,
+          vy: ny * spd + (Math.random() - 0.5) * 35,
+          size: 2 + Math.random() * 2.2,
+          color: i % 2 === 0 ? '#38bdf8' : '#a5f3fc',
+          life: 0.25 + Math.random() * 0.22,
+          maxLife: 0.47,
+          drag: 1.8,
+          gravity: 0,
+          shape: 'streak',
+        });
+      }
     }
 
     spawnJump(x, y, gravityDir) {
