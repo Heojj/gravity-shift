@@ -1252,6 +1252,17 @@ body {
   transform: translateY(-1px);
 }
 
+.menu-icon-btn.is-share {
+  color: #67e8f9;
+  border-color: rgba(0, 229, 255, 0.45);
+  background: linear-gradient(135deg, rgba(0, 229, 255, 0.16), rgba(168, 85, 247, 0.14));
+}
+
+.menu-icon-btn.is-share:hover {
+  border-color: rgba(103, 232, 249, 0.95);
+  box-shadow: 0 0 20px rgba(0, 229, 255, 0.42);
+}
+
 .menu-layout {
   max-width: 472px;
   width: 100%;

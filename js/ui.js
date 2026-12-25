@@ -296,6 +296,7 @@
         this.els.workshopSortSelect.addEventListener('change', () => this._loadWorkshopPlaza());
       }
       click('btn-achievements', () => this.openAchievements());
+      click('btn-share-game', () => this._shareGameInvite());
       click('btn-help', () => this.openModal(this.els.modalHelp));
       click('btn-settings', () => {
         this._syncSettingsUI();
@@ -579,10 +580,12 @@
         const code = GS.Social.encodeChallengeCard(this.game.lastChallengeEntry);
         const url = GS.Social.buildShareUrl('rival', code);
         const text = `【GRAVITY SHIFT · 零界引力】我刚刚在 ${this.game.lastChallengeEntry.mode} 打出了 ${this.game.lastChallengeEntry.score} 分（${this.game.lastChallengeEntry.metric}），敢来破我的纪录吗？\n直达挑战：${url}\n或复制战绩码：${code}`;
-        if (navigator.clipboard && navigator.clipboard.writeText) {
-          navigator.clipboard.writeText(text).catch(() => {});
-        }
-        this.showToast('战绩挑战链接与挑战码已复制！直接发给好友即可');
+        this._shareTextOrNative({
+          title: 'GRAVITY SHIFT · 零界引力 战绩挑战',
+          text,
+          url,
+          toastText: '战绩挑战链接与挑战码已复制！直接发给好友即可',
+        });
       };
       click('btn-complete-share', shareLastRun);
       click('btn-fail-share', shareLastRun);
@@ -3262,6 +3265,48 @@
       }
       if (this.els.btnFailShare) this.els.btnFailShare.style.display = 'none';
       if (this.els.modalFailed) this.els.modalFailed.classList.add('is-open');
+    }
+
+    _shareTextOrNative({ title, text, url, toastText }) {
+      const fallbackCopy = () => {
+        if (navigator.clipboard && navigator.clipboard.writeText) {
+          navigator.clipboard.writeText(text).catch(() => {});
+        }
+        this.showToast(toastText || '分享链接与推荐语已复制，快发给好友一起玩！');
+      };
+      if (typeof navigator !== 'undefined' && typeof navigator.share === 'function') {
+        navigator
+          .share({
+            title: title || 'GRAVITY SHIFT · 零界引力',
+            text,
+            url,
+          })
+          .then(() => {
+            this.showToast('感谢分享！好友点开链接即可免安装开玩');
+          })
+          .catch((err) => {
+            if (err && err.name === 'AbortError') return;
+            fallbackCopy();
+          });
+        return;
+      }
+      fallbackCopy();
+    }
+
+    _shareGameInvite() {
+      if (!GS.Social || !GS.Social.buildInviteMessage) return;
+      const user = this.game && this.game.account ? this.game.account.getCurrentUser() : null;
+      const payload = GS.Social.buildInviteMessage(user);
+      const toastText =
+        user && user.friendCode
+          ? `🔗 游戏直玩链接与你的好友码 (${user.friendCode}) 已复制！发给好友秒开玩`
+          : '🔗 游戏直玩链接与推荐语已复制！快发到群里拉好友一起冲榜';
+      this._shareTextOrNative({
+        title: payload.title,
+        text: payload.text,
+        url: payload.url,
+        toastText,
+      });
     }
   }
 

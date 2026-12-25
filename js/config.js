@@ -215,10 +215,10 @@
     ],
   };
 
-  GS.APP_VERSION = '2.9.6';
+  GS.APP_VERSION = '2.9.7';
   GS.APP_VERSIONS = {
-    desktop: '2.9.6',
-    mobile: '2.9.6',
+    desktop: '2.9.7',
+    mobile: '2.9.7',
   };
 
   // Strict semantic version comparison: returns >0 if a > b, 0 if equal, <0 if a < b
@@ -295,6 +295,14 @@
   };
 
   GS.RELEASE_NOTES = [
+    {
+      version: '2.9.7',
+      tag: 'SECTOR 11 PHASE RIFT SMOOTHING FIX',
+      highlights: [
+        '优化第 11 关（SECTOR 11 · 相位觉醒）35% 处高墙与紫色相位块通道间隙（32px → 72px）：反转重力贴上紫板底面即可丝滑跨过高墙，同时保留绕左侧高飞摘取隐藏核心路线',
+        '修复该处全息交互提示牌被青色相位块遮挡的问题，提示文字移至上方空白区清晰可读',
+      ],
+    },
     {
       version: '2.9.6',
       tag: 'LIVE SPECTATE · WEEKLY WORKSHOP CHALLENGE · SOLAR CHAMPION PAINT',

@@ -136,7 +136,22 @@
     return `${PUBLIC_BASE_URL}?${paramName}=${encodeURIComponent(code)}`;
   }
 
+  function buildInviteMessage(accountUser) {
+    const hasFriend = accountUser && accountUser.friendCode;
+    const url = hasFriend ? buildShareUrl('friend', accountUser.friendCode) : PUBLIC_BASE_URL;
+    const name = accountUser && accountUser.username ? accountUser.username : '探索者';
+    const text = hasFriend
+      ? `【GRAVITY SHIFT · 零界引力】${name} 邀请你来玩超爽科幻反重力闯关！13大关卡 + 实时同屏竞速 + 创意工坊，浏览器免安装即点即玩：\n${url}\n（好友码：${accountUser.friendCode}）`
+      : `【GRAVITY SHIFT · 零界引力】免费科幻反重力平台跳跃游戏！一键反转天地，13大关卡 + 实时联机竞速 + 创意工坊，电脑/手机浏览器即点即玩：\n${url}`;
+    return {
+      title: 'GRAVITY SHIFT · 零界引力',
+      text,
+      url,
+    };
+  }
+
   GS.Social = {
+    PUBLIC_BASE_URL,
     createSeededRng,
     getTodayDateKey,
     encodeChallengeCard,
@@ -145,5 +160,6 @@
     TIERS,
     computeTier,
     buildShareUrl,
+    buildInviteMessage,
   };
 })(typeof window !== 'undefined' ? window : globalThis);

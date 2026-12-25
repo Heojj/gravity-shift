@@ -8,11 +8,49 @@
   <meta name="apple-mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
   <meta name="apple-mobile-web-app-title" content="零界引力" />
+  <meta name="description" content="GRAVITY SHIFT · 零界引力 — 免费科幻反重力 2D 平台跳跃游戏。一键反转天地穿梭激光防线，包含 13 大主线关卡与双 Boss 决战、无尽奔袭、实时同屏联机竞速、创意工坊与每周挑战赛，电脑手机浏览器即点即玩！" />
+  <meta name="keywords" content="GRAVITY SHIFT,零界引力,反重力游戏,科幻平台跳跃,HTML5小游戏,在线联机竞速,独立游戏,创意工坊,免费网页游戏,Anti-Gravity Platformer" />
+  <meta name="author" content="Heojj" />
+  <link rel="canonical" href="https://heojj.github.io/gravity-shift/" />
+  <meta property="og:type" content="website" />
+  <meta property="og:locale" content="zh_CN" />
+  <meta property="og:site_name" content="GRAVITY SHIFT · 零界引力" />
+  <meta property="og:title" content="GRAVITY SHIFT · 零界引力 — 免费科幻反重力平台跳跃游戏" />
+  <meta property="og:description" content="一键反转重力穿梭激光防线！13大关卡 + 双Boss战 + 实时同屏竞速 + 创意工坊周赛，电脑与手机浏览器免安装即点即玩。" />
+  <meta property="og:url" content="https://heojj.github.io/gravity-shift/" />
+  <meta property="og:image" content="https://heojj.github.io/gravity-shift/icons/og-cover.png" />
+  <meta property="og:image:width" content="1200" />
+  <meta property="og:image:height" content="630" />
+  <meta property="og:image:alt" content="GRAVITY SHIFT · 零界引力 科幻反重力平台跳跃游戏封面" />
+  <meta name="twitter:card" content="summary_large_image" />
+  <meta name="twitter:title" content="GRAVITY SHIFT · 零界引力 — Sci-Fi Anti-Gravity Platformer" />
+  <meta name="twitter:description" content="Flip gravity in mid-air, dodge lasers, race friends live, and build stages in the Workshop. Play free right in your browser!" />
+  <meta name="twitter:image" content="https://heojj.github.io/gravity-shift/icons/og-cover.png" />
   <link rel="manifest" href="manifest.webmanifest" />
   <link rel="icon" type="image/png" sizes="192x192" href="icons/icon-192.png" />
   <link rel="apple-touch-icon" href="icons/icon-192.png" />
-  <title>GRAVITY SHIFT · 零界引力</title>
-  <link rel="stylesheet" href="styles/main.css?v=2.9.6" />
+  <title>GRAVITY SHIFT · 零界引力 | 免费科幻反重力平台跳跃游戏</title>
+  <script type="application/ld+json">
+  {
+    "@context": "https://schema.org",
+    "@type": "VideoGame",
+    "name": "GRAVITY SHIFT · 零界引力",
+    "alternateName": "GRAVITY SHIFT",
+    "description": "免费科幻反重力 2D 平台跳跃独立游戏，支持一键反转重力、13大关卡、双 Boss 战、实时联机竞速、创意工坊与每周挑战赛。",
+    "genre": ["Platformer", "Action", "Sci-Fi", "Indie"],
+    "playMode": ["SinglePlayer", "MultiPlayer"],
+    "applicationCategory": "Game",
+    "operatingSystem": "Web Browser, Windows, Android",
+    "url": "https://heojj.github.io/gravity-shift/",
+    "image": "https://heojj.github.io/gravity-shift/icons/og-cover.png",
+    "offers": {
+      "@type": "Offer",
+      "price": "0",
+      "priceCurrency": "CNY"
+    }
+  }
+  </script>
+  <link rel="stylesheet" href="styles/main.css?v=2.9.7" />
 </head>
 <body>
   <div id="app" class="app-shell">
@@ -113,6 +151,7 @@
     <section id="screen-menu" class="overlay menu-overlay is-open" aria-label="游戏主菜单">
       <!-- Top-Right Utility Icons + Player Profile Pill -->
       <div class="menu-topbar-right">
+        <button id="btn-share-game" class="menu-icon-btn is-share" type="button" title="分享游戏 / 邀请好友即点即玩" aria-label="分享游戏">↗</button>
         <button id="btn-settings" class="menu-icon-btn" type="button" title="系统设置" aria-label="系统设置">⚙</button>
         <button id="btn-help" class="menu-icon-btn" type="button" title="操作说明" aria-label="操作说明">?</button>
         <button id="menu-account-pill" class="account-pill" type="button" title="点击打开账号中心与好友 PK 大厅">
@@ -141,7 +180,7 @@
             <button id="btn-apply-update" class="btn btn-gold btn-sm" type="button">🚀 立即更新</button>
           </div>
 
-          <div id="menu-brand-badge" class="brand-badge">EXPERIMENTAL FACILITY // DESKTOP · v2.9.6</div>
+          <div id="menu-brand-badge" class="brand-badge">EXPERIMENTAL FACILITY // DESKTOP · v2.9.7</div>
           <h1 class="game-logo">
             <span class="logo-top">GRAVITY</span>
             <span class="logo-bottom">SHIFT</span>
@@ -151,7 +190,7 @@
           <button id="menu-live-strip" class="menu-live-strip" type="button" title="点击打开实时更新与新推送中心">
             <span class="live-pulse-dot" aria-hidden="true"></span>
             <span id="menu-live-tag" class="live-strip-tag">实时推送</span>
-            <span id="menu-live-text" class="live-strip-text">v2.9.6 已实装 · 实时观战 · 每周工坊挑战赛 · 周赛耀金涂装</span>
+            <span id="menu-live-text" class="live-strip-text">v2.9.7 已实装 · 实时观战 · 每周工坊挑战赛 · 周赛耀金涂装</span>
             <span class="live-strip-more">详情 ▸</span>
           </button>
 
@@ -239,7 +278,7 @@
         <div class="modal-body">
         <div class="updates-status-bar">
           <div>
-            <strong id="updates-ver-status">当前运行版本：v2.9.6</strong>
+            <strong id="updates-ver-status">当前运行版本：v2.9.7</strong>
             <small id="updates-check-time" class="help-note" style="margin:2px 0 0">自动实时监听云端更新与推送中</small>
           </div>
           <div style="display:flex;gap:8px;flex-wrap:wrap">
@@ -1145,24 +1184,24 @@
   </div>
 
   <!-- Modular scripts (compatible with both HTTP server and direct file:// launch) -->
-  <script defer src="js/config.js?v=2.9.6"></script>
-  <script defer src="js/social.js?v=2.9.6"></script>
-  <script defer src="js/missions.js?v=2.9.6"></script>
-  <script defer src="js/account.js?v=2.9.6"></script>
-  <script defer src="js/storage.js?v=2.9.6"></script>
-  <script defer src="js/audio.js?v=2.9.6"></script>
-  <script defer src="js/input.js?v=2.9.6"></script>
-  <script defer src="js/particles.js?v=2.9.6"></script>
-  <script defer src="js/physics.js?v=2.9.6"></script>
-  <script defer src="js/levels.js?v=2.9.6"></script>
-  <script defer src="js/endless.js?v=2.9.6"></script>
-  <script defer src="js/editor.js?v=2.9.6"></script>
-  <script defer src="js/characters.js?v=2.9.6"></script>
-  <script defer src="js/realtime.js?v=2.9.6"></script>
-  <script defer src="js/poster.js?v=2.9.6"></script>
-  <script defer src="js/renderer.js?v=2.9.6"></script>
-  <script defer src="js/ui.js?v=2.9.6"></script>
-  <script defer src="js/game.js?v=2.9.6"></script>
-  <script defer src="js/main.js?v=2.9.6"></script>
+  <script defer src="js/config.js?v=2.9.7"></script>
+  <script defer src="js/social.js?v=2.9.7"></script>
+  <script defer src="js/missions.js?v=2.9.7"></script>
+  <script defer src="js/account.js?v=2.9.7"></script>
+  <script defer src="js/storage.js?v=2.9.7"></script>
+  <script defer src="js/audio.js?v=2.9.7"></script>
+  <script defer src="js/input.js?v=2.9.7"></script>
+  <script defer src="js/particles.js?v=2.9.7"></script>
+  <script defer src="js/physics.js?v=2.9.7"></script>
+  <script defer src="js/levels.js?v=2.9.7"></script>
+  <script defer src="js/endless.js?v=2.9.7"></script>
+  <script defer src="js/editor.js?v=2.9.7"></script>
+  <script defer src="js/characters.js?v=2.9.7"></script>
+  <script defer src="js/realtime.js?v=2.9.7"></script>
+  <script defer src="js/poster.js?v=2.9.7"></script>
+  <script defer src="js/renderer.js?v=2.9.7"></script>
+  <script defer src="js/ui.js?v=2.9.7"></script>
+  <script defer src="js/game.js?v=2.9.7"></script>
+  <script defer src="js/main.js?v=2.9.7"></script>
 </body>
 </html>
