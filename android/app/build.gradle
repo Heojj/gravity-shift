@@ -10,8 +10,8 @@ android {
         applicationId "com.gravityshift.app"
         minSdk 23
         targetSdk 34
-        versionCode 325
-        versionName "3.2.5"
+        versionCode 330
+        versionName "3.3.0"
     }
 
     buildTypes {
