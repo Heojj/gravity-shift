@@ -291,10 +291,10 @@
     ],
   };
 
-  GS.APP_VERSION = '3.6.1';
+  GS.APP_VERSION = '3.7.0';
   GS.APP_VERSIONS = {
-    desktop: '3.6.1',
-    mobile: '3.6.1',
+    desktop: '3.7.0',
+    mobile: '3.7.0',
   };
 
   // v3.2.0 Optional Hardcore Mutators (stacked multiplier capped at x2.00)
@@ -451,6 +451,15 @@
   };
 
   GS.RELEASE_NOTES = [
+    {
+      version: '3.7.0',
+      tag: 'ENDLESS 2.0 ROGUELITE CHIPS · 12 BUILD UPGRADES · CH6 CHRONO PRISM CHUNK',
+      highlights: [
+        '无尽奔袭 & 每日挑战全面进化为「无尽 2.0 · 量子芯片肉鸽构筑」：每突破 2 个舱段触发波次升级，从 12 款稀有/史诗/传说芯片中三选一强化（支持快捷键 1/2/3 与触屏点击）',
+        '涵盖多重引力折跃、广域晶体磁吸、应急量子护盾再充能、超频推进、时序减震、净化墙阻尼波、引力冲量加速等 12 种构筑流派，每日挑战同种子公平抽卡',
+        '无尽舱段池扩充至 16 套（新增第六章时停力场+旋转棱镜舱段），新增 2 枚高难荣誉勋章「量子构筑师」与「无尽星域主宰」（总计 29 枚）',
+      ],
+    },
     {
       version: '3.6.1',
       tag: 'UNIFIED MULTIPLAYER ENTRY · 3-MODE VISUAL PICKER CARDS',
