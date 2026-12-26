@@ -452,6 +452,40 @@
 
   GS.RELEASE_NOTES = [
     {
+      version: '3.5.5',
+      tag: 'CHAPTER 6 AUDIO · CHRONO STASIS FX · OFFICIAL WORKSHOP MAPS · UI POLISH',
+      highlights: [
+        '音频全面升级：修复 CHRONOS-∞ 终极 Boss BGM 映射，新增第六章「虚空棱镜」空灵时序曲与「CHRONOS-∞」钟摆合成器 Boss 战原声，踏入时停力场实时触发低通滤波与时空伸缩音效',
+        '主菜单新增「🤝 双人协作 · 双核共鸣」一键直达入口，并彻底优化桌面 901–1540px 底部导航栏与战绩统计卡防重叠排版',
+        '创意工坊上架 3 张官方第六章示范地图（时停裂隙·棱镜穿越 / 双镜折跃·时序神殿 / 永恒回廊·共振时停），全服精选图库扩充至 14 张',
+      ],
+    },
+    {
+      version: '3.5.0',
+      tag: 'REALTIME 2-4P CO-OP SYNC · QUANTUM AID PULSE · CO-OP LINK TRAIL',
+      highlights: [
+        '实时联机大厅新增第 3 种模式「双核共鸣协作（COOP）」：任意队友触发共振开关全队同步开启激光闸门，共享团队晶体池',
+        '全新「量子援护脉冲 [E]」：拾取 3 枚晶体可一键为全队恢复护盾、补满空中反转并触发团队协同加分与 S+/S/A/B 团队战报',
+        '新增双螺旋动态拖尾「双核共鸣带」与荣誉勋章「双核共鸣师」，同步接入云端协作次数持久化',
+      ],
+    },
+    {
+      version: '3.4.0',
+      tag: 'CHAPTER 6 VOID PRISM (SECTORS 17-19) · CHRONOS-∞ BOSS · 4-BOSS RUSH',
+      highlights: [
+        '全新第六章「虚空棱镜」（SECTOR 17–19）开放：引入时停力场（机关 0.36× 慢放）与多臂旋转折射棱镜激光，迎战 6 节点终极 Boss「CHRONOS-∞」',
+        'Boss Rush 全面升级为 4 核连战（AEGIS-IX → SINGULARITY-Ω → HYPERION-Σ → CHRONOS-∞），工坊 4.5 新增 N（时停力场）与 E（棱镜激光）画笔',
+      ],
+    },
+    {
+      version: '3.3.0',
+      tag: 'SEASON 2 SUPERNOVA PASS (LV.20) · WEEKLY OPS · SOLARIS-V MECH',
+      highlights: [
+        '免费赛季通行证升级至 S2「超新星纪元」Lv.20，新增 ISO 周常战术任务与 5 款赛季限定涂装/拖尾/反转特效',
+        '第 9 台隐藏机甲「SOLARIS-V 超新星行者」上线：专属特性「超新星冲量」让每次重力反转自动爆发前向冲刺',
+      ],
+    },
+    {
       version: '3.2.5',
       tag: 'PWA INSTALL BANNER · v3.x HD COVERS · ITCH.IO DISTRIBUTION PACK',
       highlights: [
