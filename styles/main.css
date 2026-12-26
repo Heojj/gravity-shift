@@ -446,6 +446,123 @@ body {
   font-variant-numeric: tabular-nums;
 }
 
+.live-entry-wrap {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+
+.live-mode-picker {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 10px;
+}
+
+.live-mode-card {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 6px;
+  padding: 12px 13px;
+  border-radius: 13px;
+  border: 1px solid rgba(148, 163, 184, 0.22);
+  background: rgba(10, 18, 36, 0.78);
+  color: #cbd5e1;
+  text-align: left;
+  font: inherit;
+  cursor: pointer;
+  transition: transform 0.2s ease, border-color 0.2s ease, background 0.2s ease, box-shadow 0.2s ease;
+}
+
+.live-mode-card:hover {
+  transform: translateY(-2px);
+  border-color: rgba(56, 189, 248, 0.55);
+  background: rgba(14, 28, 54, 0.9);
+}
+
+.live-mode-card.is-active {
+  border-color: rgba(0, 229, 255, 0.78);
+  background: linear-gradient(135deg, rgba(0, 229, 255, 0.16), rgba(56, 189, 248, 0.08));
+  color: #f8fafc;
+  box-shadow: 0 0 0 1px rgba(0, 229, 255, 0.22), 0 8px 22px rgba(0, 229, 255, 0.16);
+}
+
+.live-mode-card.is-coop.is-active {
+  border-color: rgba(52, 211, 153, 0.82);
+  background: linear-gradient(135deg, rgba(16, 185, 129, 0.2), rgba(6, 182, 212, 0.12));
+  box-shadow: 0 0 0 1px rgba(52, 211, 153, 0.24), 0 8px 22px rgba(16, 185, 129, 0.2);
+}
+
+.live-mode-card.is-royale.is-active {
+  border-color: rgba(251, 113, 133, 0.82);
+  background: linear-gradient(135deg, rgba(244, 63, 94, 0.2), rgba(168, 85, 247, 0.12));
+  box-shadow: 0 0 0 1px rgba(251, 113, 133, 0.24), 0 8px 22px rgba(244, 63, 94, 0.18);
+}
+
+.live-mode-head {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  width: 100%;
+}
+
+.live-mode-ico {
+  font-size: 16px;
+  line-height: 1;
+}
+
+.live-mode-card strong {
+  font-size: 13.5px;
+  font-weight: 800;
+  color: #f8fafc;
+}
+
+.live-mode-hot {
+  margin-left: auto;
+  padding: 1px 7px;
+  border-radius: 999px;
+  font-size: 10px;
+  font-weight: 800;
+  color: #031410;
+  background: linear-gradient(90deg, #34d399, #facc15);
+}
+
+.live-mode-card small {
+  font-size: 11.5px;
+  line-height: 1.45;
+  color: #94a3b8;
+}
+
+.live-mode-card.is-active small {
+  color: #e2e8f0;
+}
+
+#btn-live-create.is-mode-coop {
+  background: linear-gradient(100deg, #10b981, #06b6d4);
+  color: #031514;
+  border-color: rgba(52, 211, 153, 0.7);
+  box-shadow: 0 6px 20px rgba(16, 185, 129, 0.34);
+}
+
+#btn-live-create.is-mode-royale {
+  background: linear-gradient(100deg, #f43f5e, #a855f7);
+  color: #ffffff;
+  border-color: rgba(251, 113, 133, 0.7);
+  box-shadow: 0 6px 20px rgba(244, 63, 94, 0.34);
+}
+
+.btn-mode-live .mode-live-tag {
+  margin-left: 2px;
+  padding: 1px 6px;
+  border-radius: 999px;
+  font-size: 10px;
+  font-weight: 800;
+  letter-spacing: 0.02em;
+  color: #6ee7b7;
+  background: rgba(16, 185, 129, 0.16);
+  border: 1px solid rgba(52, 211, 153, 0.45);
+}
+
 .live-entry-grid {
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(260px, 1fr));
@@ -4164,6 +4281,7 @@ kbd {
   }
 
   /* Modal inner grids adapt cleanly to narrow phone viewports */
+  .live-mode-picker,
   .help-grid,
   .records-summary,
   .live-entry-grid,
@@ -4933,4 +5051,163 @@ kbd {
   padding: 5px 10px !important;
   font-size: 11.5px !important;
   white-space: nowrap;
+}
+
+/* v3.7.0 Endless 2.0 Roguelite Quantum Chip Draft & HUD */
+.hud-chips-chip {
+  border-color: rgba(168, 85, 247, 0.45);
+  background: rgba(88, 28, 135, 0.34);
+  color: #e9d5ff;
+}
+
+.chip-draft-card {
+  max-width: 780px;
+}
+
+.chip-draft-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 14px;
+}
+
+.chip-card {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  text-align: center;
+  gap: 8px;
+  padding: 18px 14px;
+  border-radius: 16px;
+  background: rgba(10, 20, 42, 0.88);
+  border: 1.5px solid rgba(56, 189, 248, 0.36);
+  color: #f8fafc;
+  font: inherit;
+  cursor: pointer;
+  transition: transform 0.2s ease, border-color 0.2s ease, box-shadow 0.2s ease, background 0.2s ease;
+}
+
+.chip-card:hover {
+  transform: translateY(-4px);
+  background: rgba(14, 28, 58, 0.96);
+  box-shadow: 0 10px 28px rgba(0, 229, 255, 0.22);
+}
+
+.chip-card.is-epic {
+  border-color: rgba(192, 132, 252, 0.52);
+}
+
+.chip-card.is-epic:hover {
+  box-shadow: 0 10px 28px rgba(168, 85, 247, 0.3);
+}
+
+.chip-card.is-legendary {
+  border-color: rgba(251, 191, 36, 0.65);
+  background: linear-gradient(180deg, rgba(42, 28, 10, 0.86), rgba(12, 20, 40, 0.94));
+}
+
+.chip-card.is-legendary:hover {
+  box-shadow: 0 10px 30px rgba(251, 191, 36, 0.34);
+}
+
+.chip-card-top {
+  width: 100%;
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+}
+
+.chip-key-badge {
+  font-size: 11px;
+  font-weight: 800;
+  color: #94a3b8;
+  font-family: ui-monospace, Consolas, monospace;
+}
+
+.chip-rarity-tag {
+  font-size: 10.5px;
+  font-weight: 800;
+  padding: 2px 8px;
+  border-radius: 999px;
+  background: rgba(56, 189, 248, 0.18);
+  color: #7dd3fc;
+}
+
+.chip-rarity-tag.is-epic {
+  background: rgba(168, 85, 247, 0.22);
+  color: #e9d5ff;
+}
+
+.chip-rarity-tag.is-legendary {
+  background: rgba(245, 158, 11, 0.24);
+  color: #fde68a;
+}
+
+.chip-icon {
+  font-size: 34px;
+  line-height: 1.1;
+  margin-top: 2px;
+}
+
+.chip-name {
+  font-size: 15.5px;
+  font-weight: 800;
+  color: #ffffff;
+}
+
+.chip-level {
+  font-size: 11.5px;
+  font-weight: 700;
+  color: #38bdf8;
+}
+
+.chip-desc {
+  margin: 0;
+  font-size: 12px;
+  line-height: 1.5;
+  color: #cbd5e1;
+}
+
+.fail-chips-list {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-top: 6px;
+}
+
+.fail-chip-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 3px 9px;
+  border-radius: 999px;
+  font-size: 11.5px;
+  font-weight: 700;
+  background: rgba(56, 189, 248, 0.16);
+  border: 1px solid rgba(56, 189, 248, 0.36);
+  color: #bae6fd;
+}
+
+.fail-chip-pill.is-epic {
+  background: rgba(168, 85, 247, 0.18);
+  border-color: rgba(192, 132, 252, 0.42);
+  color: #e9d5ff;
+}
+
+.fail-chip-pill.is-legendary {
+  background: rgba(245, 158, 11, 0.2);
+  border-color: rgba(251, 191, 36, 0.5);
+  color: #fde68a;
+}
+
+@media (max-width: 720px) {
+  .chip-draft-grid {
+    grid-template-columns: 1fr;
+    gap: 10px;
+  }
+  .chip-card {
+    padding: 13px 12px;
+  }
+  .chip-icon {
+    font-size: 26px;
+  }
 }

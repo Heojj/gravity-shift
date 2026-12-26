@@ -735,15 +735,53 @@
 
     startEndless() {
       this.mode = 'ENDLESS';
+      this.chipDraftActive = false;
       const world = this.endless.createWorld(null, this._getPhysicsOptions(false));
       this._launchWorld(world.levelDef, world);
     }
 
     startDailyChallenge() {
       this.mode = 'DAILY';
+      this.chipDraftActive = false;
       const today = GS.Social ? GS.Social.getTodayDateKey() : new Date().toISOString().slice(0, 10);
       const world = this.endless.createWorld(today, this._getPhysicsOptions(true));
       this._launchWorld(world.levelDef, world);
+    }
+
+    _openChipDraft(ev) {
+      if (!ev || !Array.isArray(ev.choices) || !ev.choices.length) return;
+      this.chipDraftActive = true;
+      this.state = GS.CONFIG.STATE.PAUSED;
+      this.input.clearAll();
+      this.audio.playRelic();
+      this._applyTouchControlsVisibility();
+      if (this.ui && this.ui.showChipDraftModal) {
+        this.ui.showChipDraftModal(ev.wave, ev.meters, ev.choices, this.world ? this.world.chips : null);
+      }
+    }
+
+    selectRogueliteChip(chipId) {
+      if (!this.world || !this.endless || !this.chipDraftActive) return false;
+      const applied = this.endless.applyChip(this.world, chipId);
+      if (!applied) return false;
+      this.chipDraftActive = false;
+      this.state = GS.CONFIG.STATE.PLAYING;
+      this.input.clearAll();
+      this.accumulator = 0;
+      const p = this.world.player;
+      if (p) {
+        this.particles.spawnRelic(p.x + p.w * 0.5, p.y + p.h * 0.5);
+      }
+      this.audio.playCheckpoint();
+      if (this.ui && this.ui.hideChipDraftModal) this.ui.hideChipDraftModal();
+      this._applyTouchControlsVisibility();
+      if (this.ui && this.ui.showToast) {
+        this.ui.showToast(`${applied.chip.icon} 已装配「${applied.chip.name}」Lv.${applied.level} · Wave ${applied.wave}`);
+      }
+      if (this.world.chips && this.world.chips.owned.length >= 3) {
+        this.unlockAchievement('chip_architect');
+      }
+      return true;
     }
 
     startBossRush() {
@@ -1441,6 +1479,11 @@
             this.hitStopTimer = Math.max(this.hitStopTimer, 0.045);
             this._triggerShake(6.0, 0.2);
             this.ui.showToast('🛡 应急护盾已抵消致命伤害！');
+            break;
+          case 'shield_recharge':
+            this.particles.spawnCheckpoint(ev.x, ev.y);
+            this.audio.playCheckpoint();
+            this.ui.showToast('🛡 量子护盾芯片已自动再充能！');
             break;
           case 'jump':
             this.particles.spawnJump(ev.x, ev.y, ev.gravityDir);
@@ -2185,9 +2228,18 @@
                 const events = GS.PhysicsEngine.step(this.world, this.input, fixedDt);
                 if (this.mode === 'ENDLESS' || this.mode === 'DAILY') {
                   const purgeEv = this.endless.update(this.world, fixedDt);
-                  if (purgeEv) events.push(purgeEv);
+                  if (purgeEv) {
+                    if (purgeEv.type === 'chip_draft') {
+                      this._openChipDraft(purgeEv);
+                      break;
+                    }
+                    events.push(purgeEv);
+                  }
                   if ((this.world.endlessMeters || 0) >= 50) this.unlockAchievement('endless_50');
                   if ((this.world.endlessMeters || 0) >= 150) this.unlockAchievement('endless_150');
+                  if (this.world.chips && this.world.chips.wave >= 5 && (this.world.endlessMeters || 0) >= 200) {
+                    this.unlockAchievement('endless_overlord');
+                  }
                 }
                 this._handlePhysicsEvents(events);
                 if (this.world && this.audio) {

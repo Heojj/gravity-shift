@@ -456,8 +456,9 @@
 
     static addCombo(world, delta) {
       const add = delta === undefined ? 1 : delta;
+      const decayScale = world && world.chips && world.chips.comboDecayScale ? world.chips.comboDecayScale : 1;
       world.combo = (world.combo || 0) + add;
-      world.comboTimer = 3.2;
+      world.comboTimer = 3.2 * decayScale;
       if (world.combo > (world.maxCombo || 0)) world.maxCombo = world.combo;
       if (world.combo >= 12) world.comboMultiplier = 3.0;
       else if (world.combo >= 7) world.comboMultiplier = 2.0;
@@ -614,7 +615,8 @@
       world.chronoActive = inChrono;
       const targetScale = inChrono ? chronoFactor : 1.0;
       world.chronoScale = (world.chronoScale || 1.0) + (targetScale - (world.chronoScale || 1.0)) * Math.min(1, dt * 14);
-      const hazardScale = inChrono ? chronoFactor : 1.0;
+      const chipSlow = world.chips && world.chips.hazardSlow ? world.chips.hazardSlow : 1.0;
+      const hazardScale = (inChrono ? chronoFactor : 1.0) * chipSlow;
       const worldDt = (mut.hyper_speed ? dt * 1.22 : dt) * hazardScale;
       const hazardDt = dt * hazardScale;
       world.time += worldDt;
@@ -947,10 +949,12 @@
         p.coyoteTimer = Math.max(0, p.coyoteTimer - dt);
       }
 
-      // Horizontal movement (KAGE-07 speed perk grants +11% top speed; CHRONO-X grants +45% aerial maneuverability; hyper_speed mutator adds +22%)
+      // Horizontal movement (KAGE-07 speed perk +11%; CHRONO-X +45% air control; hyper_speed +22%; Endless Roguelite chips)
+      const chips = world.chips || null;
       const moveAxis = input.getMoveAxis();
       const hyperMult = mut.hyper_speed ? 1.22 : 1.0;
-      const speedMult = (p.perkId === 'speed' ? 1.11 : 1.0) * hyperMult;
+      const chipSpeedMult = chips && chips.speedBonus ? 1 + chips.speedBonus : 1.0;
+      const speedMult = (p.perkId === 'speed' ? 1.11 : 1.0) * hyperMult * chipSpeedMult;
       const accelMult =
         (p.perkId === 'speed' ? 1.35 : !p.grounded && p.perkId === 'chrono_control' ? 1.45 : 1.0) *
         (mut.hyper_speed ? 1.25 : 1.0);
@@ -984,7 +988,7 @@
         p.grounded = false;
         p.coyoteTimer = 0;
         p.ridingPlatform = null;
-        p.flipCooldown = mut.gravity_lock ? 0.55 : C.FLIP_COOLDOWN;
+        p.flipCooldown = (mut.gravity_lock ? 0.55 : C.FLIP_COOLDOWN) * (chips && chips.flipCooldownScale ? chips.flipCooldownScale : 1.0);
         p.flipFlash = 1.0;
 
         // Dampen opposite momentum and give crisp polarity impulse
@@ -994,11 +998,11 @@
           p.vy = Math.sign(p.vy) * Math.max(Math.abs(p.vy) * 0.7, C.FLIP_LAUNCH_SPEED);
         }
 
-        // SOLARIS-V perk: Solar Surge — crisp forward propulsion burst on every gravity flip!
-        const isSolarSurge = p.perkId === 'solar_surge';
+        // SOLARIS-V perk OR Roguelite solar_kick chip: crisp forward propulsion burst on every gravity flip!
+        const isSolarSurge = p.perkId === 'solar_surge' || Boolean(chips && chips.solarKick);
         if (isSolarSurge) {
           const surgeDir = moveAxis !== 0 ? moveAxis : p.facing || 1;
-          const surgeSpeed = 420 * hyperMult;
+          const surgeSpeed = 420 * hyperMult * chipSpeedMult;
           p.vx = surgeDir * Math.max(Math.abs(p.vx) * 1.15, surgeSpeed);
           p.facing = surgeDir;
           p.boostTimer = Math.max(p.boostTimer, 0.28);
@@ -1014,10 +1018,11 @@
         });
       }
 
-      // Jump (W / ArrowUp) — launches opposite to active gravity direction (+ NEKO-9 double jump!)
+      // Jump (W / ArrowUp) — launches opposite to active gravity direction (+ NEKO-9 double jump & chip booster!)
+      const jumpMult = chips && chips.jumpBonus ? 1 + chips.jumpBonus : 1.0;
       if (p.grounded || p.coyoteTimer > 0) {
         if (input.consumeJump()) {
-          p.vy = -p.gravityDir * C.JUMP_SPEED;
+          p.vy = -p.gravityDir * C.JUMP_SPEED * jumpMult;
           p.grounded = false;
           p.coyoteTimer = 0;
           p.ridingPlatform = null;
@@ -1496,15 +1501,17 @@
         }
       }
 
+      const magnetRad = (p.perkId === 'magnet' ? 126 : 0) + (chips && chips.magnetRadius ? chips.magnetRadius : 0);
+      const chipScoreMult = chips && chips.scoreBonus ? 1 + chips.scoreBonus : 1.0;
       for (const c of world.crystals) {
         if (c.collected) continue;
         let dx = pxCenter - c.x;
         let dy = pyCenter - c.y;
         let distSq = dx * dx + dy * dy;
-        // AEGIS-MINI tactical perk: Quantum Magnet pulls nearby crystals toward player
-        if (p.perkId === 'magnet' && distSq > 1 && distSq <= 126 * 126) {
+        // AEGIS-MINI tactical perk / Roguelite Magnet Core chip pulls nearby crystals toward player
+        if (magnetRad > 0 && distSq > 1 && distSq <= magnetRad * magnetRad) {
           const dist = Math.sqrt(distSq);
-          const pull = Math.min(dist, (320 + (126 - dist) * 2.4) * dt);
+          const pull = Math.min(dist, (320 + (magnetRad - dist) * 2.4) * dt);
           c.x += (dx / dist) * pull;
           c.y += (dy / dist) * pull;
           dx = pxCenter - c.x;
@@ -1514,9 +1521,19 @@
         if (distSq <= (c.r + 16) * (c.r + 16)) {
           c.collected = true;
           world.crystalsCollected += 1;
-          const mult = PhysicsEngine.addCombo(world, 1);
-          const pts = Math.round(C.SCORE_CRYSTAL * mult);
+          const mult = PhysicsEngine.addCombo(world, 1 + (chips && chips.comboExtra ? chips.comboExtra : 0));
+          const pts = Math.round(C.SCORE_CRYSTAL * mult * chipScoreMult);
           world.score += pts;
+          if (chips && chips.shieldOnCrystal > 0) {
+            chips.crystalShieldCounter = (chips.crystalShieldCounter || 0) + 1;
+            if (chips.crystalShieldCounter >= chips.shieldOnCrystal) {
+              chips.crystalShieldCounter = 0;
+              if (!p.shieldReady) {
+                p.shieldReady = true;
+                events.push({ type: 'shield_recharge', x: pxCenter, y: pyCenter });
+              }
+            }
+          }
           events.push({
             type: 'crystal',
             x: c.x,
@@ -1683,7 +1700,7 @@
         if (hitReason) {
           if (p.shieldReady) {
             p.shieldReady = false;
-            p.invulnTimer = 1.0;
+            p.invulnTimer = 1.0 + (chips && chips.invulnBonus ? chips.invulnBonus : 0);
             p.vy = -p.gravityDir * 240;
             events.push({ type: 'shield_break', reason: hitReason, x: pxCenter, y: pyCenter });
           } else {

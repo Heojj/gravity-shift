@@ -336,7 +336,165 @@
         gates: [{ id: 'erg', x: 13.25, y: 9, w: 0.5, h: 4, hazard: true }],
       };
     },
+    function chunkChronoPrismVault() {
+      const g = makeEmptyChunkGrid();
+      fill(g, 5, 13, 12, 13, '.');
+      return {
+        grid: g,
+        crystals: [{ x: 6.2, y: 4.5 }, { x: 9.0, y: 7.5 }, { x: 11.8, y: 4.5 }],
+        lasers: [{ x: 5.1, y: 13.35, w: 7.8, h: 0.35, period: 0 }],
+        drones: [],
+        crumblePlatforms: [],
+        fluxRings: [{ x: 12.5, y: 7.5, boostX: 280 }],
+        boostPads: [],
+        bumpers: [],
+        saws: [],
+        gravityZones: [],
+        windZones: [],
+        chronoZones: [{ x: 5.2, y: 2.2, w: 7.6, h: 10.6, slowFactor: 0.38 }],
+        prismBeams: [{ x: 9.0, y: 7.5, length: 3.6, arms: 2, rotSpeed: 0.9, phase: 0.4 }],
+        wormholes: [],
+        phaseBlocks: [],
+        switches: [],
+        gates: [],
+      };
+    },
   ];
+
+  // v3.7.0 Endless Roguelite Quantum Chips Pool (12 distinct build-defining upgrades)
+  const ROGUELITE_CHIPS = [
+    {
+      id: 'extra_air_flip',
+      icon: '✦',
+      name: '多重引力折跃',
+      rarity: 'epic',
+      rarityLabel: '史诗',
+      maxStacks: 3,
+      desc: '空中反转充能上限 +1，并立即补满当前空中反转',
+    },
+    {
+      id: 'magnet_core',
+      icon: '🧲',
+      name: '广域晶体磁吸',
+      rarity: 'rare',
+      rarityLabel: '稀有',
+      maxStacks: 3,
+      desc: '晶体自动吸附半径 +110px，轻松横扫空中晶体链',
+    },
+    {
+      id: 'aegis_recharge',
+      icon: '🛡',
+      name: '应急量子护盾',
+      rarity: 'epic',
+      rarityLabel: '史诗',
+      maxStacks: 2,
+      desc: '立即获得 1 层量子护盾；每拾取 6 枚晶体自动再充能 1 层',
+    },
+    {
+      id: 'overdrive_thrusters',
+      icon: '⚡',
+      name: '超频推进器',
+      rarity: 'rare',
+      rarityLabel: '稀有',
+      maxStacks: 3,
+      desc: '奔跑速度 +12%，重力反转冷却缩短 20%',
+    },
+    {
+      id: 'crystal_multiplier',
+      icon: '💎',
+      name: '晶体超频增幅',
+      rarity: 'rare',
+      rarityLabel: '稀有',
+      maxStacks: 3,
+      desc: '能量晶体与距离推进基础得分 +35%',
+    },
+    {
+      id: 'chrono_shield',
+      icon: '⏳',
+      name: '时序减震核心',
+      rarity: 'epic',
+      rarityLabel: '史诗',
+      maxStacks: 2,
+      desc: '全场机关节拍永久减速 -18%，破盾无敌时间 +0.6s',
+    },
+    {
+      id: 'purge_repulsor',
+      icon: '🔥',
+      name: '净化墙阻尼波',
+      rarity: 'epic',
+      rarityLabel: '史诗',
+      maxStacks: 3,
+      desc: '立刻击退后方净化光墙 220px，并永久减缓其推进速度 14%',
+    },
+    {
+      id: 'solar_kick',
+      icon: '☀',
+      name: '引力冲量加速',
+      rarity: 'legendary',
+      rarityLabel: '传说',
+      maxStacks: 1,
+      desc: '任意机甲每次重力反转自动爆发前向超新星冲刺',
+    },
+    {
+      id: 'score_surge',
+      icon: '👑',
+      name: '奇点赏金协议',
+      rarity: 'legendary',
+      rarityLabel: '传说',
+      maxStacks: 2,
+      desc: '立即奖励 +800 分，并延长连击衰减宽限时间 +60%',
+    },
+    {
+      id: 'jump_booster',
+      icon: '▲',
+      name: '反重力弹跳靴',
+      rarity: 'rare',
+      rarityLabel: '稀有',
+      maxStacks: 2,
+      desc: '跳跃初速度 +14%，垂直拉升与平台微调更轻盈',
+    },
+    {
+      id: 'combo_amp',
+      icon: '✨',
+      name: '连击倍率超载',
+      rarity: 'epic',
+      rarityLabel: '史诗',
+      maxStacks: 2,
+      desc: '每收集 1 枚晶体额外 +1 连击层数，瞬间直冲 3.0× 峰值',
+    },
+    {
+      id: 'quantum_backup',
+      icon: '💠',
+      name: '量子双盾矩阵',
+      rarity: 'legendary',
+      rarityLabel: '传说',
+      maxStacks: 2,
+      desc: '立即充能护盾 + 击退净化光墙 140px + 奖励 +400 分',
+    },
+  ];
+
+  function createEmptyChipsState() {
+    return {
+      owned: [],
+      counts: {},
+      wave: 1,
+      nextDraftChunk: 2,
+      extraAirFlips: 0,
+      magnetRadius: 0,
+      speedBonus: 0,
+      flipCooldownScale: 1,
+      scoreBonus: 0,
+      hazardSlow: 1,
+      shieldOnCrystal: 0,
+      crystalShieldCounter: 0,
+      invulnBonus: 0,
+      jumpBonus: 0,
+      solarKick: false,
+      comboExtra: 0,
+      comboDecayScale: 1,
+      purgeSlow: 1,
+    };
+  }
 
   class EndlessManager {
     constructor() {
@@ -348,6 +506,80 @@
       this.distanceMeters = 0;
       this.rng = Math.random;
       this.dailyKey = null;
+      this.pendingDraftChoices = null;
+    }
+
+    static getChipById(id) {
+      return ROGUELITE_CHIPS.find((c) => c.id === id) || null;
+    }
+
+    rollDraftChoices(world, count) {
+      const n = Math.max(1, Math.min(4, Number(count) || 3));
+      const chips = (world && world.chips) || createEmptyChipsState();
+      const rand = this.rng || Math.random;
+      const eligible = ROGUELITE_CHIPS.filter((c) => (chips.counts[c.id] || 0) < (c.maxStacks || 3));
+      const pool = eligible.length >= n ? eligible.slice() : ROGUELITE_CHIPS.slice();
+      const picked = [];
+      for (let i = 0; i < n && pool.length > 0; i++) {
+        const idx = Math.floor(rand() * pool.length);
+        const item = pool.splice(idx, 1)[0];
+        picked.push(Object.assign({}, item, { currentLevel: chips.counts[item.id] || 0 }));
+      }
+      return picked;
+    }
+
+    applyChip(world, chipId) {
+      if (!world) return null;
+      const meta = EndlessManager.getChipById(chipId);
+      if (!meta) return null;
+      if (!world.chips) world.chips = createEmptyChipsState();
+      const cs = world.chips;
+      const nextLv = (cs.counts[chipId] || 0) + 1;
+      cs.counts[chipId] = nextLv;
+      cs.owned.push(chipId);
+      const p = world.player;
+
+      if (chipId === 'extra_air_flip') {
+        cs.extraAirFlips += 1;
+        if (p) {
+          p.maxAirFlips = Math.min(4, (p.maxAirFlips || 1) + 1);
+          p.airFlipsLeft = p.maxAirFlips;
+        }
+      } else if (chipId === 'magnet_core') {
+        cs.magnetRadius += 110;
+      } else if (chipId === 'aegis_recharge') {
+        cs.shieldOnCrystal = cs.shieldOnCrystal > 0 ? Math.max(4, cs.shieldOnCrystal - 2) : 6;
+        if (p) p.shieldReady = true;
+      } else if (chipId === 'overdrive_thrusters') {
+        cs.speedBonus += 0.12;
+        cs.flipCooldownScale = Math.max(0.45, Number((cs.flipCooldownScale * 0.8).toFixed(3)));
+      } else if (chipId === 'crystal_multiplier') {
+        cs.scoreBonus += 0.35;
+      } else if (chipId === 'chrono_shield') {
+        cs.hazardSlow = Math.max(0.62, Number((cs.hazardSlow * 0.82).toFixed(3)));
+        cs.invulnBonus += 0.6;
+      } else if (chipId === 'purge_repulsor') {
+        this.purgeX = Math.max(-240, this.purgeX - 220);
+        world.endlessPurgeX = this.purgeX;
+        cs.purgeSlow = Math.max(0.6, Number((cs.purgeSlow * 0.86).toFixed(3)));
+      } else if (chipId === 'solar_kick') {
+        cs.solarKick = true;
+      } else if (chipId === 'score_surge') {
+        world.score += 800;
+        cs.comboDecayScale = Number((cs.comboDecayScale * 1.6).toFixed(2));
+      } else if (chipId === 'jump_booster') {
+        cs.jumpBonus += 0.14;
+      } else if (chipId === 'combo_amp') {
+        cs.comboExtra += 1;
+      } else if (chipId === 'quantum_backup') {
+        if (p) p.shieldReady = true;
+        this.purgeX = Math.max(-240, this.purgeX - 140);
+        world.endlessPurgeX = this.purgeX;
+        world.score += 400;
+      }
+
+      this.pendingDraftChoices = null;
+      return { chip: meta, level: nextLv, wave: cs.wave };
     }
 
     createWorld(dailyDateKey, physicsOptions) {
@@ -423,6 +655,8 @@
       world.endlessPurgeX = this.purgeX;
       world.endlessMeters = 0;
       world.endlessChunks = 0;
+      world.chips = createEmptyChipsState();
+      this.pendingDraftChoices = null;
 
       // Pre-generate 4 chunks ahead
       for (let i = 0; i < 4; i++) {
@@ -678,12 +912,44 @@
           pendingClose: false,
         });
       }
+
+      for (const cz of chunk.chronoZones || []) {
+        world.chronoZones = world.chronoZones || [];
+        world.chronoZones.push({
+          id: `ecz_${chunkId}_${world.chronoZones.length}`,
+          x: (baseCol + cz.x) * T,
+          y: cz.y * T,
+          w: (cz.w || 4) * T,
+          h: (cz.h || 6) * T,
+          slowFactor: cz.slowFactor || 0.36,
+        });
+      }
+
+      for (const pb of chunk.prismBeams || []) {
+        world.prismBeams = world.prismBeams || [];
+        world.prismBeams.push({
+          id: `epr_${chunkId}_${world.prismBeams.length}`,
+          x: (baseCol + pb.x) * T,
+          y: pb.y * T,
+          length: (pb.length || 3.6) * T,
+          arms: pb.arms || 2,
+          rotSpeed: pb.rotSpeed || 0.9,
+          phase: pb.phase || 0,
+          angle: pb.phase || 0,
+          active: true,
+          warning: false,
+          pulsePeriod: pb.pulsePeriod || 0,
+          onDuration: pb.onDuration || 1.6,
+        });
+      }
     }
 
     update(world, dt) {
       if (!world || !world.isEndless || world.player.dead) return null;
       const T = GS.CONFIG.TILE;
       const p = world.player;
+      const cs = world.chips || createEmptyChipsState();
+      const scoreMult = 1 + (cs.scoreBonus || 0);
 
       // Ensure at least 3 chunks ahead of player
       while (world.width - p.x < CHUNK_COLS * T * 2.6) {
@@ -696,18 +962,33 @@
         const diff = meters - this.distanceMeters;
         this.distanceMeters = meters;
         world.endlessMeters = meters;
-        world.score += diff * 12;
+        world.score += Math.round(diff * 12 * scoreMult);
       }
+      let draftEvent = null;
       const passedChunks = Math.floor(Math.max(0, (p.x - 14 * T) / (CHUNK_COLS * T)));
       if (passedChunks > this.chunksCleared) {
         const gain = passedChunks - this.chunksCleared;
         this.chunksCleared = passedChunks;
         world.endlessChunks = passedChunks;
-        world.score += gain * 250;
+        world.score += Math.round(gain * 250 * scoreMult);
+        // Trigger Wave Up & 3-pick Roguelite Quantum Chip Draft every 2 cleared chunks!
+        if (world.chips && passedChunks >= world.chips.nextDraftChunk && !this.pendingDraftChoices) {
+          world.chips.wave += 1;
+          world.chips.nextDraftChunk = passedChunks + 2;
+          const choices = this.rollDraftChoices(world, 3);
+          this.pendingDraftChoices = choices;
+          draftEvent = {
+            type: 'chip_draft',
+            wave: world.chips.wave,
+            meters: world.endlessMeters,
+            choices,
+          };
+        }
       }
 
       // Dynamic Purge Wall chasing from the left (gentle ramp, rubber-bands if way behind)
-      this.purgeSpeed = Math.min(235, 148 + this.distanceMeters * 0.35);
+      const purgeSlow = cs.purgeSlow || 1;
+      this.purgeSpeed = Math.min(235, (148 + this.distanceMeters * 0.35) * purgeSlow);
       const minPurgeX = p.x - 560;
       this.purgeX = Math.max(this.purgeX + this.purgeSpeed * dt, minPurgeX);
       world.endlessPurgeX = this.purgeX;
@@ -724,6 +1005,8 @@
         world.boostPads = world.boostPads.filter((b) => b.x + b.w > cullX);
         world.gravityZones = world.gravityZones.filter((g) => g.x + g.w > cullX);
         world.windZones = (world.windZones || []).filter((w) => w.x + w.w > cullX);
+        world.chronoZones = (world.chronoZones || []).filter((cz) => cz.x + cz.w > cullX);
+        world.prismBeams = (world.prismBeams || []).filter((pb) => pb.x + pb.length > cullX);
         world.switches = (world.switches || []).filter((s) => s.x + s.w > cullX);
         world.gates = (world.gates || []).filter((g) => g.x + g.w > cullX);
         world.wormholes = world.wormholes.filter((w) => w.x > cullX);
@@ -737,9 +1020,10 @@
         p.dead = true;
         return { type: 'death', reason: 'purge', x: p.x + p.w * 0.5, y: p.y + p.h * 0.5 };
       }
-      return null;
+      return draftEvent;
     }
   }
 
+  GS.ROGUELITE_CHIPS = ROGUELITE_CHIPS;
   GS.EndlessManager = EndlessManager;
 })(typeof window !== 'undefined' ? window : globalThis);

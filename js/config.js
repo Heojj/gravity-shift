@@ -291,10 +291,10 @@
     ],
   };
 
-  GS.APP_VERSION = '3.6.0';
+  GS.APP_VERSION = '3.6.1';
   GS.APP_VERSIONS = {
-    desktop: '3.6.0',
-    mobile: '3.6.0',
+    desktop: '3.6.1',
+    mobile: '3.6.1',
   };
 
   // v3.2.0 Optional Hardcore Mutators (stacked multiplier capped at x2.00)
@@ -451,6 +451,14 @@
   };
 
   GS.RELEASE_NOTES = [
+    {
+      version: '3.6.1',
+      tag: 'UNIFIED MULTIPLAYER ENTRY · 3-MODE VISUAL PICKER CARDS',
+      highlights: [
+        '精简主菜单冗余入口：将重复打开同一窗口的「双人联机」与「双人协作」合并为统一的「⚡ 实时联机 2–4P」按钮，主菜单更简洁高级',
+        '联机大厅全新升级「三模式可视化大卡片」：一键直观切换「🏁 经典同屏竞速」「🤝 双核共鸣协作（推荐）」「☠ 净化光墙大逃杀」，创建按钮自动联动对应主题色',
+      ],
+    },
     {
       version: '3.6.0',
       tag: 'WR GHOST HALL OF FAME · GSG1 GHOST CHALLENGE CODES · CYBER SCORECARD 2.0',

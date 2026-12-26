@@ -30,6 +30,13 @@
         hudPerkText: id('hud-perk-text'),
         hudMutatorPill: id('hud-mutator-pill'),
         hudMutatorText: id('hud-mutator-text'),
+        hudChipsPill: id('hud-chips-pill'),
+        hudChipsText: id('hud-chips-text'),
+        modalChipDraft: id('modal-chip-draft'),
+        chipDraftSubtitle: id('chip-draft-subtitle'),
+        chipDraftGrid: id('chip-draft-grid'),
+        failChipsWrap: id('fail-chips-wrap'),
+        failChipsList: id('fail-chips-list'),
         hudProgressBar: id('hud-progress-bar'),
         hudProgressText: id('hud-progress-text'),
         hudProgressLabel: id('hud-progress-label'),
@@ -302,20 +309,18 @@
       click('btn-daily', () => this.game.startDailyChallenge());
       click('btn-live-race', () =>
         this._promptQuickLoginOrRun({
-          title: '⚡ 3 秒领号 · 带上代号与段位进入双人联机',
-          sub: '免设密码一键建档，2–4 人实时联机自动展示你的专属昵称、段位徽章并同步联机胜绩！',
+          title: '⚡ 3 秒领号 · 带上代号与段位进入实时联机',
+          sub: '免设密码一键建档，2–4 人实时协作/竞速自动展示你的专属昵称、段位徽章并同步联机胜绩！',
           onSuccess: () => this.openLiveRoomModal(),
           onSkip: () => this.openLiveRoomModal(),
         })
       );
-      click('btn-coop-quick', () =>
-        this._promptQuickLoginOrRun({
-          title: '🤝 3 秒领号 · 开启双人实时协作「双核共鸣」',
-          sub: '免设密码一键建档，与好友同屏互开共振闸门、发送量子援护护盾，通关即解锁双核共鸣拖尾！',
-          onSuccess: () => this.openLiveRoomModal(null, 'COOP'),
-          onSkip: () => this.openLiveRoomModal(null, 'COOP'),
-        })
-      );
+      document.querySelectorAll('.live-mode-card[data-live-mode]').forEach((card) => {
+        card.addEventListener('click', () => {
+          this.game.audio.playUiClick();
+          this._selectLiveEntryMode(card.dataset.liveMode || 'CLASSIC');
+        });
+      });
       click('btn-social-hub', () =>
         this._promptQuickLoginOrRun({
           title: '⚡ 3 秒领号 · 解锁专属好友 ID 与好友 PK',
@@ -3038,20 +3043,45 @@
       }
     }
 
+    _selectLiveEntryMode(mode) {
+      const m = mode === 'COOP' || mode === 'PURGE_ROYALE' ? mode : 'CLASSIC';
+      if (this.els.liveModeSelect) this.els.liveModeSelect.value = m;
+      document.querySelectorAll('.live-mode-card[data-live-mode]').forEach((c) => {
+        c.classList.toggle('is-active', c.dataset.liveMode === m);
+      });
+      const createBtn = typeof document !== 'undefined' ? document.getElementById('btn-live-create') : null;
+      if (createBtn) {
+        createBtn.classList.remove('is-mode-coop', 'is-mode-royale');
+        if (m === 'COOP') {
+          createBtn.textContent = '🤝 创建双核共鸣协作房间';
+          createBtn.classList.add('is-mode-coop');
+        } else if (m === 'PURGE_ROYALE') {
+          createBtn.textContent = '☠ 创建净化大逃杀房间';
+          createBtn.classList.add('is-mode-royale');
+        } else {
+          createBtn.textContent = '⚡ 创建同屏竞速房间';
+        }
+      }
+      if (this.game.realtime && this.game.realtime.status === 'IDLE' && typeof this.game.realtime.setRaceMode === 'function') {
+        this.game.realtime.setRaceMode(m);
+      }
+    }
+
     openLiveRoomModal(autoJoinCode, defaultMode) {
       this._ensureLiveLevelOptions();
       const snap = this.game.realtime ? this.game.realtime.getSnapshot() : { status: 'IDLE', players: [] };
       const validMode =
-        defaultMode === 'COOP' || defaultMode === 'PURGE_ROYALE' || defaultMode === 'CLASSIC' ? defaultMode : null;
-      if (validMode && snap.status === 'IDLE') {
-        if (this.els.liveModeSelect) this.els.liveModeSelect.value = validMode;
-        if (this.game.realtime && typeof this.game.realtime.setRaceMode === 'function') {
-          this.game.realtime.setRaceMode(validMode);
-        }
+        defaultMode === 'COOP' || defaultMode === 'PURGE_ROYALE' || defaultMode === 'CLASSIC'
+          ? defaultMode
+          : this.els.liveModeSelect
+          ? this.els.liveModeSelect.value
+          : 'CLASSIC';
+      if (snap.status === 'IDLE') {
+        this._selectLiveEntryMode(validMode);
       }
       this.onRealtimeState(snap);
       this.openModal(this.els.modalLiveRoom);
-      if (validMode === 'COOP' && snap.status === 'IDLE') {
+      if (defaultMode === 'COOP' && snap.status === 'IDLE') {
         this.showToast('🤝 已为你预选「双核共鸣协作」模式，点击创建房间即可发给好友！');
       }
       if (autoJoinCode && snap.status === 'IDLE') {
@@ -3070,7 +3100,7 @@
       if (!snap) return;
       this._ensureLiveLevelOptions();
       const inRoom = snap.status !== 'IDLE';
-      if (this.els.liveEntryPane) this.els.liveEntryPane.style.display = inRoom ? 'none' : 'grid';
+      if (this.els.liveEntryPane) this.els.liveEntryPane.style.display = inRoom ? 'none' : 'flex';
       if (this.els.liveLobbyPane) this.els.liveLobbyPane.style.display = inRoom ? 'block' : 'none';
 
       if (this.els.liveRoomStatusPill) {
@@ -3904,6 +3934,23 @@
         }
       }
 
+      // Active Roguelite Chips HUD Badge (Endless 2.0 / Daily)
+      if (this.els.hudChipsPill && this.els.hudChipsText) {
+        if (world.isEndless && world.chips) {
+          const ownedIcons = (world.chips.owned || [])
+            .slice(-6)
+            .map((cid) => {
+              const c = GS.EndlessManager && GS.EndlessManager.getChipById(cid);
+              return c ? c.icon : '';
+            })
+            .join('');
+          this.els.hudChipsText.textContent = `W${world.chips.wave || 1}${ownedIcons ? ' · ' + ownedIcons : ' · 芯片构筑'}`;
+          this.els.hudChipsPill.style.display = 'inline-flex';
+        } else {
+          this.els.hudChipsPill.style.display = 'none';
+        }
+      }
+
       // Live Race Real-time Standings Mini Overlay
       if (this.els.hudRaceStandings) {
         if (this.game.mode === 'LIVE_RACE' && this.game.realtime) {
@@ -4170,23 +4217,90 @@
       if (this.els.replayBar) this.els.replayBar.style.display = 'none';
     }
 
+    showChipDraftModal(wave, meters, choices) {
+      if (!this.els.modalChipDraft || !this.els.chipDraftGrid) return;
+      if (this.els.chipDraftSubtitle) {
+        this.els.chipDraftSubtitle.textContent = `WAVE ${wave || 2} 突破（已推进 ${meters || 0}m）· 选择 1 枚量子芯片永久强化本局构筑（快捷键 1 / 2 / 3）`;
+      }
+      this.els.chipDraftGrid.innerHTML = (choices || [])
+        .map(
+          (ch, idx) => `
+          <button type="button" class="chip-card is-${ch.rarity || 'rare'}" data-chip-id="${ch.id}">
+            <div class="chip-card-top">
+              <span class="chip-key-badge">[${idx + 1}]</span>
+              <span class="chip-rarity-tag is-${ch.rarity || 'rare'}">${ch.rarityLabel || '稀有'}</span>
+            </div>
+            <div class="chip-icon">${ch.icon}</div>
+            <strong class="chip-name">${ch.name}</strong>
+            <div class="chip-level">${ch.currentLevel > 0 ? `升级 Lv.${ch.currentLevel} → Lv.${ch.currentLevel + 1}` : '新芯片 Lv.1'}</div>
+            <p class="chip-desc">${ch.desc}</p>
+          </button>`
+        )
+        .join('');
+      this.els.chipDraftGrid.querySelectorAll('.chip-card').forEach((btn) => {
+        btn.addEventListener('click', () => {
+          const cid = btn.dataset.chipId;
+          if (this.game && this.game.selectRogueliteChip) this.game.selectRogueliteChip(cid);
+        });
+      });
+      this._chipDraftKeyHandler = (e) => {
+        if (!this.els.modalChipDraft || !this.els.modalChipDraft.classList.contains('is-open')) return;
+        const map = { Digit1: 0, Digit2: 1, Digit3: 2, Numpad1: 0, Numpad2: 1, Numpad3: 2 };
+        const idx = map[e.code];
+        if (idx !== undefined && choices && choices[idx]) {
+          e.preventDefault();
+          e.stopPropagation();
+          if (this.game && this.game.selectRogueliteChip) this.game.selectRogueliteChip(choices[idx].id);
+        }
+      };
+      if (typeof window !== 'undefined') {
+        window.addEventListener('keydown', this._chipDraftKeyHandler, true);
+      }
+      this.els.modalChipDraft.classList.add('is-open');
+    }
+
+    hideChipDraftModal() {
+      if (this._chipDraftKeyHandler && typeof window !== 'undefined') {
+        window.removeEventListener('keydown', this._chipDraftKeyHandler, true);
+        this._chipDraftKeyHandler = null;
+      }
+      if (this.els.modalChipDraft) this.els.modalChipDraft.classList.remove('is-open');
+    }
+
     showEndlessFailed(world, isNewBest, stats) {
-      const label = world.isDaily ? `每日挑战 (${world.dailyKey})` : '无尽引力奔袭';
+      const label = world.isDaily ? `每日挑战 (${world.dailyKey})` : '无尽引力奔袭 2.0';
+      const wave = world.chips ? world.chips.wave || 1 : 1;
       if (this.els.failTitle) {
         this.els.failTitle.textContent = isNewBest
-          ? `★ 刷新${world.isDaily ? '今日' : '无尽'}纪录 · 奔袭结束`
-          : `${label} · 信号中断`;
+          ? `★ 刷新${world.isDaily ? '今日' : '无尽'}纪录 · Wave ${wave}`
+          : `${label} · Wave ${wave} 信号中断`;
       }
       if (this.els.failScore) this.els.failScore.textContent = `${world.score} (最高 ${stats.bestScore})`;
       if (this.els.failCrystals) this.els.failCrystals.textContent = `${world.crystalsCollected} 晶体 · ${world.endlessChunks || 0} 舱段`;
       if (this.els.failTime) this.els.failTime.textContent = `${world.endlessMeters || 0} m (最远 ${stats.bestMeters}m)`;
       if (this.els.failDeaths) this.els.failDeaths.textContent = formatTime(world.levelElapsed);
+      if (this.els.failChipsWrap && this.els.failChipsList) {
+        const counts = world.chips && world.chips.counts ? world.chips.counts : {};
+        const keys = Object.keys(counts);
+        if (keys.length > 0 && GS.EndlessManager) {
+          this.els.failChipsList.innerHTML = keys
+            .map((cid) => {
+              const meta = GS.EndlessManager.getChipById(cid);
+              return meta ? `<span class="fail-chip-pill is-${meta.rarity}">${meta.icon} ${meta.name} Lv.${counts[cid]}</span>` : '';
+            })
+            .join('');
+          this.els.failChipsWrap.style.display = 'block';
+        } else {
+          this.els.failChipsWrap.style.display = 'none';
+        }
+      }
       if (this.els.btnRespawnCp) this.els.btnRespawnCp.style.display = 'none';
       if (this.els.btnFailShare) this.els.btnFailShare.style.display = 'inline-flex';
       if (this.els.modalFailed) this.els.modalFailed.classList.add('is-open');
     }
 
     showFailed(world) {
+      if (this.els.failChipsWrap) this.els.failChipsWrap.style.display = 'none';
       const isIronWill = Boolean(world.mutatorMap && world.mutatorMap.iron_will);
       const hasCheckpoint = !isIronWill && !(world.mutatorMap && world.mutatorMap.no_checkpoint) && world.checkpoints.some((c) => c.activated);
       if (this.els.failTitle) {

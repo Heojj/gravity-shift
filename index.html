@@ -50,7 +50,7 @@
     }
   }
   </script>
-  <link rel="stylesheet" href="styles/main.css?v=3.6.0" />
+  <link rel="stylesheet" href="styles/main.css?v=3.6.1" />
 </head>
 <body>
   <div id="app" class="app-shell">
@@ -199,7 +199,7 @@
             <div id="pwa-ios-steps" class="pwa-ios-steps" style="display:none"></div>
           </div>
 
-          <div id="menu-brand-badge" class="brand-badge">EXPERIMENTAL FACILITY // DESKTOP · v3.6.0</div>
+          <div id="menu-brand-badge" class="brand-badge">EXPERIMENTAL FACILITY // DESKTOP · v3.6.1</div>
           <h1 class="game-logo">
             <span class="logo-top">GRAVITY</span>
             <span class="logo-bottom">SHIFT</span>
@@ -209,7 +209,7 @@
           <button id="menu-live-strip" class="menu-live-strip" type="button" title="点击打开实时更新与新推送中心">
             <span class="live-pulse-dot" aria-hidden="true"></span>
             <span id="menu-live-tag" class="live-strip-tag">实时推送</span>
-            <span id="menu-live-text" class="live-strip-text">v3.6.0 全服 WR 幽灵殿堂 &amp; 残影挑战码上线：排行榜一键追逐世界纪录残影，通关导出 GSG1 残影码与赛博战报卡 2.0！</span>
+            <span id="menu-live-text" class="live-strip-text">v3.6.1 主菜单精简统一为「实时联机」入口，联机大厅升级三模式可视化卡片（同屏竞速 / 双核共鸣协作 / 净化大逃杀）！</span>
             <span class="live-strip-more">详情 ▸</span>
           </button>
 
@@ -226,13 +226,12 @@
               <button id="btn-levels" class="btn btn-mode-glass" type="button"><span class="mode-ico">⊞</span><span>关卡选择</span></button>
               <button id="btn-endless" class="btn btn-mode-glass" type="button"><span class="mode-ico">∞</span><span>无尽奔袭</span></button>
               <button id="btn-daily" class="btn btn-mode-glass" type="button"><span class="mode-ico">✦</span><span>每日挑战</span></button>
-              <button id="btn-live-race" class="btn btn-mode-glass" type="button" title="2–4 人实时同屏竞速、大逃杀与双人协作"><span class="mode-ico">⚡</span><span>双人联机</span></button>
+              <button id="btn-live-race" class="btn btn-mode-glass btn-mode-live" type="button" title="2–4 人实时联机：经典同屏竞速 / 双核共鸣协作 / 净化光墙大逃杀">
+                <span class="mode-ico">⚡</span>
+                <span>实时联机</span>
+                <span class="mode-live-tag">2–4P</span>
+              </button>
             </div>
-            <button id="btn-coop-quick" class="btn btn-coop-hero" type="button" title="一键直达双人实时协作模式：同步互开共振闸门、吃 3 晶体按 E 量子援护队友">
-              <span class="coop-ico">🤝</span>
-              <span class="coop-title">双人协作 · 双核共鸣</span>
-              <span class="coop-pill">2–4人实时</span>
-            </button>
           </div>
         </div>
       </div>
@@ -302,7 +301,7 @@
         <div class="modal-body">
         <div class="updates-status-bar">
           <div>
-            <strong id="updates-ver-status">当前运行版本：v3.6.0</strong>
+            <strong id="updates-ver-status">当前运行版本：v3.6.1</strong>
             <small id="updates-check-time" class="help-note" style="margin:2px 0 0">自动实时监听云端更新与推送中</small>
           </div>
           <div style="display:flex;gap:8px;flex-wrap:wrap">
@@ -855,29 +854,53 @@
         </div>
 
         <div class="modal-body">
-        <div id="live-entry-pane" class="live-entry-grid">
-          <div class="live-box">
-            <h3>创建实时联机房间（房主）</h3>
-            <p class="help-note">生成 4 位房间号与直达链接，发给好友即可 2–4 人同屏协作或实时竞速，支持展示各自装备的角色模型与涂装！</p>
-            <div class="pk-level-bar">
-              <span>选择竞速区域：</span>
-              <select id="live-level-select" class="select-input"></select>
-            </div>
-            <div class="pk-level-bar" style="margin-top:8px">
-              <span>房间玩法模式：</span>
-              <select id="live-mode-select" class="select-input">
+        <div id="live-entry-pane" class="live-entry-wrap">
+          <div class="live-mode-picker" role="radiogroup" aria-label="选择联机玩法模式">
+            <button type="button" class="live-mode-card is-active" data-live-mode="CLASSIC">
+              <div class="live-mode-head">
+                <span class="live-mode-ico">🏁</span>
+                <strong>经典同屏竞速</strong>
+              </div>
+              <small>2–4 人同步冲线，实时追踪彼此残影位置与名次</small>
+            </button>
+            <button type="button" class="live-mode-card is-coop" data-live-mode="COOP">
+              <div class="live-mode-head">
+                <span class="live-mode-ico">🤝</span>
+                <strong>双核共鸣协作</strong>
+                <span class="live-mode-hot">推荐</span>
+              </div>
+              <small>同步互开共振闸门 · 吃 3 晶体按 [E] 全队援护护盾</small>
+            </button>
+            <button type="button" class="live-mode-card is-royale" data-live-mode="PURGE_ROYALE">
+              <div class="live-mode-head">
+                <span class="live-mode-ico">☠</span>
+                <strong>净化光墙大逃杀</strong>
+              </div>
+              <small>光墙步步紧逼 · 吃 3 晶体按 [E] 释放引力干扰波</small>
+            </button>
+          </div>
+
+          <div class="live-entry-grid">
+            <div class="live-box">
+              <h3>创建实时联机房间（房主）</h3>
+              <p class="help-note">生成 4 位房间号与直达链接，发给好友即可 2–4 人同屏协作或实时竞速，支持展示各自装备的角色模型与涂装！</p>
+              <div class="pk-level-bar">
+                <span>选择联机区域：</span>
+                <select id="live-level-select" class="select-input"></select>
+              </div>
+              <select id="live-mode-select" class="select-input" style="display:none" aria-hidden="true">
                 <option value="CLASSIC">🏁 经典同屏竞速</option>
                 <option value="PURGE_ROYALE">☠ 净化光墙大逃杀（可放引力干扰波）</option>
                 <option value="COOP">🤝 双核共鸣协作（互开闸门 · 吃3晶体援护护盾）</option>
               </select>
+              <button id="btn-live-create" class="btn btn-primary" type="button" style="width:100%;margin-top:12px">⚡ 创建同屏竞速房间</button>
             </div>
-            <button id="btn-live-create" class="btn btn-primary" type="button" style="width:100%;margin-top:10px">⚡ 创建实时房间</button>
-          </div>
-          <div class="live-box">
-            <h3>加入好友房间</h3>
-            <p class="help-note">输入好友发来的 4 位数字房间号，或直接粘贴房间邀请链接立即进入大厅等待发车。</p>
-            <input id="live-room-code-input" class="text-input full-input" type="text" placeholder="输入 4 位房间号（如 4829）或邀请链接" />
-            <button id="btn-live-join" class="btn btn-accent" type="button" style="width:100%;margin-top:10px">▶ 立即加入房间</button>
+            <div class="live-box">
+              <h3>加入好友房间</h3>
+              <p class="help-note">输入好友发来的 4 位数字房间号，或直接粘贴房间邀请链接立即进入大厅等待发车。</p>
+              <input id="live-room-code-input" class="text-input full-input" type="text" placeholder="输入 4 位房间号（如 4829）或邀请链接" />
+              <button id="btn-live-join" class="btn btn-accent" type="button" style="width:100%;margin-top:12px">▶ 立即加入房间</button>
+            </div>
           </div>
         </div>
 
@@ -1311,25 +1334,25 @@
   </div>
 
   <!-- Modular scripts (compatible with both HTTP server and direct file:// launch) -->
-  <script defer src="js/config.js?v=3.6.0"></script>
-  <script defer src="js/i18n.js?v=3.6.0"></script>
-  <script defer src="js/social.js?v=3.6.0"></script>
-  <script defer src="js/missions.js?v=3.6.0"></script>
-  <script defer src="js/account.js?v=3.6.0"></script>
-  <script defer src="js/storage.js?v=3.6.0"></script>
-  <script defer src="js/audio.js?v=3.6.0"></script>
-  <script defer src="js/input.js?v=3.6.0"></script>
-  <script defer src="js/particles.js?v=3.6.0"></script>
-  <script defer src="js/physics.js?v=3.6.0"></script>
-  <script defer src="js/levels.js?v=3.6.0"></script>
-  <script defer src="js/endless.js?v=3.6.0"></script>
-  <script defer src="js/editor.js?v=3.6.0"></script>
-  <script defer src="js/characters.js?v=3.6.0"></script>
-  <script defer src="js/realtime.js?v=3.6.0"></script>
-  <script defer src="js/poster.js?v=3.6.0"></script>
-  <script defer src="js/renderer.js?v=3.6.0"></script>
-  <script defer src="js/ui.js?v=3.6.0"></script>
-  <script defer src="js/game.js?v=3.6.0"></script>
-  <script defer src="js/main.js?v=3.6.0"></script>
+  <script defer src="js/config.js?v=3.6.1"></script>
+  <script defer src="js/i18n.js?v=3.6.1"></script>
+  <script defer src="js/social.js?v=3.6.1"></script>
+  <script defer src="js/missions.js?v=3.6.1"></script>
+  <script defer src="js/account.js?v=3.6.1"></script>
+  <script defer src="js/storage.js?v=3.6.1"></script>
+  <script defer src="js/audio.js?v=3.6.1"></script>
+  <script defer src="js/input.js?v=3.6.1"></script>
+  <script defer src="js/particles.js?v=3.6.1"></script>
+  <script defer src="js/physics.js?v=3.6.1"></script>
+  <script defer src="js/levels.js?v=3.6.1"></script>
+  <script defer src="js/endless.js?v=3.6.1"></script>
+  <script defer src="js/editor.js?v=3.6.1"></script>
+  <script defer src="js/characters.js?v=3.6.1"></script>
+  <script defer src="js/realtime.js?v=3.6.1"></script>
+  <script defer src="js/poster.js?v=3.6.1"></script>
+  <script defer src="js/renderer.js?v=3.6.1"></script>
+  <script defer src="js/ui.js?v=3.6.1"></script>
+  <script defer src="js/game.js?v=3.6.1"></script>
+  <script defer src="js/main.js?v=3.6.1"></script>
 </body>
 </html>
