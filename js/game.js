@@ -1104,8 +1104,10 @@
       this.audio.setPaused(false);
       this.audio.setSectorTheme(0);
       this.audio.setGravityMood(false);
+      if (this.audio.setChronoSlow) this.audio.setChronoSlow(false);
       if (this.audio.setMusicIntensity) this.audio.setMusicIntensity(0);
       this._lastComboMult = 1.0;
+      this._lastChronoActive = false;
       this.ui.showMenu();
       this._applyTouchControlsVisibility();
       this._sendActivityHeartbeat();
@@ -2095,6 +2097,14 @@
                     this.audio.playComboTier(mult);
                   }
                   this._lastComboMult = mult;
+                  if (this.audio.setChronoSlow) {
+                    const chronoNow = Boolean(this.world.chronoActive);
+                    if (chronoNow !== Boolean(this._lastChronoActive)) {
+                      this._lastChronoActive = chronoNow;
+                      this.audio.setChronoSlow(chronoNow);
+                      if (this.audio.playChronoShift) this.audio.playChronoShift(chronoNow);
+                    }
+                  }
                   if (this.audio.setMusicIntensity) {
                     const boss = this.world.boss;
                     const bossActive = Boolean(boss && boss.active && !boss.defeated);

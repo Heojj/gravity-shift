@@ -50,7 +50,7 @@
     }
   }
   </script>
-  <link rel="stylesheet" href="styles/main.css?v=3.5.0" />
+  <link rel="stylesheet" href="styles/main.css?v=3.5.5" />
 </head>
 <body>
   <div id="app" class="app-shell">
@@ -199,7 +199,7 @@
             <div id="pwa-ios-steps" class="pwa-ios-steps" style="display:none"></div>
           </div>
 
-          <div id="menu-brand-badge" class="brand-badge">EXPERIMENTAL FACILITY // DESKTOP · v3.5.0</div>
+          <div id="menu-brand-badge" class="brand-badge">EXPERIMENTAL FACILITY // DESKTOP · v3.5.5</div>
           <h1 class="game-logo">
             <span class="logo-top">GRAVITY</span>
             <span class="logo-bottom">SHIFT</span>
@@ -209,7 +209,7 @@
           <button id="menu-live-strip" class="menu-live-strip" type="button" title="点击打开实时更新与新推送中心">
             <span class="live-pulse-dot" aria-hidden="true"></span>
             <span id="menu-live-tag" class="live-strip-tag">实时推送</span>
-            <span id="menu-live-text" class="live-strip-text">v3.5.0 双人实时联机协作「双核共鸣 CO-OP」上线：互开闸门、量子援护护盾与双核共鸣拖尾开启！</span>
+            <span id="menu-live-text" class="live-strip-text">v3.5.5 精修生态包上线：第六章时序与 CHRONOS-∞ 专属原声、时停低通音效、3 张官方第六章工坊示范图与桌面防碰撞排版！</span>
             <span class="live-strip-more">详情 ▸</span>
           </button>
 
@@ -226,8 +226,13 @@
               <button id="btn-levels" class="btn btn-mode-glass" type="button"><span class="mode-ico">⊞</span><span>关卡选择</span></button>
               <button id="btn-endless" class="btn btn-mode-glass" type="button"><span class="mode-ico">∞</span><span>无尽奔袭</span></button>
               <button id="btn-daily" class="btn btn-mode-glass" type="button"><span class="mode-ico">✦</span><span>每日挑战</span></button>
-              <button id="btn-live-race" class="btn btn-mode-glass" type="button"><span class="mode-ico">⚡</span><span>实时竞速</span></button>
+              <button id="btn-live-race" class="btn btn-mode-glass" type="button" title="2–4 人实时同屏竞速、大逃杀与双人协作"><span class="mode-ico">⚡</span><span>双人联机</span></button>
             </div>
+            <button id="btn-coop-quick" class="btn btn-coop-hero" type="button" title="一键直达双人实时协作模式：同步互开共振闸门、吃 3 晶体按 E 量子援护队友">
+              <span class="coop-ico">🤝</span>
+              <span class="coop-title">双人协作 · 双核共鸣</span>
+              <span class="coop-pill">2–4人实时</span>
+            </button>
           </div>
         </div>
       </div>
@@ -241,13 +246,13 @@
         </div>
         <div class="telemetry-item">
           <span class="telemetry-label">隐藏数据核心</span>
-          <strong id="menu-relic-count">0 / 13</strong>
+          <strong id="menu-relic-count">0 / 19</strong>
           <div class="telemetry-bar"><div id="menu-relic-bar" class="telemetry-bar-fill is-cyan" style="width:0%"></div></div>
         </div>
         <div class="telemetry-item">
           <span class="telemetry-label">已解锁区域</span>
-          <strong id="menu-progress">1 / 13</strong>
-          <div class="telemetry-bar"><div id="menu-progress-bar" class="telemetry-bar-fill is-purple" style="width:8%"></div></div>
+          <strong id="menu-progress">1 / 19</strong>
+          <div class="telemetry-bar"><div id="menu-progress-bar" class="telemetry-bar-fill is-purple" style="width:5%"></div></div>
         </div>
       </div>
 
@@ -297,7 +302,7 @@
         <div class="modal-body">
         <div class="updates-status-bar">
           <div>
-            <strong id="updates-ver-status">当前运行版本：v3.1.5</strong>
+            <strong id="updates-ver-status">当前运行版本：v3.5.5</strong>
             <small id="updates-check-time" class="help-note" style="margin:2px 0 0">自动实时监听云端更新与推送中</small>
           </div>
           <div style="display:flex;gap:8px;flex-wrap:wrap">
@@ -841,8 +846,8 @@
       <div class="modal-card modal-wide">
         <div class="modal-header">
           <div>
-            <div class="modal-eyebrow">SUPABASE REALTIME // 2–4 PLAYERS LIVE RACE</div>
-            <h2 id="live-room-title">实时同屏好友竞速房间</h2>
+            <div class="modal-eyebrow">SUPABASE REALTIME // 2–4 PLAYERS CO-OP & LIVE RACE</div>
+            <h2 id="live-room-title">实时联机房间（双人协作 / 同屏竞速）</h2>
             <span id="live-room-status-pill" class="cloud-pill">○ 未加入房间 · 登录后同步段位与联机战绩</span>
           </div>
           <button class="btn-close" type="button" data-close-modal aria-label="关闭">✕</button>
@@ -851,8 +856,8 @@
         <div class="modal-body">
         <div id="live-entry-pane" class="live-entry-grid">
           <div class="live-box">
-            <h3>创建竞速房间（房主）</h3>
-            <p class="help-note">生成 4 位房间号与直达链接，发给好友即可 2–4 人同屏实时飙车，支持显示各自装备的角色模型与涂装！</p>
+            <h3>创建实时联机房间（房主）</h3>
+            <p class="help-note">生成 4 位房间号与直达链接，发给好友即可 2–4 人同屏协作或实时竞速，支持展示各自装备的角色模型与涂装！</p>
             <div class="pk-level-bar">
               <span>选择竞速区域：</span>
               <select id="live-level-select" class="select-input"></select>
@@ -1302,25 +1307,25 @@
   </div>
 
   <!-- Modular scripts (compatible with both HTTP server and direct file:// launch) -->
-  <script defer src="js/config.js?v=3.5.0"></script>
-  <script defer src="js/i18n.js?v=3.5.0"></script>
-  <script defer src="js/social.js?v=3.5.0"></script>
-  <script defer src="js/missions.js?v=3.5.0"></script>
-  <script defer src="js/account.js?v=3.5.0"></script>
-  <script defer src="js/storage.js?v=3.5.0"></script>
-  <script defer src="js/audio.js?v=3.5.0"></script>
-  <script defer src="js/input.js?v=3.5.0"></script>
-  <script defer src="js/particles.js?v=3.5.0"></script>
-  <script defer src="js/physics.js?v=3.5.0"></script>
-  <script defer src="js/levels.js?v=3.5.0"></script>
-  <script defer src="js/endless.js?v=3.5.0"></script>
-  <script defer src="js/editor.js?v=3.5.0"></script>
-  <script defer src="js/characters.js?v=3.5.0"></script>
-  <script defer src="js/realtime.js?v=3.5.0"></script>
-  <script defer src="js/poster.js?v=3.5.0"></script>
-  <script defer src="js/renderer.js?v=3.5.0"></script>
-  <script defer src="js/ui.js?v=3.5.0"></script>
-  <script defer src="js/game.js?v=3.5.0"></script>
-  <script defer src="js/main.js?v=3.5.0"></script>
+  <script defer src="js/config.js?v=3.5.5"></script>
+  <script defer src="js/i18n.js?v=3.5.5"></script>
+  <script defer src="js/social.js?v=3.5.5"></script>
+  <script defer src="js/missions.js?v=3.5.5"></script>
+  <script defer src="js/account.js?v=3.5.5"></script>
+  <script defer src="js/storage.js?v=3.5.5"></script>
+  <script defer src="js/audio.js?v=3.5.5"></script>
+  <script defer src="js/input.js?v=3.5.5"></script>
+  <script defer src="js/particles.js?v=3.5.5"></script>
+  <script defer src="js/physics.js?v=3.5.5"></script>
+  <script defer src="js/levels.js?v=3.5.5"></script>
+  <script defer src="js/endless.js?v=3.5.5"></script>
+  <script defer src="js/editor.js?v=3.5.5"></script>
+  <script defer src="js/characters.js?v=3.5.5"></script>
+  <script defer src="js/realtime.js?v=3.5.5"></script>
+  <script defer src="js/poster.js?v=3.5.5"></script>
+  <script defer src="js/renderer.js?v=3.5.5"></script>
+  <script defer src="js/ui.js?v=3.5.5"></script>
+  <script defer src="js/game.js?v=3.5.5"></script>
+  <script defer src="js/main.js?v=3.5.5"></script>
 </body>
 </html>

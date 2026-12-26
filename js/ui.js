@@ -300,10 +300,18 @@
       click('btn-daily', () => this.game.startDailyChallenge());
       click('btn-live-race', () =>
         this._promptQuickLoginOrRun({
-          title: '⚡ 3 秒领号 · 带上代号与段位进入实时联机',
-          sub: '免设密码一键建档，实时联机自动展示你的专属昵称、段位徽章并同步联机胜绩！',
+          title: '⚡ 3 秒领号 · 带上代号与段位进入双人联机',
+          sub: '免设密码一键建档，2–4 人实时联机自动展示你的专属昵称、段位徽章并同步联机胜绩！',
           onSuccess: () => this.openLiveRoomModal(),
           onSkip: () => this.openLiveRoomModal(),
+        })
+      );
+      click('btn-coop-quick', () =>
+        this._promptQuickLoginOrRun({
+          title: '🤝 3 秒领号 · 开启双人实时协作「双核共鸣」',
+          sub: '免设密码一键建档，与好友同屏互开共振闸门、发送量子援护护盾，通关即解锁双核共鸣拖尾！',
+          onSuccess: () => this.openLiveRoomModal(null, 'COOP'),
+          onSkip: () => this.openLiveRoomModal(null, 'COOP'),
         })
       );
       click('btn-social-hub', () =>
@@ -2947,11 +2955,22 @@
       }
     }
 
-    openLiveRoomModal(autoJoinCode) {
+    openLiveRoomModal(autoJoinCode, defaultMode) {
       this._ensureLiveLevelOptions();
       const snap = this.game.realtime ? this.game.realtime.getSnapshot() : { status: 'IDLE', players: [] };
+      const validMode =
+        defaultMode === 'COOP' || defaultMode === 'PURGE_ROYALE' || defaultMode === 'CLASSIC' ? defaultMode : null;
+      if (validMode && snap.status === 'IDLE') {
+        if (this.els.liveModeSelect) this.els.liveModeSelect.value = validMode;
+        if (this.game.realtime && typeof this.game.realtime.setRaceMode === 'function') {
+          this.game.realtime.setRaceMode(validMode);
+        }
+      }
       this.onRealtimeState(snap);
       this.openModal(this.els.modalLiveRoom);
+      if (validMode === 'COOP' && snap.status === 'IDLE') {
+        this.showToast('🤝 已为你预选「双核共鸣协作」模式，点击创建房间即可发给好友！');
+      }
       if (autoJoinCode && snap.status === 'IDLE') {
         if (this.els.liveRoomCodeInput) this.els.liveRoomCodeInput.value = String(autoJoinCode);
         this.game

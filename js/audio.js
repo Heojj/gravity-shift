@@ -17,6 +17,7 @@
       this.bgmRunning = false;
       this.bgmPaused = false;
       this.gravityInverted = false;
+      this.chronoSlow = false;
       this.sectorTheme = 0;
       this.musicIntensity = 0; // 0: normal, 1: combo >= 2x / boss active, 2: combo >= 3x / boss overdrive
     }
@@ -71,13 +72,20 @@
 
     _updateBgmFilter() {
       if (!this.ctx || !this.bgmFilter) return;
-      const base = this.gravityInverted ? 1850 : 1080;
-      const boost = (this.musicIntensity || 0) * 380;
+      const base = this.chronoSlow ? 440 : this.gravityInverted ? 1850 : 1080;
+      const boost = this.chronoSlow ? 60 : (this.musicIntensity || 0) * 380;
       this.bgmFilter.frequency.setTargetAtTime(base + boost, this.ctx.currentTime, 0.08);
     }
 
     setGravityMood(isInverted) {
       this.gravityInverted = Boolean(isInverted);
+      this._updateBgmFilter();
+    }
+
+    setChronoSlow(active) {
+      const next = Boolean(active);
+      if (this.chronoSlow === next) return;
+      this.chronoSlow = next;
       this._updateBgmFilter();
     }
 
@@ -90,7 +98,11 @@
 
     setSectorTheme(themeIndex) {
       const idx = Math.max(0, Number(themeIndex) || 0);
-      const next = idx === 9 || idx === 12 || idx === 15 ? 5 : idx % 5;
+      let next;
+      if (idx === 18) next = 7; // Chapter 6 Boss: CHRONOS-∞
+      else if (idx === 16 || idx === 17) next = 6; // Chapter 6 Void Prism sectors
+      else if (idx === 9 || idx === 12 || idx === 15) next = 5; // Chapter 3-5 Bosses
+      else next = idx % 5;
       if (this.sectorTheme === next) return;
       this.sectorTheme = next;
       if (this.bgmRunning) {
@@ -146,8 +158,22 @@
         {
           ms: 142,
           perc: true,
-          bass: [55.0, 55.0, 61.74, 65.41], // Boss Battle: ZERO-CORE AEGIS-IX (intense Phrygian synth)
+          bass: [55.0, 55.0, 61.74, 65.41], // Boss Battle: ZERO-CORE AEGIS-IX / SINGULARITY / HYPERION
           arp: [220.0, 233.08, 329.63, 440.0, 349.23, 329.63, 233.08, 329.63, 220.0, 293.66, 440.0, 466.16, 440.0, 349.23, 329.63, 233.08],
+        },
+        {
+          ms: 205,
+          perc: false,
+          chronoTick: true,
+          bass: [92.5, 82.41, 73.42, 82.41], // Chapter 6 Void Prism: crystalline F# Lydian stasis theme
+          arp: [369.99, 466.16, 554.37, 622.25, 739.99, 622.25, 554.37, 466.16, 369.99, 493.88, 622.25, 739.99, 659.25, 554.37, 466.16, 415.3],
+        },
+        {
+          ms: 136,
+          perc: true,
+          chronoTick: true,
+          bass: [61.74, 65.41, 73.42, 58.27], // Chapter 6 Boss: CHRONOS-∞ Pendulum Overdrive
+          arp: [246.94, 261.63, 369.99, 493.88, 392.0, 369.99, 261.63, 369.99, 246.94, 329.63, 493.88, 523.25, 493.88, 392.0, 369.99, 261.63],
         },
       ];
 
@@ -160,9 +186,13 @@
         const now = this.ctx.currentTime;
         const step = this.bgmStep++;
 
+        // Inside Chrono Stasis Field: dilate rhythmic density (skip odd arp ticks) & pitch-shift down
+        if (this.chronoSlow && step % 2 === 1) return;
+        const pitchScale = this.chronoSlow ? 0.78 : 1.0;
+
         // Pulsing sub bass every 4 steps
         if (step % 4 === 0) {
-          const bassFreq = tr.bass[Math.floor(step / 4) % tr.bass.length];
+          const bassFreq = tr.bass[Math.floor(step / 4) % tr.bass.length] * pitchScale;
           const osc = this.ctx.createOscillator();
           const gain = this.ctx.createGain();
           osc.type = 'sawtooth';
@@ -206,8 +236,22 @@
           hat.stop(now + 0.04);
         }
 
+        // Crystalline clockwork tick on Chapter 6 Void Prism / CHRONOS-∞ tracks
+        if (tr.chronoTick && step % 2 === 0) {
+          const tick = this.ctx.createOscillator();
+          const tGain = this.ctx.createGain();
+          tick.type = 'sine';
+          tick.frequency.setValueAtTime((step % 4 === 0 ? 1760 : 1320) * pitchScale, now);
+          tGain.gain.setValueAtTime(0.036, now);
+          tGain.gain.exponentialRampToValueAtTime(0.0004, now + 0.045);
+          tick.connect(tGain);
+          tGain.connect(this.bgmGain);
+          tick.start(now);
+          tick.stop(now + 0.05);
+        }
+
         // Ethereal synth arp note
-        const arpFreq = tr.arp[step % tr.arp.length] * (this.gravityInverted ? 1.122 : 1.0);
+        const arpFreq = tr.arp[step % tr.arp.length] * (this.gravityInverted ? 1.122 : 1.0) * pitchScale;
         const osc2 = this.ctx.createOscillator();
         const gain2 = this.ctx.createGain();
         osc2.type = 'triangle';
@@ -339,6 +383,15 @@
     playWindWhoosh() {
       this._playTone({ type: 'sine', freqStart: 220, freqEnd: 480, duration: 0.16, volume: 0.12 });
       this._playTone({ type: 'triangle', freqStart: 360, freqEnd: 620, duration: 0.14, volume: 0.08, delay: 0.03 });
+    }
+
+    playChronoShift(entering) {
+      if (entering) {
+        this._playTone({ type: 'sine', freqStart: 820, freqEnd: 260, duration: 0.22, volume: 0.18 });
+        this._playTone({ type: 'triangle', freqStart: 1240, freqEnd: 420, duration: 0.18, volume: 0.1, delay: 0.025 });
+      } else {
+        this._playTone({ type: 'sine', freqStart: 280, freqEnd: 780, duration: 0.16, volume: 0.14 });
+      }
     }
 
     playResonanceTick(remaining) {
