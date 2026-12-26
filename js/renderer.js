@@ -3019,6 +3019,28 @@
         return;
       }
 
+      if (style === 'starfleet_banner') {
+        if (p.trail.length >= 2) {
+          ctx.save();
+          for (let i = 0; i < p.trail.length; i++) {
+            const t = p.trail[i];
+            const cx = t.x + p.w * 0.5;
+            const cy = t.y + p.h * 0.5;
+            ctx.globalAlpha = Math.max(0, t.alpha * 0.72);
+            ctx.strokeStyle = i % 2 === 0 ? '#fbbf24' : '#38bdf8';
+            ctx.lineWidth = 2.2;
+            const sz = 5 + t.alpha * 5;
+            ctx.beginPath();
+            ctx.moveTo(cx - sz, cy - sz * 0.65);
+            ctx.lineTo(cx + sz * 0.5, cy);
+            ctx.lineTo(cx - sz, cy + sz * 0.65);
+            ctx.stroke();
+          }
+          ctx.restore();
+        }
+        return;
+      }
+
       if (style === 'coop_link') {
         if (p.trail.length >= 2) {
           ctx.save();

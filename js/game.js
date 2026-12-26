@@ -470,6 +470,22 @@
         if (roomCode && this.realtime) {
           this.ui.openLiveRoomModal(roomCode);
         }
+        const squadCode = params.get('squad');
+        if (squadCode) {
+          const cleanSq = String(squadCode).trim().toUpperCase();
+          this.pendingSquadCode = cleanSq;
+          if (this.account && this.account.getCurrentUser()) {
+            this.ui.openSocialHub('squad');
+          } else if (this.ui && typeof this.ui.openQuickLogin === 'function') {
+            this.ui.openQuickLogin({
+              title: `🛡 星际战队 (${cleanSq}) 邀请你入队！`,
+              sub: '3 秒免密领号即可一键加入战队，免费解锁「星舰战队辉光」涂装并角逐周度锦标赛！',
+              onSuccess: () => this.ui.openSocialHub('squad'),
+            });
+          } else {
+            this.ui.openSocialHub('squad');
+          }
+        }
       } catch (_err) {
         // Ignore malformed share query strings gracefully
       }
@@ -1862,11 +1878,13 @@
           }
           this.unlockAchievement('coop_resonance');
           this._grantSeasonXp(90, 'live_coop');
+          this._contributeSquadRun('coop', {});
           if (this.account && this.account.isCloudLoggedIn()) {
             this.account.syncCloudSaveAsync(this.storage).catch(() => {});
           }
         } else {
           this._grantSeasonXp(60, 'live_race');
+          this._contributeSquadRun('live_race', {});
         }
         const results = this.realtime.broadcastFinish(result);
         this.ui.showLiveRaceResult(result, this.realtime.getSnapshot(), results);
@@ -1912,6 +1930,7 @@
         this.unlockAchievement('s2_supernova');
         this._recordMissionProgress('boss_rush', 1, 'sum');
         this._grantSeasonXp(150, 'boss_rush');
+        this._contributeSquadRun('boss_rush', { deaths: rushResult.deaths });
         if (this.account && this.account.submitBossRushScoreAsync) {
           const u = this.account.getCurrentUser();
           const playerName = (u && u.username) || this.storage.getSettings().playerName || '探索者';
@@ -1947,6 +1966,7 @@
       if (this.mode === 'CUSTOM') {
         this._recordMissionProgress('workshop', 1, 'sum');
         this._grantSeasonXp(45, 'workshop');
+        this._contributeSquadRun(this.activeWeeklyKey ? 'weekly_workshop' : 'workshop', { deaths: result.deaths });
         const playerName =
           (this.account && this.account.getCurrentUser() && this.account.getCurrentUser().username) ||
           this.storage.getSettings().playerName ||
@@ -2151,11 +2171,38 @@
       const baseCampaignXp = result.rank === 'S' ? 55 : 40;
       const mutXp = Math.round(baseCampaignXp * (result.mutatorMultiplier || 1.0));
       this._grantSeasonXp(mutXp, 'campaign');
+      this._contributeSquadRun('campaign', {
+        rank: result.rank,
+        deaths: result.deaths,
+        mutatorMultiplier: result.mutatorMultiplier || 1.0,
+      });
       if (this.account.isCloudLoggedIn()) {
         this.account.syncCloudSaveAsync(this.storage).catch(() => {});
       }
 
       this.ui.showLevelComplete(result, isNewBest, this.currentLevelIndex + 1 < GS.LEVELS.length, false);
+    }
+
+    _contributeSquadRun(mode, meta) {
+      if (!GS.SquadHelper || !this.account) return;
+      const sq = this.account.getMySquad ? this.account.getMySquad() : null;
+      if (!sq) return;
+      const pts = GS.SquadHelper.computeRunContribution(mode, meta);
+      if (pts <= 0) return;
+      const totalContributed = this.storage && this.storage.addSquadContribution ? this.storage.addSquadContribution(pts) : pts;
+      if (totalContributed >= 300) {
+        this.unlockAchievement('squad_champion');
+      }
+      if (this.account.contributeSquadPointsAsync) {
+        this.account
+          .contributeSquadPointsAsync(pts, mode)
+          .then((res) => {
+            if (res && res.ok && this.ui && this.ui.showToast) {
+              this.ui.showToast(`🛡 已为战队 [${sq.tag}] 贡献 +${res.added || pts} 周赛积分！`);
+            }
+          })
+          .catch(() => {});
+      }
     }
 
     _loop(timestamp) {
@@ -2327,6 +2374,10 @@
                     this._recordMissionProgress('endless_meters', this.world.endlessMeters || 0, 'max');
                     const endlessXp = Math.min(90, Math.floor((this.world.endlessMeters || 0) / 25) * 15);
                     if (endlessXp > 0) this._grantSeasonXp(endlessXp, 'endless');
+                    this._contributeSquadRun(this.mode === 'DAILY' ? 'daily' : 'endless', {
+                      meters: this.world.endlessMeters || 0,
+                      chunks: this.world.endlessChunks || 0,
+                    });
                     const playerName = this.storage.getSettings().playerName || '探索者';
                     this.lastChallengeEntry = {
                       name: playerName,

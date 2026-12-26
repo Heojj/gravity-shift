@@ -75,6 +75,8 @@
       workshopLiked: [],
       mutators: [],
       coopClears: 0,
+      joinedSquad: false,
+      squadPointsContributed: 0,
     };
   }
 
@@ -177,6 +179,15 @@
       }
       if (typeof blob.coopClears === 'number') {
         this.data.coopClears = Math.max(Number(this.data.coopClears) || 0, Math.floor(blob.coopClears) || 0);
+      }
+      if (blob.joinedSquad) {
+        this.data.joinedSquad = true;
+      }
+      if (typeof blob.squadPointsContributed === 'number') {
+        this.data.squadPointsContributed = Math.max(
+          Number(this.data.squadPointsContributed) || 0,
+          Math.floor(blob.squadPointsContributed) || 0
+        );
       }
       if (blob.weeklyWorkshop && typeof blob.weeklyWorkshop === 'object') {
         const curW = this.getWeeklyWorkshopStats();
@@ -391,6 +402,8 @@
             ? (GS.MutatorHelper ? GS.MutatorHelper.normalizeIds(parsed.mutators) : parsed.mutators.slice(0, 5))
             : [],
           coopClears: Math.max(0, Math.floor(Number(parsed.coopClears) || 0)),
+          joinedSquad: Boolean(parsed.joinedSquad),
+          squadPointsContributed: Math.max(0, Math.floor(Number(parsed.squadPointsContributed) || 0)),
         };
       } catch (_err) {
         return createEmptySave();
@@ -852,6 +865,32 @@
       this.data.coopClears = this.getCoopClears() + 1;
       this.save();
       return this.data.coopClears;
+    }
+
+    hasJoinedSquad() {
+      return Boolean(this.data && this.data.joinedSquad);
+    }
+
+    recordSquadJoined() {
+      if (!this.data.joinedSquad) {
+        this.data.joinedSquad = true;
+        this.save();
+        return true;
+      }
+      return false;
+    }
+
+    getSquadPointsContributed() {
+      return Math.max(0, Math.floor(Number(this.data && this.data.squadPointsContributed) || 0));
+    }
+
+    addSquadContribution(points) {
+      const add = Math.max(0, Math.floor(Number(points) || 0));
+      if (!add) return this.getSquadPointsContributed();
+      this.data.joinedSquad = true;
+      this.data.squadPointsContributed = this.getSquadPointsContributed() + add;
+      this.save();
+      return this.data.squadPointsContributed;
     }
 
     unlockAchievement(id) {

@@ -164,9 +164,31 @@
         tabSocialAccount: id('tab-social-account'),
         tabSocialFriends: id('tab-social-friends'),
         tabSocialPk: id('tab-social-pk'),
+        tabSocialSquad: id('tab-social-squad'),
         paneSocialAccount: id('pane-social-account'),
         paneSocialFriends: id('pane-social-friends'),
         paneSocialPk: id('pane-social-pk'),
+        paneSocialSquad: id('pane-social-squad'),
+        squadWeekLabel: id('squad-week-label'),
+        squadWeekCountdown: id('squad-week-countdown'),
+        squadEmptyPane: id('squad-empty-pane'),
+        squadActivePane: id('squad-active-pane'),
+        squadNameInput: id('squad-name-input'),
+        squadTagInput: id('squad-tag-input'),
+        squadMottoInput: id('squad-motto-input'),
+        squadEmblemPicker: id('squad-emblem-picker'),
+        squadJoinCodeInput: id('squad-join-code-input'),
+        squadOpenList: id('squad-open-list'),
+        squadHeroEmblem: id('squad-hero-emblem'),
+        squadHeroTag: id('squad-hero-tag'),
+        squadHeroName: id('squad-hero-name'),
+        squadHeroTier: id('squad-hero-tier'),
+        squadHeroMotto: id('squad-hero-motto'),
+        squadHeroMeta: id('squad-hero-meta'),
+        squadWeeklyPtsLabel: id('squad-weekly-pts-label'),
+        squadNextTierLabel: id('squad-next-tier-label'),
+        squadTierFill: id('squad-tier-fill'),
+        squadMembersBody: id('squad-members-body'),
         authFormBox: id('auth-form-box'),
         profileBox: id('profile-box'),
         authUsername: id('auth-username'),
@@ -487,12 +509,107 @@
       });
       click('btn-records', () => this.openRecords('local'));
 
-      // Social / Account / Friends / PK Hub events
+      // Social / Account / Friends / PK / Squad Hub events
       this._selectedAvatar = 0;
+      this._selectedSquadEmblem = '✦';
       this._pendingFriendCode = null;
       click('tab-social-account', () => this._switchSocialTab('account'));
       click('tab-social-friends', () => this._switchSocialTab('friends'));
       click('tab-social-pk', () => this._switchSocialTab('pk'));
+      click('tab-social-squad', () => this._switchSocialTab('squad'));
+
+      if (this.els.squadEmblemPicker && GS.SquadHelper) {
+        this.els.squadEmblemPicker.innerHTML = GS.SquadHelper.EMBLEMS.map(
+          (em, idx) =>
+            `<button type="button" class="avatar-opt ${idx === 0 ? 'is-active' : ''}" data-squad-emblem="${em}">${em}</button>`
+        ).join('');
+        this.els.squadEmblemPicker.querySelectorAll('[data-squad-emblem]').forEach((btn) => {
+          btn.addEventListener('click', () => {
+            this.game.audio.playUiClick();
+            this._selectedSquadEmblem = btn.dataset.squadEmblem || '✦';
+            this.els.squadEmblemPicker.querySelectorAll('[data-squad-emblem]').forEach((b) => b.classList.remove('is-active'));
+            btn.classList.add('is-active');
+          });
+        });
+      }
+
+      click('btn-squad-open-board', () => {
+        if (this.els.globalModeSelect) this.els.globalModeSelect.value = 'SQUAD_TOURNEY';
+        this.openRecords('global');
+      });
+
+      click('btn-squad-create', () => {
+        this._promptQuickLoginOrRun({
+          title: '🛡 3 秒领号创建星际战队',
+          sub: '免设密码一键领号后即可创建专属 20 人星际战队，免费解锁「星舰战队辉光」涂装！',
+          onSuccess: async () => {
+            try {
+              const name = this.els.squadNameInput ? this.els.squadNameInput.value : '';
+              const tag = this.els.squadTagInput ? this.els.squadTagInput.value : '';
+              const motto = this.els.squadMottoInput ? this.els.squadMottoInput.value : '';
+              this.showToast('正在创建星际战队…');
+              const sq = await this.game.account.createSquadAsync(name, tag, this._selectedSquadEmblem, motto);
+              if (sq) {
+                if (this.game.storage && this.game.storage.recordSquadJoined) this.game.storage.recordSquadJoined();
+                this.game.unlockAchievement('squad_founder');
+                if (this.game.account.isCloudLoggedIn()) {
+                  this.game.account.syncCloudSaveAsync(this.game.storage).catch(() => {});
+                }
+                this._refreshMenuStats();
+                this._renderSquadTab();
+                this.showToast(`🛡 战队 [${sq.tag}] ${sq.name} 创建成功！邀请码：${sq.code} · 已解锁涂装「星舰战队辉光」！`);
+              }
+            } catch (err) {
+              this.showToast(err.message || '创建战队失败', 'danger');
+            }
+          },
+        });
+      });
+
+      click('btn-squad-join', () => {
+        const code = this.els.squadJoinCodeInput ? this.els.squadJoinCodeInput.value.trim() : '';
+        this._joinSquadWithCode(code);
+      });
+
+      click('btn-squad-refresh-open', () => this._loadOpenSquads());
+      click('btn-squad-refresh', async () => {
+        this.showToast('正在刷新星际战队战绩…');
+        await this.game.account.fetchMySquadAsync();
+        this._refreshMenuStats();
+        this._renderSquadTab();
+      });
+
+      click('btn-squad-copy-invite', () => {
+        const sq = this.game.account ? this.game.account.getMySquad() : null;
+        if (!sq || !GS.SquadHelper) return;
+        const url = GS.SquadHelper.buildSquadInviteUrl(sq.code);
+        const msg = `【GRAVITY SHIFT · 星际战队】邀请你加入 [${sq.tag}] ${sq.name}（邀请码：${sq.code}），一起征战周度锦标赛！\n${url}`;
+        if (navigator.clipboard && navigator.clipboard.writeText) {
+          navigator.clipboard
+            .writeText(msg)
+            .then(() => this.showToast(`↗ 战队邀请链接与邀请码 (${sq.code}) 已复制！`))
+            .catch(() => this.showToast(`战队邀请码：${sq.code}`));
+        } else {
+          this.showToast(`战队邀请码：${sq.code}`);
+        }
+      });
+
+      click('btn-squad-leave', async () => {
+        const sq = this.game.account ? this.game.account.getMySquad() : null;
+        if (!sq) return;
+        if (typeof window !== 'undefined' && typeof window.confirm === 'function') {
+          const ok = window.confirm(`确定退出战队 [${sq.tag}] ${sq.name} 吗？${sq.myRole === 'leader' ? '（若你是队长，将自动移交队长给下一位成员或解散空战队）' : ''}`);
+          if (!ok) return;
+        }
+        try {
+          await this.game.account.leaveSquadAsync();
+          this._refreshMenuStats();
+          this._renderSquadTab();
+          this.showToast('已退出当前星际战队');
+        } catch (err) {
+          this.showToast(err.message || '退出战队失败', 'danger');
+        }
+      });
 
       if (this.els.avatarPicker && GS.AccountCodec) {
         this.els.avatarPicker.innerHTML = GS.AccountCodec.AVATARS.map(
@@ -1824,7 +1941,27 @@
         globalThead.innerHTML =
           mode === 'WR_HALL'
             ? '<th>赛道</th><th>纪录保持者</th><th>WR 用时</th><th>详情</th><th>幽灵对决</th>'
+            : mode === 'SQUAD_TOURNEY'
+            ? '<th>排名</th><th>星际战队</th><th>成员</th><th>本周积分</th><th>军团段位</th>'
             : '<th>排名</th><th>探索者</th><th>好友 ID</th><th>得分</th><th>成绩</th>';
+      }
+      if (mode === 'SQUAD_TOURNEY' && this.game.account && this.game.account.fetchSquadTournamentLeaderboardAsync) {
+        const wk = GS.WeeklyWorkshop ? GS.WeeklyWorkshop.getCurrentWeekKey() : '';
+        const sRows = await this.game.account.fetchSquadTournamentLeaderboardAsync(wk, 30);
+        if (!sRows.length) {
+          this.els.globalBody.innerHTML = `<tr><td colspan="5" class="empty-row">本周（${wk || '当周'}）星际战队周度锦标赛暂未有战队上榜，前往「好友战队 → 🛡 星际战队」创建首支先锋战队抢占全服第一！</td></tr>`;
+          return;
+        }
+        const mySq = this.game.account.getMySquad ? this.game.account.getMySquad() : null;
+        const medals = ['🥇', '🥈', '🥉'];
+        this.els.globalBody.innerHTML = sRows
+          .map((r, idx) => {
+            const isMine = mySq && String(mySq.code) === String(r.code);
+            const tier = GS.SquadHelper ? GS.SquadHelper.computeTournamentTier(r.weekly_points || 0) : null;
+            return `<tr class="${isMine ? 'self-row' : ''}"><td>${medals[idx] || '#' + (idx + 1)}</td><td><span class="squad-row-emblem">${r.emblem || '✦'}</span> <span class="squad-tag-badge">[${r.tag}]</span> <strong>${r.name}</strong>${isMine ? ' (我的战队)' : ''}<div class="squad-row-sub">队长 ${r.leader_name || '-'} · 邀请码 ${r.code}</div></td><td>${r.member_count || 1} 人</td><td class="num-accent">${r.weekly_points || 0} 分<div class="squad-row-sub">${r.weekly_runs || 0} 场出击</div></td><td>${tier ? `<span class="tier-pill" style="color:${tier.color};border-color:${tier.color}">${tier.icon} ${tier.name}</span>` : '-'}</td></tr>`;
+          })
+          .join('');
+        return;
       }
       if (mode === 'WR_HALL' && this.game.account && this.game.account.fetchWorldRecordsListAsync) {
         const wrRows = await this.game.account.fetchWorldRecordsListAsync(40);
@@ -2622,7 +2759,8 @@
           const av = avs[user.avatar] || avs[0] || { glyph: '◈', color: '#00e5ff' };
           this.els.menuAccountAvatar.textContent = av.glyph;
           this.els.menuAccountAvatar.style.color = av.color;
-          this.els.menuAccountName.textContent = user.username;
+          const mySq = this.game.account && this.game.account.getMySquad ? this.game.account.getMySquad() : null;
+          this.els.menuAccountName.textContent = mySq && mySq.tag ? `[${mySq.tag}] ${user.username}` : user.username;
           this.els.menuAccountCode.textContent = `${user.isCloud ? '☁ ' : ''}${user.friendCode}`;
           if (this.els.menuAccountPill) this.els.menuAccountPill.classList.remove('is-guest-cta');
         } else {
@@ -2732,12 +2870,161 @@
       const isAcc = tab === 'account';
       const isFr = tab === 'friends';
       const isPk = tab === 'pk';
+      const isSq = tab === 'squad';
       if (this.els.tabSocialAccount) this.els.tabSocialAccount.classList.toggle('is-active', isAcc);
       if (this.els.tabSocialFriends) this.els.tabSocialFriends.classList.toggle('is-active', isFr);
       if (this.els.tabSocialPk) this.els.tabSocialPk.classList.toggle('is-active', isPk);
+      if (this.els.tabSocialSquad) this.els.tabSocialSquad.classList.toggle('is-active', isSq);
       if (this.els.paneSocialAccount) this.els.paneSocialAccount.style.display = isAcc ? 'block' : 'none';
       if (this.els.paneSocialFriends) this.els.paneSocialFriends.style.display = isFr ? 'block' : 'none';
       if (this.els.paneSocialPk) this.els.paneSocialPk.style.display = isPk ? 'block' : 'none';
+      if (this.els.paneSocialSquad) this.els.paneSocialSquad.style.display = isSq ? 'block' : 'none';
+      if (isSq) {
+        this._renderSquadTab();
+      }
+    }
+
+    _joinSquadWithCode(rawCode) {
+      const code = String(rawCode || '').trim().toUpperCase();
+      if (!code) {
+        this.showToast('请输入 6 位战队邀请码（如 SQ7K9M）或战队 TAG', 'danger');
+        return;
+      }
+      this._promptQuickLoginOrRun({
+        title: `🛡 3 秒领号加入战队 (${code})`,
+        sub: '免设密码一键领号后自动加入星际战队，免费解锁「星舰战队辉光」涂装！',
+        onSuccess: async () => {
+          try {
+            this.showToast(`正在加入战队 ${code}…`);
+            const sq = await this.game.account.joinSquadAsync(code);
+            if (sq) {
+              if (this.game.storage && this.game.storage.recordSquadJoined) this.game.storage.recordSquadJoined();
+              this.game.unlockAchievement('squad_founder');
+              if (this.game.account.isCloudLoggedIn()) {
+                this.game.account.syncCloudSaveAsync(this.game.storage).catch(() => {});
+              }
+              if (this.els.squadJoinCodeInput) this.els.squadJoinCodeInput.value = '';
+              this._refreshMenuStats();
+              this._renderSquadTab();
+              this.showToast(`🛡 欢迎加入 [${sq.tag}] ${sq.name}！已解锁涂装「星舰战队辉光」！`);
+            }
+          } catch (err) {
+            this.showToast(err.message || '加入战队失败', 'danger');
+          }
+        },
+      });
+    }
+
+    async _loadOpenSquads() {
+      if (!this.els.squadOpenList || !this.game.account || !this.game.account.fetchOpenSquadsAsync) return;
+      this.els.squadOpenList.innerHTML = '<div class="empty-inbox">正在拉取招募中战队…</div>';
+      const rows = await this.game.account.fetchOpenSquadsAsync(12);
+      if (!rows.length) {
+        this.els.squadOpenList.innerHTML = '<div class="empty-inbox">全服暂无待招募战队，快在左侧创建第一支先锋星际战队吧！</div>';
+        return;
+      }
+      this.els.squadOpenList.innerHTML = '';
+      rows.forEach((sq) => {
+        const card = document.createElement('div');
+        card.className = 'squad-open-card';
+        card.innerHTML = `
+          <div class="squad-open-left">
+            <span class="squad-row-emblem">${sq.emblem || '✦'}</span>
+            <div>
+              <div class="friend-name"><span class="squad-tag-badge">[${sq.tag}]</span> ${sq.name}</div>
+              <div class="friend-meta">${sq.member_count || 1}/${sq.max_members || 20} 人 · 累计 ${sq.total_points || 0} 分 · 码 ${sq.code}</div>
+            </div>
+          </div>
+          <button type="button" class="btn btn-primary btn-sm" data-join-sq="${sq.code}">加入</button>
+        `;
+        card.querySelector('[data-join-sq]').addEventListener('click', () => {
+          this.game.audio.playUiClick();
+          this._joinSquadWithCode(sq.code);
+        });
+        this.els.squadOpenList.appendChild(card);
+      });
+    }
+
+    _renderSquadTab() {
+      const wk = GS.WeeklyWorkshop ? GS.WeeklyWorkshop.getCurrentWeekKey() : '2026-W52';
+      if (this.els.squadWeekLabel) this.els.squadWeekLabel.textContent = wk;
+      if (this.els.squadWeekCountdown && GS.WeeklyWorkshop) {
+        this.els.squadWeekCountdown.textContent = GS.WeeklyWorkshop.getWeekCountdownText().replace('换图', '周赛结算');
+      }
+
+      if (this.game.pendingSquadCode && this.els.squadJoinCodeInput) {
+        this.els.squadJoinCodeInput.value = this.game.pendingSquadCode;
+        this.game.pendingSquadCode = null;
+      }
+
+      const sq = this.game.account && this.game.account.getMySquad ? this.game.account.getMySquad() : null;
+      if (this.els.squadEmptyPane) this.els.squadEmptyPane.style.display = sq ? 'none' : 'block';
+      if (this.els.squadActivePane) this.els.squadActivePane.style.display = sq ? 'block' : 'none';
+
+      if (!sq) {
+        this._loadOpenSquads();
+        if (this.game.account && this.game.account.isCloudLoggedIn() && !this._squadFetchedOnce) {
+          this._squadFetchedOnce = true;
+          this.game.account
+            .fetchMySquadAsync()
+            .then((found) => {
+              if (found) {
+                this._refreshMenuStats();
+                this._renderSquadTab();
+              }
+            })
+            .catch(() => {});
+        }
+        return;
+      }
+
+      const tier = GS.SquadHelper ? GS.SquadHelper.computeTournamentTier(sq.weeklyPoints || 0) : null;
+      if (this.els.squadHeroEmblem) this.els.squadHeroEmblem.textContent = sq.emblem || '✦';
+      if (this.els.squadHeroTag) this.els.squadHeroTag.textContent = `[${sq.tag || 'SQ'}]`;
+      if (this.els.squadHeroName) this.els.squadHeroName.textContent = sq.name || '星际战队';
+      if (this.els.squadHeroMotto) this.els.squadHeroMotto.textContent = sq.motto || '反转引力，齐心征服周度锦标赛！';
+      if (this.els.squadHeroMeta) {
+        this.els.squadHeroMeta.textContent = `邀请码：${sq.code} · 成员 ${sq.memberCount || (sq.members ? sq.members.length : 1)}/${sq.maxMembers || 20} · 本周全服第 #${sq.weeklyRank || 1} 名`;
+      }
+      if (this.els.squadHeroTier && tier) {
+        this.els.squadHeroTier.textContent = `${tier.icon} ${tier.name}`;
+        this.els.squadHeroTier.style.color = tier.color;
+        this.els.squadHeroTier.style.borderColor = tier.color;
+      }
+      if (this.els.squadWeeklyPtsLabel) {
+        this.els.squadWeeklyPtsLabel.textContent = `本周军团战力：${sq.weeklyPoints || 0} 分（${sq.weeklyRuns || 0} 场有效出击）`;
+      }
+      if (this.els.squadNextTierLabel && tier) {
+        this.els.squadNextTierLabel.textContent = tier.nextTier
+          ? `下一段位：${tier.nextTier.icon} ${tier.nextTier.name} (${tier.nextTier.minPoints})`
+          : '👑 已达成最高传奇星域段位！';
+      }
+      if (this.els.squadTierFill && tier) {
+        this.els.squadTierFill.style.width = `${Math.max(4, tier.progressPct || 0)}%`;
+      }
+
+      if (this.els.squadMembersBody) {
+        const members = Array.isArray(sq.members) ? sq.members : [];
+        const me = this.game.account ? this.game.account.getCurrentUser() : null;
+        const avs = GS.AccountCodec ? GS.AccountCodec.AVATARS : [];
+        if (!members.length) {
+          this.els.squadMembersBody.innerHTML = '<tr><td colspan="5" class="empty-row">暂无成员数据</td></tr>';
+        } else {
+          this.els.squadMembersBody.innerHTML = members
+            .map((m, idx) => {
+              const av = avs[m.avatar] || avs[0] || { glyph: '◈', color: '#00e5ff' };
+              const isMe = me && me.friendCode === m.friendCode;
+              const roleBadge =
+                m.role === 'leader'
+                  ? '<span class="tag tag-gold">队长</span>'
+                  : m.role === 'officer'
+                  ? '<span class="tag tag-cyan">副官</span>'
+                  : '<span class="tag">队员</span>';
+              return `<tr class="${isMe ? 'self-row' : ''}"><td>#${idx + 1}</td><td><span style="color:${av.color}">${av.glyph}</span> ${m.username}${isMe ? ' (我)' : ''}</td><td>${roleBadge}</td><td class="num-accent">${m.weeklyPoints || 0} 分</td><td>${m.totalPoints || 0} 分</td></tr>`;
+            })
+            .join('');
+        }
+      }
     }
 
     _renderSocialHub() {

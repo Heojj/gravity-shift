@@ -6,6 +6,7 @@
   const SESSION_KEY = 'gravity_shift_session_v1';
   const CLOUD_SESSION_KEY = 'gravity_shift_cloud_session_v1';
   const QUICK_SECRET_KEY = 'gravity_shift_quick_secret_v1';
+  const LOCAL_SQUAD_KEY = 'gravity_shift_local_squad_v1';
 
   const CALLSIGN_PREFIXES = [
     '星穹行者',
@@ -269,6 +270,8 @@
       this.cloudFriends = [];
       this.cloudInbox = [];
       this.cloudHistory = [];
+      this.mySquad = null;
+      this.squadWeekKey = '';
       this.currentUser = this.cloudSession && this.cloudSession.profile
         ? Object.assign({ isCloud: true }, this.cloudSession.profile)
         : this._loadLocalSession();
@@ -439,6 +442,7 @@
         this.cloudFriends = Array.isArray(friends) ? friends : [];
         this.cloudInbox = pkData && Array.isArray(pkData.inbox) ? pkData.inbox : [];
         this.cloudHistory = pkData && Array.isArray(pkData.history) ? pkData.history : [];
+        this.fetchMySquadAsync().catch(() => {});
       } catch (_err) {
         // Keep last cached cloud lists
       }
@@ -470,6 +474,8 @@
           workshopLiked: storage.data && Array.isArray(storage.data.workshopLiked) ? storage.data.workshopLiked : [],
           mutators: storage.getActiveMutators ? storage.getActiveMutators() : [],
           coopClears: storage.getCoopClears ? storage.getCoopClears() : 0,
+          joinedSquad: storage.hasJoinedSquad ? storage.hasJoinedSquad() : false,
+          squadPointsContributed: storage.getSquadPointsContributed ? storage.getSquadPointsContributed() : 0,
           tacticalPerks: storage.getSettings().tacticalPerks !== false,
           keybinds: storage.getSettings().keybinds || null,
           touchScale: storage.getSettings().touchScale,
@@ -791,6 +797,215 @@
       }
     }
 
+    // ---- v4.0.0 Interstellar Squad & Weekly Tournament Methods (Cloud + Offline Fallback) ----
+    getMySquad() {
+      if (this.mySquad) return this.mySquad;
+      if (!this.isCloudLoggedIn() && this.currentUser) {
+        const local = this._readJson(LOCAL_SQUAD_KEY, null);
+        if (local && local.ownerCode === this.currentUser.friendCode) {
+          this.mySquad = local;
+          return local;
+        }
+      }
+      return null;
+    }
+
+    async fetchMySquadAsync(weekKey) {
+      const wk = weekKey || (GS.WeeklyWorkshop ? GS.WeeklyWorkshop.getCurrentWeekKey() : '');
+      if (this.isCloudLoggedIn()) {
+        try {
+          const res = await callRpc('gs_get_my_squad', {
+            p_token: this.cloudSession.token,
+            p_week_key: wk || null,
+          });
+          this.cloudOnline = true;
+          this.squadWeekKey = (res && res.weekKey) || wk;
+          this.mySquad = res && res.squad ? res.squad : null;
+          return this.mySquad;
+        } catch (_err) {
+          return this.mySquad;
+        }
+      }
+      const local = this._readJson(LOCAL_SQUAD_KEY, null);
+      if (local && this.currentUser && local.ownerCode === this.currentUser.friendCode) {
+        this.mySquad = local;
+        this.squadWeekKey = wk;
+        return local;
+      }
+      this.mySquad = null;
+      return null;
+    }
+
+    async createSquadAsync(name, tag, emblem, motto) {
+      const cleanName = String(name || '').trim().slice(0, 16);
+      const cleanTag = String(tag || '').trim().toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 4);
+      const cleanEmblem = String(emblem || '✦').trim().slice(0, 4) || '✦';
+      const cleanMotto = String(motto || '').trim().slice(0, 48);
+      if (cleanName.length < 2) throw new Error('战队名称长度需为 2~16 个字符');
+      if (cleanTag.length < 2) throw new Error('战队缩写 TAG 需为 2~4 位英文字母或数字');
+
+      if (this.isCloudLoggedIn()) {
+        const res = await callRpc('gs_create_squad', {
+          p_token: this.cloudSession.token,
+          p_name: cleanName,
+          p_tag: cleanTag,
+          p_emblem: cleanEmblem,
+          p_motto: cleanMotto,
+        });
+        this.cloudOnline = true;
+        this.squadWeekKey = (res && res.weekKey) || '';
+        this.mySquad = res && res.squad ? res.squad : null;
+        return this.mySquad;
+      }
+
+      if (!this.currentUser) throw new Error('请先登录或 3 秒领号后再创建星际战队');
+      const wk = GS.WeeklyWorkshop ? GS.WeeklyWorkshop.getCurrentWeekKey() : '2026-W52';
+      const code = 'SQ' + hashStr(cleanName + Date.now()).slice(0, 4).toUpperCase();
+      const localSq = {
+        id: Date.now(),
+        code,
+        tag: cleanTag,
+        name: cleanName,
+        emblem: cleanEmblem,
+        motto: cleanMotto,
+        leaderCode: this.currentUser.friendCode,
+        ownerCode: this.currentUser.friendCode,
+        maxMembers: 20,
+        totalPoints: 0,
+        weeklyPoints: 0,
+        weeklyRuns: 0,
+        weeklyRank: 1,
+        myRole: 'leader',
+        myTotalPoints: 0,
+        memberCount: 1,
+        isLocal: true,
+        members: [
+          {
+            friendCode: this.currentUser.friendCode,
+            username: this.currentUser.username,
+            avatar: this.currentUser.avatar || 0,
+            role: 'leader',
+            totalPoints: 0,
+            weeklyPoints: 0,
+            weeklyRuns: 0,
+          },
+        ],
+      };
+      this.mySquad = localSq;
+      this.squadWeekKey = wk;
+      this._writeJson(LOCAL_SQUAD_KEY, localSq);
+      return localSq;
+    }
+
+    async joinSquadAsync(codeOrTag) {
+      const clean = String(codeOrTag || '').trim().toUpperCase();
+      if (!clean) throw new Error('请输入 6 位战队邀请码或缩写 TAG');
+      if (this.isCloudLoggedIn()) {
+        const res = await callRpc('gs_join_squad', {
+          p_token: this.cloudSession.token,
+          p_code: clean,
+        });
+        this.cloudOnline = true;
+        this.squadWeekKey = (res && res.weekKey) || '';
+        this.mySquad = res && res.squad ? res.squad : null;
+        return this.mySquad;
+      }
+      throw new Error('加入全服战队需先登录云端探索者账号');
+    }
+
+    async leaveSquadAsync() {
+      if (this.isCloudLoggedIn()) {
+        await callRpc('gs_leave_squad', { p_token: this.cloudSession.token });
+        this.mySquad = null;
+        return true;
+      }
+      this.mySquad = null;
+      this._writeJson(LOCAL_SQUAD_KEY, null);
+      return true;
+    }
+
+    async contributeSquadPointsAsync(points, mode, weekKey) {
+      const pts = Math.max(0, Math.min(1500, Math.round(Number(points) || 0)));
+      if (pts <= 0) return null;
+      const wk = weekKey || (GS.WeeklyWorkshop ? GS.WeeklyWorkshop.getCurrentWeekKey() : '');
+      if (this.isCloudLoggedIn()) {
+        try {
+          const res = await callRpc('gs_contribute_squad_points', {
+            p_token: this.cloudSession.token,
+            p_week_key: wk || null,
+            p_points: pts,
+            p_mode: String(mode || 'campaign'),
+          });
+          if (res && res.ok && this.mySquad) {
+            this.mySquad.weeklyPoints = Number(res.squadWeeklyPoints) || (this.mySquad.weeklyPoints || 0) + pts;
+            this.mySquad.totalPoints = (Number(this.mySquad.totalPoints) || 0) + pts;
+          }
+          return res;
+        } catch (_err) {
+          return null;
+        }
+      }
+      const local = this.getMySquad();
+      if (local && local.isLocal) {
+        local.weeklyPoints = (local.weeklyPoints || 0) + pts;
+        local.totalPoints = (local.totalPoints || 0) + pts;
+        local.weeklyRuns = (local.weeklyRuns || 0) + 1;
+        if (local.members && local.members[0]) {
+          local.members[0].weeklyPoints = (local.members[0].weeklyPoints || 0) + pts;
+          local.members[0].totalPoints = (local.members[0].totalPoints || 0) + pts;
+          local.members[0].weeklyRuns = (local.members[0].weeklyRuns || 0) + 1;
+        }
+        this._writeJson(LOCAL_SQUAD_KEY, local);
+        return { ok: true, added: pts, squadWeeklyPoints: local.weeklyPoints, isLocal: true };
+      }
+      return null;
+    }
+
+    async fetchSquadTournamentLeaderboardAsync(weekKey, limit) {
+      try {
+        const wk = weekKey || (GS.WeeklyWorkshop ? GS.WeeklyWorkshop.getCurrentWeekKey() : '');
+        const rows = await callRpc('gs_get_squad_tournament_leaderboard', {
+          p_week_key: wk || null,
+          p_limit: Math.max(1, Math.min(50, Number(limit) || 30)),
+        });
+        this.cloudOnline = true;
+        return Array.isArray(rows) ? rows : [];
+      } catch (_err) {
+        const local = this.getMySquad();
+        if (local) {
+          return [
+            {
+              rank: 1,
+              squad_id: local.id,
+              code: local.code,
+              tag: local.tag,
+              name: local.name,
+              emblem: local.emblem,
+              motto: local.motto,
+              member_count: local.memberCount || 1,
+              weekly_points: local.weeklyPoints || 0,
+              weekly_runs: local.weeklyRuns || 0,
+              total_points: local.totalPoints || 0,
+              leader_name: this.currentUser ? this.currentUser.username : '探索者',
+            },
+          ];
+        }
+        return [];
+      }
+    }
+
+    async fetchOpenSquadsAsync(limit) {
+      try {
+        const rows = await callRpc('gs_list_open_squads', {
+          p_limit: Math.max(1, Math.min(30, Number(limit) || 16)),
+        });
+        this.cloudOnline = true;
+        return Array.isArray(rows) ? rows : [];
+      } catch (_err) {
+        return [];
+      }
+    }
+
     // ---- Synchronous Local Fallback Methods (also used in unit tests & offline mode) ----
     register(username, password, avatarIndex) {
       const name = String(username || '').trim();
@@ -839,6 +1054,8 @@
       this.cloudFriends = [];
       this.cloudInbox = [];
       this.cloudHistory = [];
+      this.mySquad = null;
+      this.squadWeekKey = '';
       this._saveCloudSession();
       this._saveLocalSession();
     }

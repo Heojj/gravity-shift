@@ -215,6 +215,8 @@
     { id: 'ghost_hunter', icon: '👻', title: '残影猎手', desc: '在残影对决中跑赢全服世界纪录或好友幽灵轨迹' },
     { id: 'chip_architect', icon: '🧩', title: '量子构筑师', desc: '在单局无尽奔袭 2.0 或每日挑战中装配至少 3 枚量子芯片' },
     { id: 'endless_overlord', icon: '🌀', title: '无尽星域主宰', desc: '在无尽奔袭 2.0 中突破 Wave 5 并推进超过 200 米' },
+    { id: 'squad_founder', icon: '🛡', title: '星际战队先锋', desc: '创建或加入一支星际战队，开启周度锦标赛征程' },
+    { id: 'squad_champion', icon: '🏅', title: '锦标赛核心贡献者', desc: '在星际战队周度锦标赛中累计贡献 ≥ 300 战力积分' },
   ];
 
   // 6 Competitive Explorer Tiers (deterministic from score, progression, relics & PK wins)
@@ -380,6 +382,69 @@
       };
     },
   };
+
+  // v4.0.0 Interstellar Squad & Weekly Tournament Helper
+  const SQUAD_EMBLEMS = ['✦', '⚡', '🛡', 'Ω', '❖', '👑', '🔥', '🌌'];
+  const SQUAD_TOURNAMENT_TIERS = [
+    { id: 'LEGEND', icon: '🌌', name: '传奇星域', color: '#f472b6', minPoints: 7000 },
+    { id: 'QUANTUM', icon: '💎', name: '量子军团', color: '#38bdf8', minPoints: 3500 },
+    { id: 'GOLD', icon: '👑', name: '黄金舰队', color: '#fbbf24', minPoints: 1500 },
+    { id: 'SILVER', icon: '🛡', name: '白银星舰', color: '#cbd5e1', minPoints: 500 },
+    { id: 'BRONZE', icon: '🚀', name: '青铜哨站', color: '#fb923c', minPoints: 0 },
+  ];
+
+  const SquadHelper = {
+    EMBLEMS: SQUAD_EMBLEMS,
+    TIERS: SQUAD_TOURNAMENT_TIERS,
+    computeRunContribution(mode, meta) {
+      const m = meta || {};
+      const kind = String(mode || 'campaign').toLowerCase();
+      let pts = 0;
+      if (kind === 'campaign') {
+        const rankBonus = m.rank === 'S' ? 60 : m.rank === 'A' ? 35 : m.rank === 'B' ? 15 : 0;
+        const flawless = m.deaths === 0 ? 30 : 0;
+        const mult = Math.max(1, Math.min(2, Number(m.mutatorMultiplier) || 1));
+        pts = Math.round((80 + rankBonus + flawless) * mult);
+      } else if (kind === 'boss_rush') {
+        pts = 320 + (m.deaths === 0 ? 100 : 0);
+      } else if (kind === 'coop') {
+        pts = 180;
+      } else if (kind === 'live_race') {
+        pts = 110;
+      } else if (kind === 'weekly_workshop') {
+        pts = 160;
+      } else if (kind === 'workshop') {
+        pts = 70;
+      } else if (kind === 'endless' || kind === 'daily') {
+        const meters = Math.max(0, Number(m.meters) || 0);
+        const chunks = Math.max(0, Number(m.chunks) || 0);
+        if (meters < 10) return 0;
+        pts = Math.min(450, Math.max(15, Math.floor(meters * 1.4) + chunks * 15));
+      }
+      return Math.max(0, Math.min(1500, Math.round(pts)));
+    },
+    computeTournamentTier(weeklyPoints) {
+      const pts = Math.max(0, Number(weeklyPoints) || 0);
+      let idx = SQUAD_TOURNAMENT_TIERS.length - 1;
+      for (let i = 0; i < SQUAD_TOURNAMENT_TIERS.length; i++) {
+        if (pts >= SQUAD_TOURNAMENT_TIERS[i].minPoints) {
+          idx = i;
+          break;
+        }
+      }
+      const cur = SQUAD_TOURNAMENT_TIERS[idx];
+      const next = idx > 0 ? SQUAD_TOURNAMENT_TIERS[idx - 1] : null;
+      const pct = next
+        ? Math.max(0, Math.min(100, Math.round(((pts - cur.minPoints) / Math.max(1, next.minPoints - cur.minPoints)) * 100)))
+        : 100;
+      return Object.assign({ points: pts, nextTier: next, progressPct: pct }, cur);
+    },
+    buildSquadInviteUrl(code) {
+      return `${getPublicBaseUrl()}?squad=${encodeURIComponent(String(code || '').trim().toUpperCase())}`;
+    },
+  };
+
+  GS.SquadHelper = SquadHelper;
 
   GS.PwaInstallHelper = PwaInstallHelper;
 

@@ -291,10 +291,10 @@
     ],
   };
 
-  GS.APP_VERSION = '3.7.0';
+  GS.APP_VERSION = '4.0.0';
   GS.APP_VERSIONS = {
-    desktop: '3.7.0',
-    mobile: '3.7.0',
+    desktop: '4.0.0',
+    mobile: '4.0.0',
   };
 
   // v3.2.0 Optional Hardcore Mutators (stacked multiplier capped at x2.00)
@@ -451,6 +451,15 @@
   };
 
   GS.RELEASE_NOTES = [
+    {
+      version: '4.0.0',
+      tag: 'INTERSTELLAR SQUADS · WEEKLY SQUAD TOURNAMENT · STARFLEET COSMETICS',
+      highlights: [
+        '全新「🛡 星际战队（20 人编队）」上线：在「好友战队 → 星际战队」自定义队名、2–4 位英文 TAG、8 款科幻徽章与战队宣言，生成专属 6 位邀请码与直达邀请链接（?squad=SQXXXX）一键招兵买马',
+        '全新「🏆 星际战队周度锦标赛」：主线通关、四核 Boss Rush、无尽奔袭 2.0、每日挑战、双核协作与工坊对局均自动为战队累加周赛战力积分，冲击「青铜哨站 → 白银星舰 → 黄金舰队 → 量子军团 → 传奇星域」5 大军团段位并登顶全服战队周赛榜',
+        '新增 2 款战队专属限定外观（「星舰战队辉光」涂装加入战队免费领、「星舰旗舰光带」动态拖尾累计贡献 ≥ 300 积分永久解锁）与 2 枚荣誉勋章「星际战队先锋」「锦标赛核心贡献者」（总计 31 枚）',
+      ],
+    },
     {
       version: '3.7.0',
       tag: 'ENDLESS 2.0 ROGUELITE CHIPS · 12 BUILD UPGRADES · CH6 CHRONO PRISM CHUNK',

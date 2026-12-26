@@ -294,6 +294,17 @@
       unlockText: '第二赛季 Lv.17 或 完成 1 次三连 Boss Rush',
       isUnlocked: (st) => (st.seasonLevel || 1) >= 17 || (st.bossRushClears || 0) >= 1,
     },
+    {
+      id: 'squad_vanguard',
+      name: '星舰战队辉光',
+      swatch: ['#38bdf8', '#fbbf24'],
+      accentNormal: '#38bdf8',
+      accentInvert: '#fbbf24',
+      trailNormal: '#7dd3fc',
+      trailInvert: '#fde047',
+      unlockText: '创建或加入任意「星际战队」即可免费永久解锁',
+      isUnlocked: (st) => Boolean(st.joinedSquad) || (st.squadPoints || 0) >= 1,
+    },
   ];
 
   // Unlockable Gravity-Flip Particle VFX Styles
@@ -416,6 +427,14 @@
       unlockText: '完成 1 局实时联机「双核共鸣协作」或拥有 ≥ 1 位好友永久解锁',
       isUnlocked: (st) => (st.coopClears || 0) >= 1 || (st.friendsCount || 0) >= 1,
     },
+    {
+      id: 'starfleet_banner',
+      name: '星舰旗舰光带',
+      icon: '🛡',
+      swatch: ['#fbbf24', '#38bdf8'],
+      unlockText: '在「星际战队周度锦标赛」累计贡献 ≥ 300 积分即可永久解锁',
+      isUnlocked: (st) => (st.squadPoints || 0) >= 300,
+    },
   ];
 
   function getCharacterById(id) {
@@ -469,6 +488,14 @@
       storage && typeof storage.getCoopClears === 'function'
         ? Number(storage.getCoopClears()) || 0
         : 0;
+    const joinedSquad = Boolean(
+      (storage && typeof storage.hasJoinedSquad === 'function' && storage.hasJoinedSquad()) ||
+        (account && typeof account.getMySquad === 'function' && account.getMySquad())
+    );
+    const squadPoints =
+      storage && typeof storage.getSquadPointsContributed === 'function'
+        ? Number(storage.getSquadPointsContributed()) || 0
+        : 0;
     let pkWins = 0;
     let friendsCount = 0;
     if (account && account.getPkHistory) {
@@ -502,6 +529,8 @@
       bossRushClears,
       weeklyMissionsClaimed,
       coopClears,
+      joinedSquad,
+      squadPoints,
       checkInTotal,
       referralCount,
       hasAccount,

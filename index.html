@@ -50,7 +50,7 @@
     }
   }
   </script>
-  <link rel="stylesheet" href="styles/main.css?v=3.7.0" />
+  <link rel="stylesheet" href="styles/main.css?v=4.0.0" />
 </head>
 <body>
   <div id="app" class="app-shell">
@@ -202,7 +202,7 @@
             <div id="pwa-ios-steps" class="pwa-ios-steps" style="display:none"></div>
           </div>
 
-          <div id="menu-brand-badge" class="brand-badge">EXPERIMENTAL FACILITY // DESKTOP · v3.7.0</div>
+          <div id="menu-brand-badge" class="brand-badge">EXPERIMENTAL FACILITY // DESKTOP · v4.0.0</div>
           <h1 class="game-logo">
             <span class="logo-top">GRAVITY</span>
             <span class="logo-bottom">SHIFT</span>
@@ -212,7 +212,7 @@
           <button id="menu-live-strip" class="menu-live-strip" type="button" title="点击打开实时更新与新推送中心">
             <span class="live-pulse-dot" aria-hidden="true"></span>
             <span id="menu-live-tag" class="live-strip-tag">实时推送</span>
-            <span id="menu-live-text" class="live-strip-text">v3.7.0 无尽奔袭 2.0 · 量子芯片肉鸽构筑上线：12 款流派芯片每 2 舱段三选一强化，并新增第六章时停棱镜舱段！</span>
+            <span id="menu-live-text" class="live-strip-text">v4.0.0 星际战队 & 周度锦标赛重磅上线：创建/加入 20 人星际战队、对局自动贡献周赛积分、解锁限定涂装「星舰战队辉光」与「星舰旗舰光带」拖尾！</span>
             <span class="live-strip-more">详情 ▸</span>
           </button>
 
@@ -274,9 +274,9 @@
           <span class="dock-label">创意工坊</span>
           <span id="menu-workshop-badge" class="dock-badge" style="display:none">NEW</span>
         </button>
-        <button id="btn-social-hub" class="dock-item" type="button" title="好友列表与异步 PK 大厅">
+        <button id="btn-social-hub" class="dock-item" type="button" title="好友列表、异步 PK 与星际战队">
           <span class="dock-ico">⚔</span>
-          <span class="dock-label">好友 PK</span>
+          <span class="dock-label">好友战队</span>
           <span id="menu-pk-badge" class="dock-badge" style="display:none">0</span>
         </button>
         <button id="btn-records" class="dock-item" type="button" title="本地纪录与全服排行榜">
@@ -304,7 +304,7 @@
         <div class="modal-body">
         <div class="updates-status-bar">
           <div>
-            <strong id="updates-ver-status">当前运行版本：v3.7.0</strong>
+            <strong id="updates-ver-status">当前运行版本：v4.0.0</strong>
             <small id="updates-check-time" class="help-note" style="margin:2px 0 0">自动实时监听云端更新与推送中</small>
           </div>
           <div style="display:flex;gap:8px;flex-wrap:wrap">
@@ -340,7 +340,7 @@
           <div>
             <div class="modal-eyebrow">SECTOR SELECTION</div>
             <h2 id="levels-title">选择实验区域</h2>
-            <span id="levels-progress-pill" class="ach-progress-pill">已解锁 1 / 13 · 核心 0 / 13</span>
+            <span id="levels-progress-pill" class="ach-progress-pill">已解锁 1 / 19 · 核心 0 / 19</span>
           </div>
           <button class="btn-close" type="button" data-close-modal aria-label="关闭">✕</button>
         </div>
@@ -550,6 +550,7 @@
           <div class="pk-level-bar" style="margin-bottom:10px">
             <span>选择全服榜单：</span>
             <select id="global-mode-select" class="select-input">
+              <option value="SQUAD_TOURNEY">🛡 星际战队周度锦标赛榜</option>
               <option value="WR_HALL">👑 全服 WR 幽灵殿堂（可一键追逐残影）</option>
               <option value="CAMPAIGN_TOTAL" selected>主线总最高分榜</option>
               <option value="BOSS_RUSH">☠ 四连 Boss Rush 竞速榜</option>
@@ -708,8 +709,8 @@
       <div class="modal-card modal-wide">
         <div class="modal-header">
           <div>
-            <div class="modal-eyebrow">EXPLORER NETWORK // FRIENDS &amp; PK</div>
-            <h2 id="social-hub-title">账号中心 · 好友 PK 大厅</h2>
+            <div class="modal-eyebrow">EXPLORER NETWORK // FRIENDS · PK · SQUADS</div>
+            <h2 id="social-hub-title">账号中心 · 好友 PK · 星际战队</h2>
           </div>
           <button class="btn-close" type="button" data-close-modal aria-label="关闭">✕</button>
         </div>
@@ -717,8 +718,9 @@
         <div class="modal-body">
         <div class="records-tabs">
           <button id="tab-social-account" class="tab-btn is-active" type="button">账号注册 / 档案</button>
-          <button id="tab-social-friends" class="tab-btn" type="button">好友列表 / 发起 PK</button>
-          <button id="tab-social-pk" class="tab-btn" type="button">PK 收件箱 / 战绩 <span id="tab-pk-badge" class="unread-badge" style="display:none">0</span></button>
+          <button id="tab-social-friends" class="tab-btn" type="button">好友列表 / PK</button>
+          <button id="tab-social-pk" class="tab-btn" type="button">PK 收件箱 <span id="tab-pk-badge" class="unread-badge" style="display:none">0</span></button>
+          <button id="tab-social-squad" class="tab-btn" type="button">🛡 星际战队</button>
         </div>
 
         <!-- Tab 1: Account Register / Login / Profile -->
@@ -807,6 +809,105 @@
               </thead>
               <tbody id="pk-history-body"></tbody>
             </table>
+          </div>
+        </div>
+
+        <!-- Tab 4: v4.0.0 Interstellar Squad & Weekly Tournament -->
+        <div id="pane-social-squad" style="display:none">
+          <div class="squad-tourney-banner">
+            <div class="squad-tourney-head">
+              <div>
+                <div class="modal-eyebrow" style="margin-bottom:2px">WEEKLY SQUAD TOURNAMENT // <span id="squad-week-label">2026-W52</span></div>
+                <strong>🛡 星际战队周度锦标赛 · 全模式对局自动累加军团战力</strong>
+              </div>
+              <button id="btn-squad-open-board" class="btn btn-gold btn-sm" type="button">🏆 全服战队周赛榜</button>
+            </div>
+            <div class="squad-tourney-perks">
+              <span class="squad-perk-chip">🎨 加入战队即送限定涂装「星舰战队辉光」</span>
+              <span class="squad-perk-chip">🛡 累计贡献 ≥ 300 积分永久解锁「星舰旗舰光带」拖尾</span>
+              <span id="squad-week-countdown" class="squad-perk-chip is-countdown">每周一 00:00 UTC 刷新周榜</span>
+            </div>
+          </div>
+
+          <div id="squad-empty-pane">
+            <div class="squad-entry-grid">
+              <div class="live-box">
+                <h3>✦ 创建我的星际战队（20 人编队）</h3>
+                <p class="help-note" style="margin-top:4px">设定队名、2–4 位英文 TAG 与科幻徽章，创建后生成专属 6 位战队邀请码，拉好友一起冲榜！</p>
+                <div class="squad-form-row">
+                  <input id="squad-name-input" class="text-input" type="text" maxlength="16" placeholder="战队名称（2~16字符，如 星穹先锋）" />
+                  <input id="squad-tag-input" class="text-input squad-tag-input" type="text" maxlength="4" placeholder="TAG(2~4)" />
+                </div>
+                <input id="squad-motto-input" class="text-input full-input" type="text" maxlength="48" placeholder="战队宣言（可选，如：反转引力，直抵奇点！）" style="margin-top:8px" />
+                <div style="margin:10px 0">
+                  <label class="field-label">选择星际战队徽章</label>
+                  <div id="squad-emblem-picker" class="avatar-picker"></div>
+                </div>
+                <button id="btn-squad-create" class="btn btn-primary" type="button" style="width:100%">🛡 立即创建星际战队</button>
+              </div>
+              <div class="live-box">
+                <h3>▶ 加入星际战队</h3>
+                <p class="help-note" style="margin-top:4px">输入好友分享的 6 位战队邀请码（如 SQ7K9M）或战队 TAG，也可从下方招募列表一键入队。</p>
+                <div class="editor-share-bar" style="margin-bottom:10px">
+                  <input id="squad-join-code-input" class="text-input code-input" type="text" maxlength="16" placeholder="输入战队邀请码 (SQXXXX) 或 TAG" />
+                  <button id="btn-squad-join" class="btn btn-gold btn-sm" type="button">加入</button>
+                </div>
+                <div class="field-label" style="display:flex;justify-content:space-between;align-items:center">
+                  <span>🌐 全服招募中战队</span>
+                  <button id="btn-squad-refresh-open" class="btn btn-ghost btn-sm" type="button">↻ 刷新</button>
+                </div>
+                <div id="squad-open-list" class="squad-open-list">
+                  <div class="empty-inbox">正在加载招募中战队…</div>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <div id="squad-active-pane" style="display:none">
+            <div class="squad-hero-card">
+              <div class="squad-hero-left">
+                <div id="squad-hero-emblem" class="squad-hero-emblem">✦</div>
+                <div>
+                  <div class="squad-hero-title">
+                    <span id="squad-hero-tag" class="squad-tag-badge">[NOVA]</span>
+                    <strong id="squad-hero-name">星穹战队</strong>
+                    <span id="squad-hero-tier" class="tier-pill">🚀 青铜哨站</span>
+                  </div>
+                  <div id="squad-hero-motto" class="squad-hero-motto">反转引力，征服奇点</div>
+                  <div id="squad-hero-meta" class="squad-hero-meta">邀请码：SQ0000 · 成员 1/20 · 本周全服第 #1 名</div>
+                </div>
+              </div>
+              <div class="squad-hero-actions">
+                <button id="btn-squad-copy-invite" class="btn btn-primary btn-sm" type="button">↗ 复制战队邀请链接</button>
+                <button id="btn-squad-refresh" class="btn btn-secondary btn-sm" type="button">↻ 刷新</button>
+                <button id="btn-squad-leave" class="btn btn-danger-ghost btn-sm" type="button">退出战队</button>
+              </div>
+            </div>
+
+            <div class="squad-tier-progress-box">
+              <div class="squad-tier-row">
+                <span id="squad-weekly-pts-label">本周军团战力：0 分（0 场有效出击）</span>
+                <span id="squad-next-tier-label" class="text-cyan">下一段位：白银星舰 (500)</span>
+              </div>
+              <div class="season-progress-bar" style="margin-top:6px">
+                <div id="squad-tier-fill" class="season-progress-fill" style="width:0%"></div>
+              </div>
+            </div>
+
+            <div class="table-wrap" style="margin-top:12px">
+              <table class="records-table">
+                <thead>
+                  <tr>
+                    <th>排名</th>
+                    <th>战队成员</th>
+                    <th>职位</th>
+                    <th>本周贡献</th>
+                    <th>累计贡献</th>
+                  </tr>
+                </thead>
+                <tbody id="squad-members-body"></tbody>
+              </table>
+            </div>
           </div>
         </div>
         </div>
@@ -1357,25 +1458,25 @@
   </div>
 
   <!-- Modular scripts (compatible with both HTTP server and direct file:// launch) -->
-  <script defer src="js/config.js?v=3.7.0"></script>
-  <script defer src="js/i18n.js?v=3.7.0"></script>
-  <script defer src="js/social.js?v=3.7.0"></script>
-  <script defer src="js/missions.js?v=3.7.0"></script>
-  <script defer src="js/account.js?v=3.7.0"></script>
-  <script defer src="js/storage.js?v=3.7.0"></script>
-  <script defer src="js/audio.js?v=3.7.0"></script>
-  <script defer src="js/input.js?v=3.7.0"></script>
-  <script defer src="js/particles.js?v=3.7.0"></script>
-  <script defer src="js/physics.js?v=3.7.0"></script>
-  <script defer src="js/levels.js?v=3.7.0"></script>
-  <script defer src="js/endless.js?v=3.7.0"></script>
-  <script defer src="js/editor.js?v=3.7.0"></script>
-  <script defer src="js/characters.js?v=3.7.0"></script>
-  <script defer src="js/realtime.js?v=3.7.0"></script>
-  <script defer src="js/poster.js?v=3.7.0"></script>
-  <script defer src="js/renderer.js?v=3.7.0"></script>
-  <script defer src="js/ui.js?v=3.7.0"></script>
-  <script defer src="js/game.js?v=3.7.0"></script>
-  <script defer src="js/main.js?v=3.7.0"></script>
+  <script defer src="js/config.js?v=4.0.0"></script>
+  <script defer src="js/i18n.js?v=4.0.0"></script>
+  <script defer src="js/social.js?v=4.0.0"></script>
+  <script defer src="js/missions.js?v=4.0.0"></script>
+  <script defer src="js/account.js?v=4.0.0"></script>
+  <script defer src="js/storage.js?v=4.0.0"></script>
+  <script defer src="js/audio.js?v=4.0.0"></script>
+  <script defer src="js/input.js?v=4.0.0"></script>
+  <script defer src="js/particles.js?v=4.0.0"></script>
+  <script defer src="js/physics.js?v=4.0.0"></script>
+  <script defer src="js/levels.js?v=4.0.0"></script>
+  <script defer src="js/endless.js?v=4.0.0"></script>
+  <script defer src="js/editor.js?v=4.0.0"></script>
+  <script defer src="js/characters.js?v=4.0.0"></script>
+  <script defer src="js/realtime.js?v=4.0.0"></script>
+  <script defer src="js/poster.js?v=4.0.0"></script>
+  <script defer src="js/renderer.js?v=4.0.0"></script>
+  <script defer src="js/ui.js?v=4.0.0"></script>
+  <script defer src="js/game.js?v=4.0.0"></script>
+  <script defer src="js/main.js?v=4.0.0"></script>
 </body>
 </html>

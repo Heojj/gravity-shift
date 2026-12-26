@@ -5211,3 +5211,219 @@ kbd {
     font-size: 26px;
   }
 }
+
+/* ===== v4.0.0 Interstellar Squad & Weekly Tournament UI ===== */
+.squad-tourney-banner {
+  background: linear-gradient(135deg, rgba(14, 165, 233, 0.14), rgba(168, 85, 247, 0.14));
+  border: 1px solid rgba(56, 189, 248, 0.34);
+  border-radius: 14px;
+  padding: 14px 16px;
+  margin-bottom: 14px;
+}
+
+.squad-tourney-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  flex-wrap: wrap;
+}
+
+.squad-tourney-perks {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-top: 10px;
+}
+
+.squad-perk-chip {
+  font-size: 11.5px;
+  padding: 4px 10px;
+  border-radius: 999px;
+  background: rgba(15, 23, 42, 0.72);
+  border: 1px solid rgba(148, 163, 184, 0.28);
+  color: #e2e8f0;
+}
+
+.squad-perk-chip.is-countdown {
+  border-color: rgba(251, 191, 36, 0.4);
+  color: #fde68a;
+}
+
+.squad-entry-grid {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 14px;
+}
+
+.squad-form-row {
+  display: flex;
+  gap: 8px;
+}
+
+.squad-form-row .text-input {
+  flex: 1;
+  min-width: 0;
+}
+
+.squad-tag-input {
+  flex: 0 0 110px !important;
+  text-transform: uppercase;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+}
+
+.squad-open-list {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  max-height: 220px;
+  overflow-y: auto;
+  margin-top: 6px;
+}
+
+.squad-open-card {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 10px 12px;
+  border-radius: 10px;
+  background: rgba(15, 23, 42, 0.68);
+  border: 1px solid rgba(56, 189, 248, 0.22);
+}
+
+.squad-open-left {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-width: 0;
+}
+
+.squad-row-emblem {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 28px;
+  height: 28px;
+  border-radius: 8px;
+  background: rgba(56, 189, 248, 0.16);
+  border: 1px solid rgba(56, 189, 248, 0.36);
+  color: #fde047;
+  font-size: 15px;
+  flex-shrink: 0;
+}
+
+.squad-tag-badge {
+  display: inline-block;
+  padding: 1px 6px;
+  border-radius: 6px;
+  background: rgba(56, 189, 248, 0.18);
+  border: 1px solid rgba(56, 189, 248, 0.42);
+  color: #7dd3fc;
+  font-weight: 800;
+  font-size: 11.5px;
+  letter-spacing: 0.06em;
+  margin-right: 4px;
+}
+
+.squad-row-sub {
+  font-size: 11px;
+  color: #94a3b8;
+  margin-top: 2px;
+}
+
+.squad-hero-card {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 14px;
+  flex-wrap: wrap;
+  padding: 16px;
+  border-radius: 14px;
+  background: linear-gradient(135deg, rgba(15, 23, 42, 0.92), rgba(30, 41, 59, 0.78));
+  border: 1px solid rgba(251, 191, 36, 0.38);
+  box-shadow: 0 12px 32px rgba(2, 6, 23, 0.45);
+}
+
+.squad-hero-left {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  min-width: 0;
+}
+
+.squad-hero-emblem {
+  width: 54px;
+  height: 54px;
+  border-radius: 14px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 28px;
+  color: #fde047;
+  background: radial-gradient(circle at 30% 30%, rgba(56, 189, 248, 0.35), rgba(168, 85, 247, 0.25));
+  border: 1px solid rgba(251, 191, 36, 0.55);
+  box-shadow: 0 0 22px rgba(56, 189, 248, 0.28);
+  flex-shrink: 0;
+}
+
+.squad-hero-title {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 6px;
+  font-size: 17px;
+  color: #f8fafc;
+}
+
+.squad-hero-motto {
+  font-size: 12.5px;
+  color: #cbd5e1;
+  margin-top: 4px;
+}
+
+.squad-hero-meta {
+  font-size: 11.5px;
+  color: #94a3b8;
+  margin-top: 4px;
+}
+
+.squad-hero-actions {
+  display: flex;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.squad-tier-progress-box {
+  margin-top: 12px;
+  padding: 12px 14px;
+  border-radius: 12px;
+  background: rgba(15, 23, 42, 0.7);
+  border: 1px solid rgba(148, 163, 184, 0.22);
+}
+
+.squad-tier-row {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 10px;
+  flex-wrap: wrap;
+  font-size: 12.5px;
+  color: #e2e8f0;
+}
+
+@media (max-width: 720px) {
+  .squad-entry-grid {
+    grid-template-columns: 1fr;
+  }
+  .squad-form-row {
+    flex-direction: column;
+  }
+  .squad-tag-input {
+    flex: 1 1 auto !important;
+  }
+  .squad-hero-card {
+    padding: 12px;
+  }
+}
