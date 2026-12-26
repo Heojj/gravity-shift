@@ -50,7 +50,7 @@
     }
   }
   </script>
-  <link rel="stylesheet" href="styles/main.css?v=3.5.5" />
+  <link rel="stylesheet" href="styles/main.css?v=3.6.0" />
 </head>
 <body>
   <div id="app" class="app-shell">
@@ -199,7 +199,7 @@
             <div id="pwa-ios-steps" class="pwa-ios-steps" style="display:none"></div>
           </div>
 
-          <div id="menu-brand-badge" class="brand-badge">EXPERIMENTAL FACILITY // DESKTOP · v3.5.5</div>
+          <div id="menu-brand-badge" class="brand-badge">EXPERIMENTAL FACILITY // DESKTOP · v3.6.0</div>
           <h1 class="game-logo">
             <span class="logo-top">GRAVITY</span>
             <span class="logo-bottom">SHIFT</span>
@@ -209,7 +209,7 @@
           <button id="menu-live-strip" class="menu-live-strip" type="button" title="点击打开实时更新与新推送中心">
             <span class="live-pulse-dot" aria-hidden="true"></span>
             <span id="menu-live-tag" class="live-strip-tag">实时推送</span>
-            <span id="menu-live-text" class="live-strip-text">v3.5.5 精修生态包上线：第六章时序与 CHRONOS-∞ 专属原声、时停低通音效、3 张官方第六章工坊示范图与桌面防碰撞排版！</span>
+            <span id="menu-live-text" class="live-strip-text">v3.6.0 全服 WR 幽灵殿堂 &amp; 残影挑战码上线：排行榜一键追逐世界纪录残影，通关导出 GSG1 残影码与赛博战报卡 2.0！</span>
             <span class="live-strip-more">详情 ▸</span>
           </button>
 
@@ -302,7 +302,7 @@
         <div class="modal-body">
         <div class="updates-status-bar">
           <div>
-            <strong id="updates-ver-status">当前运行版本：v3.5.5</strong>
+            <strong id="updates-ver-status">当前运行版本：v3.6.0</strong>
             <small id="updates-check-time" class="help-note" style="margin:2px 0 0">自动实时监听云端更新与推送中</small>
           </div>
           <div style="display:flex;gap:8px;flex-wrap:wrap">
@@ -548,7 +548,8 @@
           <div class="pk-level-bar" style="margin-bottom:10px">
             <span>选择全服榜单：</span>
             <select id="global-mode-select" class="select-input">
-              <option value="CAMPAIGN_TOTAL">主线总最高分榜</option>
+              <option value="WR_HALL">👑 全服 WR 幽灵殿堂（可一键追逐残影）</option>
+              <option value="CAMPAIGN_TOTAL" selected>主线总最高分榜</option>
               <option value="BOSS_RUSH">☠ 四连 Boss Rush 竞速榜</option>
               <option value="ENDLESS">无尽奔袭榜</option>
               <option value="DAILY_TODAY">今日每日挑战榜</option>
@@ -572,8 +573,8 @@
         </div>
         <div id="pane-rival-records" style="display:none">
           <div class="editor-share-bar" style="margin-bottom:12px">
-            <input id="rival-code-input" class="text-input code-input" type="text" placeholder="粘贴好友发来的战绩挑战码 (GSR1:...) 或挑战链接" />
-            <button id="btn-import-rival" class="btn btn-primary btn-sm" type="button">导入好友战绩</button>
+            <input id="rival-code-input" class="text-input code-input" type="text" placeholder="粘贴好友战绩码 (GSR1:...) 或残影挑战码 (GSG1:...) / 挑战链接" />
+            <button id="btn-import-rival" class="btn btn-primary btn-sm" type="button">导入 / 挑战残影</button>
           </div>
           <div class="table-wrap">
             <table class="records-table">
@@ -1113,6 +1114,7 @@
             <h2 id="comp-title">区域突破完成</h2>
             <span id="comp-new-best" class="new-best-badge">★ 刷新历史最高分</span>
             <span id="comp-new-wr" class="new-best-badge wr-badge" style="display:none">👑 新全服世界纪录 · 金色幽灵已上传</span>
+            <span id="comp-ghost-duel" class="new-best-badge ghost-duel-badge" style="display:none">👻 残影对决胜出</span>
             <span id="comp-mutator-badge" class="new-best-badge mutator-result-badge" style="display:none">⚡ 硬核变异倍率 ×1.50</span>
           </div>
           <div id="comp-rank" class="complete-rank rank-S">S</div>
@@ -1153,9 +1155,10 @@
         <div class="result-actions result-actions-grid">
           <button id="btn-next-level" class="btn btn-primary full-span-btn" type="button">进入下一关</button>
           <button id="btn-complete-br-board" class="btn btn-gold full-span-btn" type="button" style="display:none">👑 查看四连 Boss Rush 全服竞速榜</button>
-          <button id="btn-complete-poster" class="btn btn-gold" type="button">📸 生成战绩海报</button>
+          <button id="btn-complete-poster" class="btn btn-gold" type="button">📸 赛博战报海报</button>
+          <button id="btn-complete-ghost" class="btn btn-accent" type="button">👻 复制残影挑战</button>
           <button id="btn-complete-replay" class="btn btn-secondary" type="button">🎬 高光回放</button>
-          <button id="btn-complete-share" class="btn btn-accent" type="button">复制战绩链接</button>
+          <button id="btn-complete-share" class="btn btn-secondary" type="button">复制战绩链接</button>
           <button id="btn-complete-retry" class="btn btn-secondary" type="button">重新挑战</button>
           <button id="btn-complete-menu" class="btn btn-ghost full-span-btn" type="button">返回主菜单</button>
         </div>
@@ -1257,7 +1260,8 @@
         </div>
         <div class="modal-footer space-between">
           <span class="help-note" style="margin:0">可直接保存 PNG 或一键复制到剪贴板，Ctrl+V 粘贴到微信 / QQ 群炫耀！</span>
-          <div style="display:flex;gap:8px">
+          <div style="display:flex;gap:8px;flex-wrap:wrap">
+            <button id="btn-poster-ghost" class="btn btn-secondary btn-sm" type="button">👻 复制残影码</button>
             <button id="btn-poster-copy" class="btn btn-accent btn-sm" type="button">📋 复制图片</button>
             <button id="btn-poster-download" class="btn btn-gold btn-sm" type="button">⬇ 保存 PNG 海报</button>
           </div>
@@ -1307,25 +1311,25 @@
   </div>
 
   <!-- Modular scripts (compatible with both HTTP server and direct file:// launch) -->
-  <script defer src="js/config.js?v=3.5.5"></script>
-  <script defer src="js/i18n.js?v=3.5.5"></script>
-  <script defer src="js/social.js?v=3.5.5"></script>
-  <script defer src="js/missions.js?v=3.5.5"></script>
-  <script defer src="js/account.js?v=3.5.5"></script>
-  <script defer src="js/storage.js?v=3.5.5"></script>
-  <script defer src="js/audio.js?v=3.5.5"></script>
-  <script defer src="js/input.js?v=3.5.5"></script>
-  <script defer src="js/particles.js?v=3.5.5"></script>
-  <script defer src="js/physics.js?v=3.5.5"></script>
-  <script defer src="js/levels.js?v=3.5.5"></script>
-  <script defer src="js/endless.js?v=3.5.5"></script>
-  <script defer src="js/editor.js?v=3.5.5"></script>
-  <script defer src="js/characters.js?v=3.5.5"></script>
-  <script defer src="js/realtime.js?v=3.5.5"></script>
-  <script defer src="js/poster.js?v=3.5.5"></script>
-  <script defer src="js/renderer.js?v=3.5.5"></script>
-  <script defer src="js/ui.js?v=3.5.5"></script>
-  <script defer src="js/game.js?v=3.5.5"></script>
-  <script defer src="js/main.js?v=3.5.5"></script>
+  <script defer src="js/config.js?v=3.6.0"></script>
+  <script defer src="js/i18n.js?v=3.6.0"></script>
+  <script defer src="js/social.js?v=3.6.0"></script>
+  <script defer src="js/missions.js?v=3.6.0"></script>
+  <script defer src="js/account.js?v=3.6.0"></script>
+  <script defer src="js/storage.js?v=3.6.0"></script>
+  <script defer src="js/audio.js?v=3.6.0"></script>
+  <script defer src="js/input.js?v=3.6.0"></script>
+  <script defer src="js/particles.js?v=3.6.0"></script>
+  <script defer src="js/physics.js?v=3.6.0"></script>
+  <script defer src="js/levels.js?v=3.6.0"></script>
+  <script defer src="js/endless.js?v=3.6.0"></script>
+  <script defer src="js/editor.js?v=3.6.0"></script>
+  <script defer src="js/characters.js?v=3.6.0"></script>
+  <script defer src="js/realtime.js?v=3.6.0"></script>
+  <script defer src="js/poster.js?v=3.6.0"></script>
+  <script defer src="js/renderer.js?v=3.6.0"></script>
+  <script defer src="js/ui.js?v=3.6.0"></script>
+  <script defer src="js/game.js?v=3.6.0"></script>
+  <script defer src="js/main.js?v=3.6.0"></script>
 </body>
 </html>

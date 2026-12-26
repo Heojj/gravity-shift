@@ -240,6 +240,7 @@
         compRank: id('comp-rank'),
         compNewBest: id('comp-new-best'),
         compNewWr: id('comp-new-wr'),
+        compGhostDuel: id('comp-ghost-duel'),
         compMutatorBadge: id('comp-mutator-badge'),
         compScore: id('comp-score'),
         compTime: id('comp-time'),
@@ -250,6 +251,7 @@
         btnCompleteBrBoard: id('btn-complete-br-board'),
         btnCompleteShare: id('btn-complete-share'),
         btnCompletePoster: id('btn-complete-poster'),
+        btnCompleteGhost: id('btn-complete-ghost'),
         btnCompleteReplay: id('btn-complete-replay'),
         replayBar: id('replay-bar'),
         replayTrackName: id('replay-track-name'),
@@ -770,6 +772,26 @@
       };
       click('btn-complete-share', shareLastRun);
       click('btn-fail-share', shareLastRun);
+      const shareLastGhost = () => {
+        const code = this.game.exportLastGhostChallengeCode ? this.game.exportLastGhostChallengeCode() : null;
+        if (!code || !GS.Social) {
+          this.showToast('当前关卡暂无可分享的残影轨迹（仅主线关卡支持残影挑战码）', 'danger');
+          return;
+        }
+        const sum = this.game.lastRunSummary;
+        const trackTitle = sum ? sum.trackTitle : '零界引力关卡';
+        const timeStr = sum && sum.result ? `${Number(sum.result.time).toFixed(2)}s` : '';
+        const url = GS.Social.buildShareUrl('ghost', code);
+        const text = `【GRAVITY SHIFT · 残影挑战】我在「${trackTitle}」跑出了 ${timeStr}，已将真实操作残影封存！敢来和我的全息幽灵同屏竞速吗？\n直达残影对决：${url}\n或复制残影码进「排行榜 → 好友战绩」粘贴：${code}`;
+        this._shareTextOrNative({
+          title: 'GRAVITY SHIFT · 残影对决挑战',
+          text,
+          url,
+          toastText: '👻 残影挑战码与直达链接已复制！发给好友即可同屏追逐你的幽灵',
+        });
+      };
+      click('btn-complete-ghost', shareLastGhost);
+      click('btn-poster-ghost', shareLastGhost);
       click('btn-complete-poster', () => this.openPosterModal());
       click('btn-complete-replay', () => {
         if (this.els.modalComplete) this.els.modalComplete.classList.remove('is-open');
@@ -1792,6 +1814,53 @@
       if (!this.els.globalBody) return;
       this.els.globalBody.innerHTML = '<tr><td colspan="5" class="empty-row">正在拉取全服实时排行榜…</td></tr>';
       let mode = this.els.globalModeSelect ? this.els.globalModeSelect.value : 'CAMPAIGN_TOTAL';
+      const globalThead = this.els.globalBody && this.els.globalBody.parentElement ? this.els.globalBody.parentElement.querySelector('thead tr') : null;
+      if (globalThead) {
+        globalThead.innerHTML =
+          mode === 'WR_HALL'
+            ? '<th>赛道</th><th>纪录保持者</th><th>WR 用时</th><th>详情</th><th>幽灵对决</th>'
+            : '<th>排名</th><th>探索者</th><th>好友 ID</th><th>得分</th><th>成绩</th>';
+      }
+      if (mode === 'WR_HALL' && this.game.account && this.game.account.fetchWorldRecordsListAsync) {
+        const wrRows = await this.game.account.fetchWorldRecordsListAsync(40);
+        if (!wrRows.length) {
+          this.els.globalBody.innerHTML =
+            '<tr><td colspan="5" class="empty-row">全服世界纪录殿堂暂未收录记录，通关任意主线关卡即可成为首位 WR 幽灵保持者！</td></tr>';
+          return;
+        }
+        const me = this.game.account.getCurrentUser();
+        const bossLabels = ['Boss 1 · AEGIS-IX', 'Boss 2 · SINGULARITY-Ω', 'Boss 3 · HYPERION-Σ', 'Boss 4 · CHRONOS-∞'];
+        this.els.globalBody.innerHTML = wrRows
+          .map((r) => {
+            const key = String(r.track_key || '');
+            let trackLabel = key;
+            const cm = key.match(/^campaign_(\d+)$/);
+            const bm = key.match(/^boss_rush_(\d+)$/);
+            if (cm) {
+              const lvlId = parseInt(cm[1], 10);
+              const def = GS.LEVELS && GS.LEVELS[lvlId - 1];
+              trackLabel = def ? `S${String(lvlId).padStart(2, '0')} · ${def.name}` : `SECTOR ${lvlId}`;
+            } else if (bm) {
+              trackLabel = bossLabels[parseInt(bm[1], 10)] || key;
+            }
+            const isMe = me && r.holder_code && me.friendCode === r.holder_code;
+            const holderSafe = String(r.holder_name || '探索者').replace(/"/g, '&quot;');
+            return `<tr class="${isMe ? 'self-row' : ''}"><td><span class="wr-track-tag">👑 ${trackLabel}</span></td><td>${r.holder_name}${isMe ? ' (我)' : ''}</td><td class="num-accent">${Number(r.best_time).toFixed(2)}s</td><td>${r.score || 0} 分 · ${r.deaths || 0}死</td><td><button type="button" class="btn btn-primary btn-sm btn-wr-chase" data-wr-track="${key}" data-wr-holder="${holderSafe}" data-wr-time="${Number(r.best_time).toFixed(2)}">👻 挑战 Ta</button></td></tr>`;
+          })
+          .join('');
+        this.els.globalBody.querySelectorAll('.btn-wr-chase').forEach((btn) => {
+          btn.addEventListener('click', () => {
+            const trackKey = btn.dataset.wrTrack;
+            const holder = btn.dataset.wrHolder;
+            const bestTime = parseFloat(btn.dataset.wrTime) || 0;
+            this._hideAllOverlays();
+            if (this.game.startWrGhostChallenge) {
+              this.game.startWrGhostChallenge(trackKey, holder, bestTime);
+            }
+          });
+        });
+        return;
+      }
       if (mode === 'BOSS_RUSH' && this.game.account && this.game.account.fetchBossRushLeaderboardAsync) {
         const bRows = await this.game.account.fetchBossRushLeaderboardAsync(30);
         if (!bRows.length) {
@@ -1850,6 +1919,20 @@
     _importRivalFromInput() {
       let raw = this.els.rivalCodeInput ? this.els.rivalCodeInput.value.trim() : '';
       if (!raw || !GS.Social) return;
+      // v3.6.0: Support GSG1 ghost challenge code / ?ghost=GSG1:... link -> launch live ghost race!
+      const ghostMatch = raw.match(/GSG1:[A-Za-z0-9_-]+/);
+      if (ghostMatch && GS.Social.decodeGhostChallenge) {
+        try {
+          const gData = GS.Social.decodeGhostChallenge(ghostMatch[0]);
+          if (this.els.rivalCodeInput) this.els.rivalCodeInput.value = '';
+          this._hideAllOverlays();
+          if (this.game.startGhostChallenge) this.game.startGhostChallenge(gData);
+          return;
+        } catch (err) {
+          this.showToast(err.message || '残影挑战码无效', 'danger');
+          return;
+        }
+      }
       // Extract GSR1 code from either full link or pasted challenge message
       const match = raw.match(/GSR1:[A-Za-z0-9_-]+/);
       if (match) raw = match[0];
@@ -3937,6 +4020,19 @@
       if (this.els.compNewWr) {
         this.els.compNewWr.style.display = 'none';
       }
+      if (this.els.compGhostDuel) {
+        if (result.ghostDuel && result.ghostDuel.targetName) {
+          const gd = result.ghostDuel;
+          const absD = Math.abs(Number(gd.delta) || 0).toFixed(2);
+          this.els.compGhostDuel.textContent = gd.beat
+            ? `👻 残影对决胜出！领先「${gd.targetName}」-${absD}s`
+            : `👻 残影对决：距离「${gd.targetName}」仅差 +${absD}s`;
+          this.els.compGhostDuel.className = gd.beat ? 'new-best-badge ghost-duel-badge is-win' : 'new-best-badge ghost-duel-badge';
+          this.els.compGhostDuel.style.display = 'inline-flex';
+        } else {
+          this.els.compGhostDuel.style.display = 'none';
+        }
+      }
       if (this.els.compMutatorBadge) {
         if (result.isBossRush) {
           this.els.compMutatorBadge.textContent = '☁ 正在同步四连 Boss Rush 全服竞速榜…';
@@ -3986,6 +4082,10 @@
       }
       if (this.els.btnCompleteShare) {
         this.els.btnCompleteShare.style.display = isCustom ? 'none' : 'inline-flex';
+      }
+      if (this.els.btnCompleteGhost) {
+        const canGhost = !isCustom && !result.isBossRush && Boolean(this.game.lastRunSummary && this.game.lastRunSummary.samples && this.game.lastRunSummary.samples.length >= 2);
+        this.els.btnCompleteGhost.style.display = canGhost ? 'inline-flex' : 'none';
       }
       if (this.els.completeLoginBanner) {
         const isGuest = !this.game.account || !this.game.account.getCurrentUser();
@@ -4040,6 +4140,12 @@
         wrHolder: sum.wrHolder,
         wrTime: sum.wrTime,
         shareCode: sum.shareCode,
+        mutators: sum.result.mutators,
+        mutatorMultiplier: sum.result.mutatorMultiplier,
+        isBossRush: sum.result.isBossRush,
+        stageTimes: sum.result.stageTimes,
+        ghostDuel: sum.ghostDuel || sum.result.ghostDuel || null,
+        hasGhostCode: Boolean(this.game.exportLastGhostChallengeCode && this.game.exportLastGhostChallengeCode()),
       });
       if (this.els.modalPoster) this.els.modalPoster.classList.add('is-open');
     }

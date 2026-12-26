@@ -460,6 +460,12 @@
           this.ui.showToast(`收到「${pkData.challengerName}」的 PK 战书！`);
           this.acceptPkChallenge(pkData);
         }
+        const ghostCode = params.get('ghost');
+        if (ghostCode && GS.Social && GS.Social.decodeGhostChallenge) {
+          const gData = GS.Social.decodeGhostChallenge(ghostCode);
+          this.ui.showToast(`👻 已载入「${gData.playerName}」的残影挑战（${gData.time}s）！`);
+          this.startGhostChallenge(gData);
+        }
         const roomCode = params.get('room');
         if (roomCode && this.realtime) {
           this.ui.openLiveRoomModal(roomCode);
@@ -659,11 +665,72 @@
       };
     }
 
-    startLevel(levelIndex) {
+    startLevel(levelIndex, opts) {
       const idx = Math.max(0, Math.min(GS.LEVELS.length - 1, levelIndex));
       this.mode = 'CAMPAIGN';
       this.currentLevelIndex = idx;
+      this.activeGhostChallenge = opts && opts.ghostChallenge ? opts.ghostChallenge : null;
       this._launchWorld(GS.LEVELS[idx], GS.PhysicsEngine.createWorld(GS.LEVELS[idx], this._getPhysicsOptions(false)));
+    }
+
+    startGhostChallenge(ghostData) {
+      if (!ghostData) return false;
+      const lvlId = Math.max(1, Math.min(GS.LEVELS.length, Number(ghostData.levelId) || 1));
+      const idx = lvlId - 1;
+      this.startLevel(idx, {
+        ghostChallenge: {
+          kind: ghostData.kind || 'FRIEND',
+          levelId: lvlId,
+          playerName: ghostData.playerName || '神秘残影',
+          time: Number(ghostData.time) || 0,
+          characterId: ghostData.characterId || 'explorer',
+          paintId: ghostData.paintId || 'default',
+          samples: Array.isArray(ghostData.samples) ? ghostData.samples : null,
+        },
+      });
+      if (this.ui && this.ui.showToast) {
+        this.ui.showToast(
+          `👻 残影对决开始！追逐「${ghostData.playerName || '残影'}」(${Number(ghostData.time || 0).toFixed(2)}s)`
+        );
+      }
+      return true;
+    }
+
+    startWrGhostChallenge(trackKey, holderName, bestTime) {
+      const key = String(trackKey || '');
+      if (key.startsWith('boss_rush_')) {
+        this.startBossRush();
+        return true;
+      }
+      const m = key.match(/^campaign_(\d+)$/);
+      if (!m) return false;
+      const lvlId = Math.max(1, Math.min(GS.LEVELS.length, parseInt(m[1], 10)));
+      return this.startGhostChallenge({
+        kind: 'WR',
+        levelId: lvlId,
+        playerName: holderName || '全服 WR',
+        time: Number(bestTime) || 0,
+        samples: null,
+      });
+    }
+
+    exportLastGhostChallengeCode() {
+      const sum = this.lastRunSummary;
+      if (!sum || !GS.Social || !GS.Social.encodeGhostChallenge) return null;
+      if (!Array.isArray(sum.samples) || sum.samples.length < 2) return null;
+      const levelId = sum.result && sum.result.levelId ? sum.result.levelId : sum.levelDef ? sum.levelDef.id : 0;
+      if (!levelId || levelId < 1 || levelId > GS.LEVELS.length) return null;
+      return GS.Social.encodeGhostChallenge({
+        levelId,
+        playerName: sum.playerName,
+        characterId: sum.characterId,
+        paintId: sum.paintId,
+        time: sum.result.time,
+        score: sum.result.score,
+        deaths: sum.result.deaths,
+        rank: sum.result.rank,
+        samples: sum.samples,
+      });
     }
 
     startEndless() {
@@ -769,6 +836,13 @@
           samples: this.activePkChallenge.ghost,
           isRival: true,
           label: `PK · ${this.activePkChallenge.challengerName}`,
+        };
+      } else if (this.mode === 'CAMPAIGN' && this.activeGhostChallenge && Array.isArray(this.activeGhostChallenge.samples)) {
+        this.activeGhost = {
+          time: this.activeGhostChallenge.time,
+          samples: this.activeGhostChallenge.samples,
+          isRival: true,
+          label: `👻 ${this.activeGhostChallenge.playerName} (${Number(this.activeGhostChallenge.time).toFixed(2)}s)`,
         };
       } else {
         this.activeGhost = this.mode === 'CAMPAIGN' ? this.storage.getGhost(levelDef.id) : null;
@@ -1617,7 +1691,7 @@
           ? this._sampleGhostAt(this.activeGhost, this.world.levelElapsed)
           : null;
       this.wrGhostPose =
-        this.activeWrGhost && showGhost
+        this.activeWrGhost && (showGhost || (this.activeGhostChallenge && this.activeGhostChallenge.kind === 'WR'))
           ? this._sampleGhostAt(this.activeWrGhost, this.world.levelElapsed)
           : null;
     }
@@ -1635,6 +1709,7 @@
         isNewWr: false,
         wrHolder: this.activeWrGhost ? this.activeWrGhost.holderName : null,
         wrTime: this.activeWrGhost ? this.activeWrGhost.time : null,
+        ghostDuel: result.ghostDuel || null,
         playerName,
         tier: this.getMyTier ? this.getMyTier() : null,
         characterId: this.getSelectedCharacterId(),
@@ -1660,6 +1735,7 @@
                 this.lastRunSummary.wrHolder = playerName;
                 this.lastRunSummary.wrTime = Number(result.time.toFixed(2));
               }
+              this.unlockAchievement('ghost_hunter');
               if (this.ui && this.ui.markNewWorldRecord) {
                 this.ui.markNewWorldRecord(result.time);
               }
@@ -1965,6 +2041,29 @@
       }
       const { isNewBest } = this.storage.recordLevelClear(result, GS.LEVELS.length);
       this.storage.saveGhostIfFaster(this.world.levelId, result.time, this.ghostRecording);
+
+      // Evaluate Ghost Duel outcome (WR Hall chase or GSG1 friend ghost challenge)
+      const ghostTarget =
+        this.activeGhostChallenge && this.activeGhostChallenge.levelId === result.levelId && this.activeGhostChallenge.time > 0
+          ? { targetName: this.activeGhostChallenge.playerName, targetTime: this.activeGhostChallenge.time, kind: this.activeGhostChallenge.kind }
+          : this.activeWrGhost && this.activeWrGhost.time > 0
+          ? { targetName: this.activeWrGhost.holderName, targetTime: this.activeWrGhost.time, kind: 'WR' }
+          : null;
+      if (ghostTarget) {
+        const delta = Number((result.time - ghostTarget.targetTime).toFixed(2));
+        const beat = result.time < ghostTarget.targetTime;
+        result.ghostDuel = {
+          kind: ghostTarget.kind,
+          targetName: ghostTarget.targetName,
+          targetTime: ghostTarget.targetTime,
+          delta,
+          beat,
+        };
+        if (beat) {
+          this.unlockAchievement('ghost_hunter');
+        }
+      }
+
       this._captureLastRunAndSubmitWr(result, `${this.world.levelDef.code} · ${this.world.levelDef.name}`);
 
       // Prepare shareable Friend Challenge Card entry

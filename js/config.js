@@ -291,10 +291,10 @@
     ],
   };
 
-  GS.APP_VERSION = '3.5.5';
+  GS.APP_VERSION = '3.6.0';
   GS.APP_VERSIONS = {
-    desktop: '3.5.5',
-    mobile: '3.5.5',
+    desktop: '3.6.0',
+    mobile: '3.6.0',
   };
 
   // v3.2.0 Optional Hardcore Mutators (stacked multiplier capped at x2.00)
@@ -451,6 +451,15 @@
   };
 
   GS.RELEASE_NOTES = [
+    {
+      version: '3.6.0',
+      tag: 'WR GHOST HALL OF FAME · GSG1 GHOST CHALLENGE CODES · CYBER SCORECARD 2.0',
+      highlights: [
+        '全新「👑 全服 WR 幽灵殿堂」上线：在排行榜一键查看 19 大关卡与四核 Boss Rush 全服世界纪录保持者，点击「👻 挑战 Ta」直接同屏追逐榜首金色残影！',
+        '全新「👻 残影挑战码（GSG1:）」：通关主线可一键封存真实操作轨迹并生成残影挑战链接，好友点击链接或在排行榜粘贴残影码即可同屏对决，跑赢即可解锁第 27 枚荣誉勋章「残影猎手」',
+        '赛博战报海报 2.0 升级：新增硬核变异倍率徽章、残影对决胜负标签、Boss Rush 四核分段耗时条与一键复制残影码入口',
+      ],
+    },
     {
       version: '3.5.5',
       tag: 'CHAPTER 6 AUDIO · CHRONO STASIS FX · OFFICIAL WORKSHOP MAPS · UI POLISH',

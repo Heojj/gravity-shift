@@ -174,7 +174,7 @@
     ctx.fillText(String(info.trackTitle || '实验区域突破').slice(0, 20), rx, 128);
 
     if (isWR) {
-      roundRect(ctx, rx, 144, 286, 32, 16);
+      roundRect(ctx, rx, 144, 296, 32, 16);
       ctx.fillStyle = 'rgba(245, 158, 11, 0.24)';
       ctx.fill();
       ctx.strokeStyle = '#fbbf24';
@@ -183,6 +183,34 @@
       ctx.fillStyle = '#fde68a';
       ctx.font = '800 14px "Segoe UI", "PingFang SC", sans-serif';
       ctx.fillText('👑 NEW WORLD RECORD · 全服新世界纪录', rx + 14, 165);
+    } else if (info.ghostDuel && info.ghostDuel.targetName) {
+      const beat = Boolean(info.ghostDuel.beat);
+      const deltaAbs = Math.abs(Number(info.ghostDuel.delta) || 0).toFixed(2);
+      const badgeTxt = beat
+        ? `👻 击败 ${String(info.ghostDuel.targetName).slice(0, 8)} 残影 · 领先 ${deltaAbs}s`
+        : `👻 残影对决 ${String(info.ghostDuel.targetName).slice(0, 8)} · 差 +${deltaAbs}s`;
+      ctx.font = '800 13.5px "Segoe UI", "PingFang SC", sans-serif';
+      const bw = Math.min(460, ctx.measureText(badgeTxt).width + 28);
+      roundRect(ctx, rx, 144, bw, 32, 16);
+      ctx.fillStyle = beat ? 'rgba(16, 185, 129, 0.24)' : 'rgba(168, 85, 247, 0.22)';
+      ctx.fill();
+      ctx.strokeStyle = beat ? '#34d399' : '#c084fc';
+      ctx.lineWidth = 1.5;
+      ctx.stroke();
+      ctx.fillStyle = beat ? '#6ee7b7' : '#e9d5ff';
+      ctx.fillText(badgeTxt, rx + 14, 165);
+    } else if (info.mutatorMultiplier && Number(info.mutatorMultiplier) > 1.01) {
+      const mutTxt = `⚡ 硬核变异加成 ×${Number(info.mutatorMultiplier).toFixed(2)}`;
+      ctx.font = '800 13.5px "Segoe UI", "PingFang SC", sans-serif';
+      const mw = ctx.measureText(mutTxt).width + 28;
+      roundRect(ctx, rx, 144, mw, 32, 16);
+      ctx.fillStyle = 'rgba(244, 63, 94, 0.22)';
+      ctx.fill();
+      ctx.strokeStyle = '#fb7185';
+      ctx.lineWidth = 1.4;
+      ctx.stroke();
+      ctx.fillStyle = '#fecdd3';
+      ctx.fillText(mutTxt, rx + 14, 165);
     } else if (info.wrHolder && info.wrTime) {
       ctx.fillStyle = '#cbd5e1';
       ctx.font = '600 14px "Segoe UI", "PingFang SC", sans-serif';
@@ -274,6 +302,26 @@
         ctx.font = '600 15px "Segoe UI", "PingFang SC", sans-serif';
         ctx.fillText('⚡ 全息幽灵轨迹已记录 · 敢来刷新我的反重力纪录吗？', rx + 22, bottomCardY + 52);
       }
+    } else if (info.isBossRush && Array.isArray(info.stageTimes) && info.stageTimes.length >= 3) {
+      ctx.textAlign = 'left';
+      ctx.fillStyle = '#fbbf24';
+      ctx.font = '800 15px "Segoe UI", "PingFang SC", sans-serif';
+      ctx.fillText('☠ 四核 BOSS RUSH 分段耗时记录', rx + 22, bottomCardY + 34);
+      const labels = ['AEGIS-IX', 'SINGULARITY-Ω', 'HYPERION-Σ', 'CHRONOS-∞'];
+      const segText = info.stageTimes
+        .map((t, i) => `${labels[i] || 'BOSS ' + (i + 1)}: ${Number(t).toFixed(2)}s`)
+        .join('  ·  ');
+      ctx.fillStyle = '#e2e8f0';
+      ctx.font = '600 12.5px ui-monospace, Consolas, monospace';
+      ctx.fillText(segText.slice(0, 74), rx + 22, bottomCardY + 66);
+    } else if (info.hasGhostCode) {
+      ctx.textAlign = 'left';
+      ctx.fillStyle = '#67e8f9';
+      ctx.font = '700 15.5px "Segoe UI", "PingFang SC", sans-serif';
+      ctx.fillText('👻 已封装真实操作残影（GSG1 残影挑战码）', rx + 22, bottomCardY + 38);
+      ctx.fillStyle = '#cbd5e1';
+      ctx.font = '600 13.5px "Segoe UI", "PingFang SC", sans-serif';
+      ctx.fillText('好友在排行榜粘贴残影码或点链接，即可与你的全息幽灵同屏竞速！', rx + 22, bottomCardY + 66);
     } else {
       ctx.textAlign = 'left';
       ctx.fillStyle = '#67e8f9';
@@ -281,14 +329,14 @@
       ctx.fillText('⚡ 零界引力 · 2D 科幻反重力平台竞速', rx + 22, bottomCardY + 38);
       ctx.fillStyle = '#cbd5e1';
       ctx.font = '600 14px "Segoe UI", "PingFang SC", sans-serif';
-      ctx.fillText('支持实时 4 人同屏联机 · 创意工坊 · 全服世界纪录幽灵对决', rx + 22, bottomCardY + 66);
+      ctx.fillText('19 大实验区域 · 四核 Boss 连战 · 2–4 人实时协作 · 全服幽灵对决', rx + 22, bottomCardY + 66);
     }
 
     // 9. Footer Bar
     ctx.textAlign = 'left';
     ctx.fillStyle = '#64748b';
     ctx.font = '700 13px ui-monospace, Consolas, monospace';
-    ctx.fillText(`PLAY ONLINE FREE: https://heojj.github.io/gravity-shift/   ·   v${GS.APP_VERSION || '2.4.0'}`, 52, H - 46);
+    ctx.fillText(`PLAY ONLINE FREE: https://heojj.github.io/gravity-shift/   ·   v${GS.APP_VERSION || '3.6.0'}`, 52, H - 46);
 
     ctx.textAlign = 'right';
     ctx.fillStyle = '#38bdf8';

@@ -4909,3 +4909,28 @@ kbd {
     font-size: 11px;
   }
 }
+
+/* v3.6.0 Ghost Duel Badges & WR Hall Chase Action */
+.ghost-duel-badge {
+  background: rgba(168, 85, 247, 0.22);
+  border-color: rgba(192, 132, 252, 0.58);
+  color: #e9d5ff;
+}
+
+.ghost-duel-badge.is-win {
+  background: rgba(16, 185, 129, 0.22);
+  border-color: rgba(52, 211, 153, 0.62);
+  color: #6ee7b7;
+}
+
+.wr-track-tag {
+  font-weight: 700;
+  color: #fde68a;
+  white-space: nowrap;
+}
+
+.btn-wr-chase {
+  padding: 5px 10px !important;
+  font-size: 11.5px !important;
+  white-space: nowrap;
+}

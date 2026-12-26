@@ -83,6 +83,107 @@
     };
   }
 
+  function computeGhostChecksum(obj) {
+    const first = Array.isArray(obj.g) && obj.g.length ? obj.g[0].join(',') : '';
+    const last = Array.isArray(obj.g) && obj.g.length ? obj.g[obj.g.length - 1].join(',') : '';
+    const sig = `${obj.l}|${obj.n}|${obj.t}|${obj.s}|${obj.d}|${obj.g ? obj.g.length : 0}|${first}|${last}|GS_GHOST_36`;
+    return (hashString(sig) & 0xffff).toString(16).padStart(4, '0');
+  }
+
+  function downsampleGhostSamples(samples, maxPoints) {
+    if (!Array.isArray(samples) || samples.length === 0) return [];
+    const cap = Math.max(10, Math.min(120, Number(maxPoints) || 75));
+    const step = Math.max(1, Math.ceil(samples.length / (cap - 1)));
+    const out = [];
+    for (let i = 0; i < samples.length; i += step) {
+      const f = samples[i];
+      if (Array.isArray(f) && f.length >= 3) {
+        out.push([
+          Math.max(0, Math.round(Number(f[0]) || 0)),
+          Math.round(Number(f[1]) || 0),
+          Math.round(Number(f[2]) || 0),
+          f[3] === -1 ? -1 : 1,
+          f[4] === -1 ? -1 : 1,
+        ]);
+      }
+    }
+    const tail = samples[samples.length - 1];
+    if (Array.isArray(tail) && tail.length >= 3) {
+      const normTail = [
+        Math.max(0, Math.round(Number(tail[0]) || 0)),
+        Math.round(Number(tail[1]) || 0),
+        Math.round(Number(tail[2]) || 0),
+        tail[3] === -1 ? -1 : 1,
+        tail[4] === -1 ? -1 : 1,
+      ];
+      const prev = out[out.length - 1];
+      if (!prev || prev[0] !== normTail[0] || prev[1] !== normTail[1] || prev[2] !== normTail[2]) {
+        out.push(normTail);
+      }
+    }
+    return out;
+  }
+
+  function encodeGhostChallenge(payload) {
+    const p = payload || {};
+    const samples = downsampleGhostSamples(p.samples || p.ghost || [], 75);
+    if (samples.length < 2) {
+      throw new Error('缺少可编码的残影轨迹');
+    }
+    const clean = {
+      v: 1,
+      l: Math.max(1, Math.min(99, Math.round(Number(p.levelId) || 1))),
+      n: String(p.playerName || p.name || '探索者').trim().slice(0, 14) || '探索者',
+      c: String(p.characterId || 'explorer').slice(0, 20),
+      p: String(p.paintId || 'default').slice(0, 24),
+      t: Number(Math.max(0.1, Number(p.time) || 0).toFixed(2)),
+      s: Math.max(0, Math.round(Number(p.score) || 0)),
+      d: Math.max(0, Math.round(Number(p.deaths) || 0)),
+      r: String(p.rank || 'A').slice(0, 4),
+      g: samples,
+    };
+    clean.k = computeGhostChecksum(clean);
+
+    const bytes = new TextEncoder().encode(JSON.stringify(clean));
+    let bin = '';
+    for (let i = 0; i < bytes.length; i++) bin += String.fromCharCode(bytes[i]);
+    const b64 = btoa(bin).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
+    return 'GSG1:' + b64;
+  }
+
+  function decodeGhostChallenge(raw) {
+    const clean = String(raw || '').trim();
+    const match = clean.match(/GSG1:[A-Za-z0-9_-]+/);
+    const token = match ? match[0] : clean;
+    if (!token.startsWith('GSG1:')) {
+      throw new Error('残影挑战码格式无效（应以 GSG1: 开头）');
+    }
+    let b64 = token.slice(5).replace(/-/g, '+').replace(/_/g, '/');
+    while (b64.length % 4) b64 += '=';
+    const bin = atob(b64);
+    const bytes = new Uint8Array(bin.length);
+    for (let i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
+    const parsed = JSON.parse(new TextDecoder().decode(bytes));
+    if (!parsed || typeof parsed.l !== 'number' || !Array.isArray(parsed.g) || parsed.g.length < 2 || !parsed.k) {
+      throw new Error('残影挑战码数据不完整');
+    }
+    if (parsed.k !== computeGhostChecksum(parsed)) {
+      throw new Error('残影挑战码校验失败（数据已被篡改或截断）');
+    }
+    return {
+      levelId: Math.max(1, Math.min(99, Math.round(parsed.l))),
+      playerName: String(parsed.n || '好友残影').slice(0, 14),
+      characterId: String(parsed.c || 'explorer').slice(0, 20),
+      paintId: String(parsed.p || 'default').slice(0, 24),
+      time: Number(Math.max(0.1, Number(parsed.t) || 0).toFixed(2)),
+      score: Math.max(0, Math.round(Number(parsed.s) || 0)),
+      deaths: Math.max(0, Math.round(Number(parsed.d) || 0)),
+      rank: String(parsed.r || 'A').slice(0, 4),
+      samples: parsed.g,
+      sig: parsed.k,
+    };
+  }
+
   // 18 Sci-Fi Achievements / Exploration Medals
   const ACHIEVEMENTS = [
     { id: 'first_flip', icon: '⇅', title: '初次反转', desc: '首次启动引力反转装置' },
@@ -111,6 +212,7 @@
     { id: 's2_supernova', icon: '☀', title: '超新星觉醒', desc: '第二赛季通行证达到 Lv.16 或解锁隐藏机甲 SOLARIS-V' },
     { id: 'weekly_ops_veteran', icon: '🎖', title: '周常特勤老兵', desc: '累计领取至少 3 项每周高阶战术任务悬赏' },
     { id: 'coop_resonance', icon: '🤝', title: '双核共鸣师', desc: '在实时联机「双核共鸣协作」模式中与队友协同完成 1 局探索' },
+    { id: 'ghost_hunter', icon: '👻', title: '残影猎手', desc: '在残影对决中跑赢全服世界纪录或好友幽灵轨迹' },
   ];
 
   // 6 Competitive Explorer Tiers (deterministic from score, progression, relics & PK wins)
@@ -286,6 +388,9 @@
     getTodayDateKey,
     encodeChallengeCard,
     decodeChallengeCard,
+    encodeGhostChallenge,
+    decodeGhostChallenge,
+    downsampleGhostSamples,
     ACHIEVEMENTS,
     TIERS,
     computeTier,

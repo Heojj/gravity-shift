@@ -537,6 +537,15 @@
       }
     }
 
+    async fetchWorldRecordsListAsync(limit) {
+      try {
+        const rows = await callRpc('gs_list_world_records', { p_limit: Math.max(1, Math.min(60, Number(limit) || 40)) });
+        return Array.isArray(rows) ? rows : [];
+      } catch (_err) {
+        return [];
+      }
+    }
+
     async submitWorldRecordAsync(trackKey, payload) {
       if (!trackKey || !payload || !Array.isArray(payload.ghost) || payload.ghost.length < 2) return null;
       // Downsample ghost to <= 600 points (~10Hz) while preserving first & last frames
