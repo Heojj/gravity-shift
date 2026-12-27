@@ -655,7 +655,8 @@
       world.endlessPurgeX = this.purgeX;
       world.endlessMeters = 0;
       world.endlessChunks = 0;
-      world.chips = createEmptyChipsState();
+      // Daily Challenge uses uninterrupted pure real-time racing (no pause-to-draft Roguelite chips)
+      world.chips = isDaily ? null : createEmptyChipsState();
       this.pendingDraftChoices = null;
 
       // Pre-generate 4 chunks ahead
@@ -971,8 +972,8 @@
         this.chunksCleared = passedChunks;
         world.endlessChunks = passedChunks;
         world.score += Math.round(gain * 250 * scoreMult);
-        // Trigger Wave Up & 3-pick Roguelite Quantum Chip Draft every 2 cleared chunks!
-        if (world.chips && passedChunks >= world.chips.nextDraftChunk && !this.pendingDraftChoices) {
+        // Trigger Wave Up & 3-pick Roguelite Quantum Chip Draft every 2 cleared chunks (Endless 2.0 only; never interrupt Daily Challenge)
+        if (!world.isDaily && world.chips && passedChunks >= world.chips.nextDraftChunk && !this.pendingDraftChoices) {
           world.chips.wave += 1;
           world.chips.nextDraftChunk = passedChunks + 2;
           const choices = this.rollDraftChoices(world, 3);

@@ -765,6 +765,7 @@
     }
 
     _openChipDraft(ev) {
+      if (this.mode === 'DAILY' || (this.world && this.world.isDaily)) return;
       if (!ev || !Array.isArray(ev.choices) || !ev.choices.length) return;
       this.chipDraftActive = true;
       this.state = GS.CONFIG.STATE.PAUSED;

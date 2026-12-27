@@ -213,7 +213,7 @@
     { id: 'weekly_ops_veteran', icon: '🎖', title: '周常特勤老兵', desc: '累计领取至少 3 项每周高阶战术任务悬赏' },
     { id: 'coop_resonance', icon: '🤝', title: '双核共鸣师', desc: '在实时联机「双核共鸣协作」模式中与队友协同完成 1 局探索' },
     { id: 'ghost_hunter', icon: '👻', title: '残影猎手', desc: '在残影对决中跑赢全服世界纪录或好友幽灵轨迹' },
-    { id: 'chip_architect', icon: '🧩', title: '量子构筑师', desc: '在单局无尽奔袭 2.0 或每日挑战中装配至少 3 枚量子芯片' },
+    { id: 'chip_architect', icon: '🧩', title: '量子构筑师', desc: '在单局无尽奔袭 2.0 中装配至少 3 枚量子芯片' },
     { id: 'endless_overlord', icon: '🌀', title: '无尽星域主宰', desc: '在无尽奔袭 2.0 中突破 Wave 5 并推进超过 200 米' },
     { id: 'squad_founder', icon: '🛡', title: '星际战队先锋', desc: '创建或加入一支星际战队，开启周度锦标赛征程' },
     { id: 'squad_champion', icon: '🏅', title: '锦标赛核心贡献者', desc: '在星际战队周度锦标赛中累计贡献 ≥ 300 战力积分' },

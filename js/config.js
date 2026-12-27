@@ -291,10 +291,10 @@
     ],
   };
 
-  GS.APP_VERSION = '4.0.0';
+  GS.APP_VERSION = '4.0.1';
   GS.APP_VERSIONS = {
-    desktop: '4.0.0',
-    mobile: '4.0.0',
+    desktop: '4.0.1',
+    mobile: '4.0.1',
   };
 
   // v3.2.0 Optional Hardcore Mutators (stacked multiplier capped at x2.00)
@@ -451,6 +451,14 @@
   };
 
   GS.RELEASE_NOTES = [
+    {
+      version: '4.0.1',
+      tag: 'DAILY CHALLENGE ZERO-INTERRUPT REALTIME RACING',
+      highlights: [
+        '每日同步挑战全面回归纯净、零打断实时竞速：移除途中暂停弹出量子芯片选卡的机制，全局保持一气呵成的公平竞速节奏（无尽奔袭 2.0 完整保留 12 款量子芯片构筑）',
+        '同步优化每日挑战局内 HUD 与结算展示，隐藏无关的波次芯片标识，手感更紧凑流畅',
+      ],
+    },
     {
       version: '4.0.0',
       tag: 'INTERSTELLAR SQUADS · WEEKLY SQUAD TOURNAMENT · STARFLEET COSMETICS',

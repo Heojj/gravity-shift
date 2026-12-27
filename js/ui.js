@@ -4556,11 +4556,11 @@
 
     showEndlessFailed(world, isNewBest, stats) {
       const label = world.isDaily ? `每日挑战 (${world.dailyKey})` : '无尽引力奔袭 2.0';
-      const wave = world.chips ? world.chips.wave || 1 : 1;
+      const waveSuffix = !world.isDaily && world.chips ? ` · Wave ${world.chips.wave || 1}` : '';
       if (this.els.failTitle) {
         this.els.failTitle.textContent = isNewBest
-          ? `★ 刷新${world.isDaily ? '今日' : '无尽'}纪录 · Wave ${wave}`
-          : `${label} · Wave ${wave} 信号中断`;
+          ? `★ 刷新${world.isDaily ? '今日' : '无尽'}纪录${waveSuffix}`
+          : `${label}${waveSuffix} 信号中断`;
       }
       if (this.els.failScore) this.els.failScore.textContent = `${world.score} (最高 ${stats.bestScore})`;
       if (this.els.failCrystals) this.els.failCrystals.textContent = `${world.crystalsCollected} 晶体 · ${world.endlessChunks || 0} 舱段`;
